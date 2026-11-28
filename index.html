@@ -1784,6 +1784,96 @@
       </div>
     </div>
 
+    <!-- ===================================================================== -->
+    <!-- REQUEST MISSING TEACHER DATA MODAL                                    -->
+    <!-- ===================================================================== -->
+    <div id="teacherRequestModal"
+      onclick="if (event.target === this) closeTeacherRequestModal()"
+      class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-end sm:items-center justify-center p-3 sm:p-4 overflow-y-auto fluid-modal-backdrop"
+      role="dialog" aria-modal="true" aria-labelledby="teacherRequestModalTitle">
+      <div class="fluid-modal-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl w-full max-w-sm shadow-2xl p-5 space-y-4 my-auto">
+        <div class="flex items-center justify-between pb-2.5 border-b border-slate-100 dark:border-slate-800">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-9 h-9 rounded-2xl bg-blue-500/10 dark:bg-blue-500/20 text-brandBlue dark:text-blue-400 flex items-center justify-center text-sm shrink-0">
+              <i class="fa-solid fa-paper-plane"></i>
+            </div>
+            <div class="min-w-0">
+              <h3 id="teacherRequestModalTitle" class="text-sm font-black text-slate-900 dark:text-white truncate">
+                Request Teacher Data
+              </h3>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                Send missing faculty details to Admins
+              </p>
+            </div>
+          </div>
+          <button type="button" onclick="closeTeacherRequestModal()" aria-label="Close request modal"
+            class="w-7 h-7 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0">
+            <i class="fa-solid fa-xmark text-sm"></i>
+          </button>
+        </div>
+
+        <div class="space-y-3">
+          <div class="space-y-1">
+            <label for="teacherRequestNameInput" class="block text-[11px] font-bold text-slate-700 dark:text-slate-300">
+              Teacher Name <span class="text-rose-500">*</span>
+            </label>
+            <input type="text" id="teacherRequestNameInput"
+              placeholder="e.g. Dr. Rajesh Sharma"
+              autocomplete="off"
+              class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-brandBlue transition" />
+          </div>
+
+          <div class="space-y-1">
+            <label for="teacherRequestSchoolInput" class="block text-[11px] font-bold text-slate-700 dark:text-slate-300">
+              School / Department (Optional)
+            </label>
+            <select id="teacherRequestSchoolInput"
+              class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-brandBlue transition">
+              <option value="">Not Sure / Any</option>
+              <option value="SCOPE">SCOPE (Computing)</option>
+              <option value="SASL">SASL (Sciences &amp; Languages)</option>
+              <option value="SEEE">SEEE (Electrical &amp; Electronics)</option>
+              <option value="SMEC">SMEC (Mechanical)</option>
+              <option value="SCAI">SCAI (AI &amp; Data Science)</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+
+          <div class="space-y-1">
+            <label for="teacherRequestSubjectInput" class="block text-[11px] font-bold text-slate-700 dark:text-slate-300">
+              Subject / Course (Optional)
+            </label>
+            <input type="text" id="teacherRequestSubjectInput"
+              placeholder="e.g. Operating Systems, CSE3003..."
+              autocomplete="off"
+              class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-brandBlue transition" />
+          </div>
+
+          <div class="space-y-1">
+            <label for="teacherRequestNotesInput" class="block text-[11px] font-bold text-slate-700 dark:text-slate-300">
+              Cabin / Extra Info (Optional)
+            </label>
+            <input type="text" id="teacherRequestNotesInput"
+              placeholder="e.g. AB-1 Cabin 402 or phone/email hint..."
+              autocomplete="off"
+              class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-brandBlue transition" />
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 pt-1">
+          <button type="button" onclick="closeTeacherRequestModal()"
+            class="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition">
+            Cancel
+          </button>
+          <button type="button" id="submitTeacherRequestBtn" onclick="submitTeacherDataRequest()"
+            class="flex-1 py-2.5 px-4 rounded-xl bg-brandBlue hover:bg-brandBlueHover text-white text-xs font-bold shadow-xs active:scale-95 transition flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-paper-plane text-[11px]"></i>
+            <span id="submitTeacherRequestText">Send Request to Admins</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
     <!-- Review Success / Info Toast -->
     <div id="reviewToast"
       class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white px-4 py-2.5 rounded-full shadow-lg border border-slate-700 text-xs font-bold flex items-center gap-2 pointer-events-none">
@@ -9716,23 +9806,35 @@
 
       // Render Search Results
       if (matchingTeachers.length === 0) {
+        const safeEscapedQuery = String(teacherSearchQuery || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
         resultsContainer.innerHTML = `
-          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 text-center space-y-2.5 shadow-sm">
+          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 text-center space-y-3 shadow-sm">
             <div class="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 mx-auto flex items-center justify-center text-sm">
               <i class="fa-solid fa-user-slash"></i>
             </div>
             <div>
               <h3 class="text-xs font-bold text-slate-800 dark:text-slate-100">No Teacher Found</h3>
               <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                No faculty matched <strong class="text-slate-700 dark:text-slate-300 font-mono">"${teacherSearchQuery}"</strong>.
+                No faculty matched <strong class="text-slate-700 dark:text-slate-300 font-mono">"${safeEscapedQuery}"</strong>.
               </p>
             </div>
-            <button
-              onclick="clearTeacherSearch()"
-              class="px-3 py-1 rounded-full text-xs font-semibold bg-brandBlue text-white hover:bg-brandBlueHover transition shadow-xs"
-            >
-              Reset Search
-            </button>
+            <div class="flex items-center justify-center gap-2 flex-wrap">
+              <button type="button" id="requestMissingTeacherBtn"
+                onclick="openTeacherRequestModal(teacherSearchQuery)"
+                class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-brandBlue text-white hover:bg-brandBlueHover transition shadow-xs inline-flex items-center gap-1.5 active:scale-95 cursor-pointer">
+                <i class="fa-solid fa-paper-plane text-[10px]"></i>
+                <span>Request Teacher Data</span>
+              </button>
+              <button type="button"
+                onclick="clearTeacherSearch()"
+                class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer">
+                Reset Search
+              </button>
+            </div>
           </div>
         `;
         return;
@@ -10048,7 +10150,18 @@
             <i class="fa-solid fa-arrow-up text-[10px]"></i>
           </button>
         </div>
-      ` : "";
+      ` : (q ? `
+        <div id="teacherSearchMissingFooter" class="bg-slate-50 dark:bg-slate-900/70 border border-dashed border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 text-center space-y-2">
+          <p class="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+            Teacher not in the search results above?
+          </p>
+          <button type="button" id="requestTeacherFromFooterBtn" onclick="openTeacherRequestModal(teacherSearchQuery)"
+            class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-brandBlue hover:bg-brandBlueHover text-white text-xs font-bold shadow-2xs active:scale-95 transition cursor-pointer">
+            <i class="fa-solid fa-paper-plane text-[10px]"></i>
+            <span>Request Teacher Data from Admins</span>
+          </button>
+        </div>
+      ` : "");
 
       resultsContainer.innerHTML = teachersToRender.map(renderTeacherCardHtml).join("") + searchPromptFooterHtml;
       lastAnimatedTeacherStudentsKey = null;
@@ -11872,163 +11985,6 @@
               <div class="bg-white dark:bg-slate-900 ${h.borderClass} rounded-2xl p-3 sm:p-3.5 shadow-xs space-y-2.5">
                 <div class="flex items-start justify-between gap-2">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-8 h-8 rounded-full bg-gradient-to-tr ${h.friend.avatarBg} text-white flex items-center justify-center font-bold text-xs shadow-xs shrink-0">
-                      ${h.friend.name.charAt(0)}
-                    </div>
-                    <div class="min-w-0">
-                      <div class="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">${h.friend.name}</div>
-                      <div class="text-[10.5px] text-slate-500 dark:text-slate-400 font-mono truncate">
-                        ${h.curCourse ? `Now: ${h.curVenue}` : 'Now: Free'} • ${h.nextCourse ? `Next: ${h.nextVenue}` : 'Next: Free'}
-                      </div>
-                    </div>
-                  </div>
-                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${h.badgeStyle} shrink-0 text-right">
-                    ${h.badgeLabel}
-                  </span>
-                </div>
-
-                <!-- Route Note -->
-                <div class="text-xs text-slate-600 dark:text-slate-300 flex items-center gap-1.5 pl-0.5">
-                  <i class="fa-solid fa-location-arrow text-amber-500 text-[10px] shrink-0"></i>
-                  <span class="truncate">${h.routeNote}</span>
-                </div>
-
-                <!-- Action Buttons -->
-                <div class="flex items-center justify-end gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
-                  <button
-                    type="button"
-                    onclick="copyHelperMessage('${h.friend.name}')"
-                    class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs font-semibold transition flex items-center gap-1.5 active:scale-95"
-                    title="Copy pickup request text"
-                  >
-                    <i class="fa-solid fa-copy text-[10px]"></i>
-                    <span>Copy</span>
-                  </button>
-                  <button
-                    type="button"
-                    onclick="askHelperOnWhatsApp('${h.friend.name}')"
-                    class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs flex items-center gap-1.5 active:scale-95"
-                  >
-                    <i class="fa-brands fa-whatsapp text-xs"></i>
-                    <span>Ask on WhatsApp</span>
-                  </button>
-                </div>
-              </div>
-            `;
-        }).join("")}
-        </div>
-      `;
-    }
-
-    /**
-     * ========================================================================
-     * 11.5. TAB 5: PAY ME LATER (STUDENT EXPENSE & DEBT TRACKER)
-     * ========================================================================
-     */
-    let PAY_ME_LATER_LIST = [];
-    let isFirebasePayLaterListenerActive = false;
-    let isPayLaterLoading = false;
-    let payLaterSyncError = null;
-    let payLaterActiveFilter = "owed_to_me"; // 'owed_to_me' or 'i_owe'
-    let hasUserManuallySelectedPayLaterFilter = false;
-    let payLaterSearchQuery = "";
-    let activePayNowRecord = null;
-    let activePayNowMode = "full"; // 'full' or 'custom'
-
-    const PAY_ME_LATER_DOC_PATH = { collection: "teacher_reviews", doc: "pay_me_later_records" };
-
-    function initFirebasePayLaterRequests() {
-      if (typeof isCurrentDeviceAuthorized === "function" && !isCurrentDeviceAuthorized()) return;
-      if (isFirebasePayLaterListenerActive) return;
-      const firestore = getDb();
-      if (!firestore) return;
-
-      if (typeof navigator !== "undefined" && navigator.onLine === false) {
-        isPayLaterLoading = false;
-        return;
-      }
-
-      isFirebasePayLaterListenerActive = true;
-      isPayLaterLoading = true;
-      payLaterSyncError = null;
-
-      try {
-        // Single document storage architecture: listens to pay_me_later_records in authorized collection
-        firestore.collection(PAY_ME_LATER_DOC_PATH.collection).doc(PAY_ME_LATER_DOC_PATH.doc)
-          .onSnapshot((doc) => {
-            isPayLaterLoading = false;
-            payLaterSyncError = null;
-            let items = [];
-            if (doc && doc.exists) {
-              const data = doc.data();
-              if (data && Array.isArray(data.records)) {
-                items = data.records.map(r => ({
-                  ...r,
-                  amount: Number(r.amount || 0),
-                  originalAmount: Number(r.originalAmount || r.amount || 0),
-                  shares: Number(r.shares || 1),
-                  createdAt: Number(r.createdAt || Date.now()),
-                  status: String(r.status || (r.paymentClaimedAt ? "awaiting_confirmation" : (r.amount <= 0 ? "paid" : "unpaid"))),
-                  paymentClaimedAt: r.paymentClaimedAt ? Number(r.paymentClaimedAt) : null,
-                  paymentClaimedBy: r.paymentClaimedBy ? String(r.paymentClaimedBy) : null,
-                  paymentClaimedAmount: (r.paymentClaimedAmount != null && !isNaN(r.paymentClaimedAmount)) ? Number(r.paymentClaimedAmount) : null,
-                  payments: Array.isArray(r.payments) ? r.payments : []
-                }));
-              }
-            }
-
-            // Sort newest first
-            items.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-            PAY_ME_LATER_LIST = items;
-
-            try {
-              localStorage.setItem("vitb_pay_me_later", JSON.stringify(items));
-            } catch (e) { }
-
-            // Notify borrower if a new debt was added for them
-            checkPayLaterNotifications(items);
-
-            if (activeTab === "paylater") {
-              renderPayLaterUI();
-            }
-          }, (err) => {
-            console.warn("Pay Me Later single doc listener error:", err);
-            isPayLaterLoading = false;
-            isFirebasePayLaterListenerActive = false;
-            payLaterSyncError = err.message || "Failed to sync with Firebase";
-            if (activeTab === "paylater") {
-              renderPayLaterUI();
-            }
-          });
-      } catch (e) {
-        console.warn("Pay Me Later listener init exception:", e);
-        isPayLaterLoading = false;
-        isFirebasePayLaterListenerActive = false;
-      }
-    }
-
-    async function syncPayLaterRecordsToFirebase(recordsList) {
-      if (typeof ensureAnonymousAuth === "function") {
-        try { await ensureAnonymousAuth(); } catch (e) { }
-      }
-
-      // Deep clean every record to ensure valid Firestore primitive types (NO undefined values allowed)
-      const cleanRecords = (recordsList || []).map(r => ({
-        id: String(r.id || ""),
-        lenderId: String(r.lenderId || "").toLowerCase(),
-        lenderName: String(r.lenderName || ""),
-        lenderUpi: String(r.lenderUpi || ""),
-        borrowerId: String(r.borrowerId || "").toLowerCase(),
-        borrowerName: String(r.borrowerName || ""),
-        amount: Number(r.amount || 0),
-        originalAmount: Number(r.originalAmount || r.amount || 0),
-        shares: Number(r.shares || 1),
-        note: String(r.note || ""),
-        createdAt: Number(r.createdAt || Date.now()),
-        status: String(r.status || (r.paymentClaimedAt ? "awaiting_confirmation" : "unpaid")),
-        paymentClaimedAt: r.paymentClaimedAt ? Number(r.paymentClaimedAt) : null,
-        paymentClaimedBy: r.paymentClaimedBy ? String(r.paymentClaimedBy) : null,
-        paymentClaimedAmount: (r.paymentClaimedAmount != null && !isNaN(r.paymentClaimedAmount)) ? Number(r.paymentClaimedAmount) : null,
         payments: Array.isArray(r.payments) ? r.payments.map(p => ({
           amount: Number(p.amount || 0),
           paidAt: Number(p.paidAt || Date.now()),
@@ -15307,6 +15263,11 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
     if (typeof window !== "undefined") {
       window.addEventListener("keydown", (e) => {
         if (e.key === "Escape") {
+          const teacherReqModal = document.getElementById("teacherRequestModal");
+          if (teacherReqModal && !teacherReqModal.classList.contains("hidden")) {
+            closeTeacherRequestModal();
+            return;
+          }
           const weeklyModal = document.getElementById("weeklyScheduleModal");
           if (weeklyModal && !weeklyModal.classList.contains("hidden")) {
             closeWeeklyScheduleModal();
@@ -15400,18 +15361,50 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
     const DEVICE_CONFIG_DOC_PATH = { collection: "teacher_reviews", doc: "device_access_config" };
     const DEVICE_REGISTRY_DOC_PATH = { collection: "teacher_reviews", doc: "authorized_devices" };
     const DEVICE_LOGS_DOC_PATH = { collection: "teacher_reviews", doc: "device_access_logs" };
+    const ADMIN_REQUESTS_DOC_PATH = { collection: "teacher_reviews", doc: "admin_requests" };
 
     let cachedDeviceConfig = null;
     let cachedAuthorizedDevices = null;
     let cachedDeviceLogs = null;
+    let cachedAdminRequests = null;
     let isDeviceAuthChecking = false;
-    let userTrackerActiveView = "analytics"; // 'analytics' or 'security'
+    let userTrackerActiveView = "analytics"; // 'analytics' | 'security' | 'requests'
     let deviceSecuritySearchQuery = "";
+    let adminRequestsSectionFilter = "all";
+    let adminRequestsStatusFilter = "all";
+    let adminRequestsSearchQuery = "";
     let lastLoggedBlockedDeviceId = "";
     let lastLoggedBlockedAttemptTime = 0;
     let lastDeviceSeenUpdateTime = 0;
     let expandedAuthorizedStudents = new Set();
     let lastAnimatedAuthorizedStudentKey = null;
+
+    // Extensible Admin Requests section registry (new sections plug in directly here)
+    const ADMIN_REQUEST_SECTIONS = {
+      teacher: {
+        id: "teacher",
+        label: "Teachers",
+        icon: "fa-chalkboard-user",
+        badgeClass: "bg-blue-100 dark:bg-blue-950/70 text-brandBlue dark:text-blue-300 border-blue-200/80 dark:border-blue-800/60",
+        renderDetailsHtml: (req, escFn) => {
+          const d = (req && req.details && typeof req.details === "object") ? req.details : {};
+          const badges = [];
+          if (d.school) {
+            badges.push(`<span class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-[10px] font-mono">${escFn(d.school)}</span>`);
+          }
+          if (d.subject) {
+            badges.push(`<span class="px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 font-semibold text-[10px]">Subject: ${escFn(d.subject)}</span>`);
+          }
+          if (d.searchQuery && String(d.searchQuery).trim().toLowerCase() !== String(req.title || "").trim().toLowerCase()) {
+            badges.push(`<span class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-[10px]">Searched: "${escFn(d.searchQuery)}"</span>`);
+          }
+          return `
+            ${badges.length ? `<div class="flex items-center gap-1.5 flex-wrap">${badges.join("")}</div>` : ""}
+            ${d.notes ? `<div class="text-[11px] text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/60 px-2.5 py-1.5 rounded-xl border border-slate-200/60 dark:border-slate-700/60">${escFn(d.notes)}</div>` : ""}
+          `;
+        }
+      }
+    };
 
     function findVerifiedPresetStudent(idOrName) {
       if (!idOrName || typeof FRIENDS_DATA === "undefined" || !Array.isArray(FRIENDS_DATA)) return null;
@@ -16244,6 +16237,514 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
       }
     }
 
+    function escapeRequestHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function normalizeAdminRequestRecord(r) {
+      const rec = (r && typeof r === "object") ? r : {};
+      const section = String(rec.section || "teacher").toLowerCase().trim() || "teacher";
+      const rawDetails = (rec.details && typeof rec.details === "object") ? rec.details : {};
+      const cleanDetails = {};
+      Object.entries(rawDetails).forEach(([k, v]) => {
+        if (v !== undefined && v !== null && String(v).trim() !== "") {
+          cleanDetails[String(k)] = String(v).trim();
+        }
+      });
+      return {
+        id: String(rec.id || ("req_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7))),
+        section,
+        title: String(rec.title || cleanDetails.teacherName || "Untitled Request").trim(),
+        details: cleanDetails,
+        status: rec.status === "resolved" ? "resolved" : "pending",
+        requestedById: String(rec.requestedById || "").toLowerCase().trim(),
+        requestedByName: String(rec.requestedByName || "Student").trim(),
+        createdAt: Number(rec.createdAt || Date.now()),
+        resolvedAt: rec.resolvedAt ? Number(rec.resolvedAt) : null,
+        resolvedByName: rec.resolvedByName ? String(rec.resolvedByName) : null
+      };
+    }
+
+    function getAdminRequestsList() {
+      if (!Array.isArray(cachedAdminRequests)) {
+        try {
+          const raw = localStorage.getItem("vitb_admin_requests");
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) {
+              cachedAdminRequests = parsed.map(normalizeAdminRequestRecord);
+            }
+          }
+        } catch (e) { }
+      }
+      const list = Array.isArray(cachedAdminRequests) ? cachedAdminRequests.map(normalizeAdminRequestRecord) : [];
+      return list.sort((a, b) => {
+        if (a.status !== b.status) return a.status === "pending" ? -1 : 1;
+        return Number(b.createdAt || 0) - Number(a.createdAt || 0);
+      });
+    }
+
+    async function saveAdminRequestsToFirebase(itemsList) {
+      if (typeof ensureAnonymousAuth === "function") {
+        try { await ensureAnonymousAuth(); } catch (e) { }
+      }
+      const cleanItems = (itemsList || []).map(normalizeAdminRequestRecord);
+      cachedAdminRequests = cleanItems;
+      try {
+        localStorage.setItem("vitb_admin_requests", JSON.stringify(cleanItems));
+      } catch (e) { }
+
+      if (typeof isCurrentDeviceAuthorized === "function" && !isCurrentDeviceAuthorized()) {
+        return false;
+      }
+      const firestore = (typeof getDb === "function") ? getDb() : null;
+      if (!firestore) return false;
+
+      try {
+        await firestore.collection(ADMIN_REQUESTS_DOC_PATH.collection).doc(ADMIN_REQUESTS_DOC_PATH.doc).set({
+          items: cleanItems,
+          updatedAt: Date.now()
+        }, { merge: true });
+        return true;
+      } catch (e) {
+        console.warn("Failed to sync admin requests to Firebase:", e);
+        return false;
+      }
+    }
+
+    async function refreshAdminRequestsData() {
+      const firestore = (typeof getDb === "function") ? getDb() : null;
+      if (!firestore) return;
+      try {
+        const snap = await firestore.collection(ADMIN_REQUESTS_DOC_PATH.collection).doc(ADMIN_REQUESTS_DOC_PATH.doc).get();
+        if (snap && snap.exists) {
+          const data = snap.data() || {};
+          const items = Array.isArray(data.items) ? data.items.map(normalizeAdminRequestRecord) : [];
+          cachedAdminRequests = items;
+          try {
+            localStorage.setItem("vitb_admin_requests", JSON.stringify(items));
+          } catch (e) { }
+        } else if (!Array.isArray(cachedAdminRequests)) {
+          cachedAdminRequests = [];
+        }
+      } catch (e) {
+        console.warn("Failed to load admin requests:", e);
+      }
+    }
+
+    function openTeacherRequestModal(prefillName) {
+      if (!getUserIdentity()) {
+        openUserIdentityModal(true);
+        return;
+      }
+      const modal = document.getElementById("teacherRequestModal");
+      if (!modal) return;
+      const nameInput = document.getElementById("teacherRequestNameInput");
+      const schoolInput = document.getElementById("teacherRequestSchoolInput");
+      const subjectInput = document.getElementById("teacherRequestSubjectInput");
+      const notesInput = document.getElementById("teacherRequestNotesInput");
+
+      if (nameInput) nameInput.value = String(prefillName || teacherSearchQuery || "").trim();
+      if (schoolInput) schoolInput.value = "";
+      if (subjectInput) subjectInput.value = "";
+      if (notesInput) notesInput.value = "";
+
+      modal.classList.remove("hidden");
+      if (nameInput && typeof nameInput.focus === "function") {
+        setTimeout(() => {
+          try { nameInput.focus(); } catch (e) { }
+        }, 40);
+      }
+    }
+
+    function closeTeacherRequestModal() {
+      const modal = document.getElementById("teacherRequestModal");
+      if (modal) modal.classList.add("hidden");
+    }
+
+    async function submitTeacherDataRequest() {
+      const identity = getUserIdentity();
+      if (!identity || !identity.id) {
+        openUserIdentityModal(true);
+        return false;
+      }
+
+      const nameInput = document.getElementById("teacherRequestNameInput");
+      const schoolInput = document.getElementById("teacherRequestSchoolInput");
+      const subjectInput = document.getElementById("teacherRequestSubjectInput");
+      const notesInput = document.getElementById("teacherRequestNotesInput");
+      const submitBtn = document.getElementById("submitTeacherRequestBtn");
+      const submitTextEl = document.getElementById("submitTeacherRequestText");
+
+      const teacherName = (nameInput ? nameInput.value : "").trim();
+      if (!teacherName) {
+        alert("Please enter the teacher's name.");
+        if (nameInput && typeof nameInput.focus === "function") nameInput.focus();
+        return false;
+      }
+
+      const school = (schoolInput ? schoolInput.value : "").trim();
+      const subject = (subjectInput ? subjectInput.value : "").trim();
+      const notes = (notesInput ? notesInput.value : "").trim();
+      const searchQ = String(teacherSearchQuery || "").trim();
+
+      if (submitBtn) submitBtn.disabled = true;
+      if (submitTextEl) submitTextEl.textContent = "Sending...";
+
+      try {
+        if (typeof ensureAnonymousAuth === "function") {
+          try { await ensureAnonymousAuth(); } catch (e) { }
+        }
+        if (typeof isCurrentDeviceAuthorized === "function" && !isCurrentDeviceAuthorized()) {
+          if (typeof showDeviceAccessRestrictedModal === "function") showDeviceAccessRestrictedModal();
+          return false;
+        }
+
+        // Refresh latest server requests before writing to avoid overwriting concurrent student submissions
+        await refreshAdminRequestsData();
+        const existingList = getAdminRequestsList();
+        const normalizedKey = teacherName.toLowerCase();
+        const duplicatePending = existingList.find(item =>
+          item.section === "teacher" &&
+          item.status === "pending" &&
+          String(item.title || "").trim().toLowerCase() === normalizedKey
+        );
+
+        let updatedList;
+        let wasUpdatedExisting = false;
+        if (duplicatePending) {
+          wasUpdatedExisting = true;
+          duplicatePending.details = {
+            ...duplicatePending.details,
+            teacherName,
+            ...(school ? { school } : {}),
+            ...(subject ? { subject } : {}),
+            ...(notes ? { notes } : {}),
+            ...(searchQ ? { searchQuery: searchQ } : {})
+          };
+          duplicatePending.createdAt = Date.now();
+          updatedList = existingList;
+        } else {
+          const newReq = normalizeAdminRequestRecord({
+            id: "req_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
+            section: "teacher",
+            title: teacherName,
+            details: {
+              teacherName,
+              school,
+              subject,
+              notes,
+              searchQuery: searchQ
+            },
+            status: "pending",
+            requestedById: identity.id,
+            requestedByName: identity.name,
+            createdAt: Date.now()
+          });
+          updatedList = [newReq, ...existingList];
+        }
+
+        await saveAdminRequestsToFirebase(updatedList);
+        closeTeacherRequestModal();
+        showReviewToast(
+          wasUpdatedExisting
+            ? `Updated pending request for "${teacherName}"!`
+            : `Request sent to Admins for "${teacherName}"!`
+        );
+
+        const trackerModal = document.getElementById("userTrackerModal");
+        if (trackerModal && !trackerModal.classList.contains("hidden") && typeof renderUserTrackerUI === "function") {
+          renderUserTrackerUI();
+        }
+        return true;
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+        if (submitTextEl) submitTextEl.textContent = "Send Request to Admins";
+      }
+    }
+
+    function setAdminRequestsSectionFilter(secId) {
+      const next = String(secId || "all").toLowerCase();
+      if (adminRequestsSectionFilter === next) return;
+      adminRequestsSectionFilter = next;
+      renderUserTrackerUI();
+    }
+
+    function setAdminRequestsStatusFilter(status) {
+      const next = (status === "pending" || status === "resolved") ? status : "all";
+      if (adminRequestsStatusFilter === next) return;
+      adminRequestsStatusFilter = next;
+      renderUserTrackerUI();
+    }
+
+    function handleAdminRequestsSearch(q) {
+      adminRequestsSearchQuery = String(q || "");
+      const listEl = document.getElementById("adminRequestsListContainer");
+      if (listEl) {
+        listEl.innerHTML = buildAdminRequestsCardsHTML(getFilteredAdminRequests());
+      } else {
+        renderUserTrackerUI();
+      }
+    }
+
+    async function resolveAdminRequest(reqId) {
+      const list = getAdminRequestsList();
+      const target = list.find(x => x.id === reqId);
+      if (!target) return;
+      const identity = getUserIdentity();
+      target.status = "resolved";
+      target.resolvedAt = Date.now();
+      target.resolvedByName = (identity && identity.name) || "Admin";
+      await saveAdminRequestsToFirebase(list);
+      showReviewToast(`Marked "${target.title}" as resolved!`);
+      renderUserTrackerUI();
+    }
+
+    async function reopenAdminRequest(reqId) {
+      const list = getAdminRequestsList();
+      const target = list.find(x => x.id === reqId);
+      if (!target) return;
+      target.status = "pending";
+      target.resolvedAt = null;
+      target.resolvedByName = null;
+      await saveAdminRequestsToFirebase(list);
+      showReviewToast(`Reopened request for "${target.title}".`);
+      renderUserTrackerUI();
+    }
+
+    async function deleteAdminRequest(reqId) {
+      const list = getAdminRequestsList();
+      const target = list.find(x => x.id === reqId);
+      if (!target) return;
+      if (!confirm(`Delete request for "${target.title}"?`)) return;
+      const updated = list.filter(x => x.id !== reqId);
+      await saveAdminRequestsToFirebase(updated);
+      showReviewToast("Request deleted.");
+      renderUserTrackerUI();
+    }
+
+    async function clearResolvedAdminRequests() {
+      const list = getAdminRequestsList();
+      const hasResolved = list.some(x => x.status === "resolved" && (adminRequestsSectionFilter === "all" || x.section === adminRequestsSectionFilter));
+      if (!hasResolved) return;
+      if (!confirm("Remove all resolved requests from this list?")) return;
+      const updated = list.filter(x =>
+        x.status !== "resolved" ||
+        (adminRequestsSectionFilter !== "all" && x.section !== adminRequestsSectionFilter)
+      );
+      await saveAdminRequestsToFirebase(updated);
+      showReviewToast("Cleared resolved requests.");
+      renderUserTrackerUI();
+    }
+
+    function getFilteredAdminRequests() {
+      const all = getAdminRequestsList();
+      const registeredKeys = Object.keys(ADMIN_REQUEST_SECTIONS);
+      const q = adminRequestsSearchQuery.trim().toLowerCase();
+
+      return all.filter(req => {
+        if (!registeredKeys.includes(req.section)) return false;
+        if (adminRequestsSectionFilter !== "all" && req.section !== adminRequestsSectionFilter) return false;
+        if (adminRequestsStatusFilter !== "all" && req.status !== adminRequestsStatusFilter) return false;
+        if (q) {
+          const detailsJoined = Object.values(req.details || {}).join(" ").toLowerCase();
+          const haystack = [req.title, req.requestedByName, req.section, detailsJoined].join(" ").toLowerCase();
+          if (!haystack.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function buildAdminRequestsCardsHTML(items) {
+      if (!Array.isArray(items) || items.length === 0) {
+        return `
+          <div class="bg-slate-50 dark:bg-slate-800/40 border border-dashed border-slate-200 dark:border-slate-700 rounded-2xl p-6 text-center space-y-2">
+            <div class="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-400 mx-auto flex items-center justify-center text-sm">
+              <i class="fa-solid fa-inbox"></i>
+            </div>
+            <div class="text-xs font-bold text-slate-700 dark:text-slate-200">
+              No requests found
+            </div>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 max-w-xs mx-auto">
+              When a student searches for a missing teacher and submits a request, it appears here.
+            </p>
+          </div>
+        `;
+      }
+
+      return items.map(req => {
+        const secMeta = ADMIN_REQUEST_SECTIONS[req.section] || ADMIN_REQUEST_SECTIONS.teacher;
+        const isResolved = req.status === "resolved";
+        const safeId = String(req.id || "").replace(/'/g, "\\'");
+        const detailsHtml = typeof secMeta.renderDetailsHtml === "function"
+          ? secMeta.renderDetailsHtml(req, escapeRequestHtml)
+          : "";
+        const timeStr = typeof formatReviewTime === "function"
+          ? formatReviewTime(req.createdAt)
+          : new Date(req.createdAt).toLocaleString();
+
+        return `
+          <div data-admin-request-card="1"
+            class="bg-white dark:bg-slate-900 border ${isResolved ? 'border-emerald-200/80 dark:border-emerald-900/50 opacity-85' : 'border-slate-200 dark:border-slate-800'} rounded-2xl p-3.5 shadow-2xs space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0 space-y-1">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-bold border ${secMeta.badgeClass}">
+                    <i class="fa-solid ${secMeta.icon} text-[9px]"></i>
+                    <span>${escapeRequestHtml(secMeta.label)}</span>
+                  </span>
+                  ${isResolved ? `
+                    <span class="px-2 py-0.5 rounded-full text-[9.5px] font-black bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60">
+                      Added / Resolved
+                    </span>
+                  ` : `
+                    <span class="px-2 py-0.5 rounded-full text-[9.5px] font-black bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60">
+                      Pending
+                    </span>
+                  `}
+                </div>
+                <h4 class="text-xs sm:text-sm font-black text-slate-900 dark:text-white break-words">
+                  ${escapeRequestHtml(req.title)}
+                </h4>
+              </div>
+
+              <div class="flex items-center gap-1 shrink-0">
+                ${!isResolved ? `
+                  <button type="button" onclick="resolveAdminRequest('${safeId}')"
+                    class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10.5px] font-bold shadow-2xs active:scale-95 transition flex items-center gap-1"
+                    title="Mark request as added">
+                    <i class="fa-solid fa-circle-check text-[10px]"></i>
+                    <span>Mark Added</span>
+                  </button>
+                ` : `
+                  <button type="button" onclick="reopenAdminRequest('${safeId}')"
+                    class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-[10.5px] font-bold transition flex items-center gap-1"
+                    title="Reopen request">
+                    <i class="fa-solid fa-rotate-left text-[9.5px]"></i>
+                    <span>Reopen</span>
+                  </button>
+                `}
+                <button type="button" onclick="deleteAdminRequest('${safeId}')"
+                  class="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-rose-100 dark:hover:bg-rose-950/50 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 flex items-center justify-center transition"
+                  title="Delete request">
+                  <i class="fa-solid fa-trash-can text-[10px]"></i>
+                </button>
+              </div>
+            </div>
+
+            ${detailsHtml}
+
+            <div class="text-[10px] text-slate-400 dark:text-slate-500 flex items-center justify-between gap-2 pt-1 border-t border-slate-100 dark:border-slate-800/80 flex-wrap">
+              <span>Requested by <strong class="text-slate-600 dark:text-slate-300">${escapeRequestHtml(req.requestedByName)}</strong> • ${escapeRequestHtml(timeStr)}</span>
+              ${isResolved && req.resolvedByName ? `<span class="text-emerald-600 dark:text-emerald-400 font-semibold">Resolved by ${escapeRequestHtml(req.resolvedByName)}</span>` : ''}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function buildAdminRequestsViewHTML() {
+      const sectionKeys = Object.keys(ADMIN_REQUEST_SECTIONS);
+      const allRequests = getAdminRequestsList().filter(r => sectionKeys.includes(r.section));
+      const pendingCount = allRequests.filter(r => r.status === "pending").length;
+      const resolvedCount = allRequests.filter(r => r.status === "resolved").length;
+      const filteredItems = getFilteredAdminRequests();
+
+      const sectionTabsHtml = `
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          <button type="button" onclick="setAdminRequestsSectionFilter('all')"
+            class="px-3 py-1 rounded-full text-xs font-bold transition shrink-0 ${adminRequestsSectionFilter === 'all'
+              ? 'bg-brandBlue text-white shadow-xs'
+              : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'}">
+            All Sections (${allRequests.length})
+          </button>
+          ${sectionKeys.map(key => {
+            const sec = ADMIN_REQUEST_SECTIONS[key];
+            const secCount = allRequests.filter(r => r.section === key).length;
+            const active = adminRequestsSectionFilter === key;
+            return `
+              <button type="button" onclick="setAdminRequestsSectionFilter('${key}')"
+                class="px-3 py-1 rounded-full text-xs font-bold transition shrink-0 inline-flex items-center gap-1.5 ${active
+                  ? 'bg-brandBlue text-white shadow-xs'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'}">
+                <i class="fa-solid ${sec.icon} text-[10px]"></i>
+                <span>${escapeRequestHtml(sec.label)} (${secCount})</span>
+              </button>
+            `;
+          }).join("")}
+        </div>
+      `;
+
+      const statusBarHtml = `
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div class="flex items-center gap-1.5">
+            ${[
+              { id: "all", label: `All (${allRequests.length})` },
+              { id: "pending", label: `Pending (${pendingCount})` },
+              { id: "resolved", label: `Resolved (${resolvedCount})` }
+            ].map(tab => `
+              <button type="button" onclick="setAdminRequestsStatusFilter('${tab.id}')"
+                class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${adminRequestsStatusFilter === tab.id
+                  ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-2xs'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'}">
+                ${tab.label}
+              </button>
+            `).join("")}
+          </div>
+          ${resolvedCount > 0 ? `
+            <button type="button" onclick="clearResolvedAdminRequests()"
+              class="px-2.5 py-1 rounded-lg text-[11px] font-bold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 border border-rose-200 dark:border-rose-900 transition">
+              Clear Resolved
+            </button>
+          ` : ''}
+        </div>
+      `;
+
+      return `
+        <div class="p-3 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/80 dark:border-indigo-900/60 flex items-center justify-between gap-2.5">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-8 h-8 rounded-xl bg-brandBlue text-white flex items-center justify-center text-xs shrink-0 shadow-2xs">
+              <i class="fa-solid fa-clipboard-list"></i>
+            </div>
+            <div class="min-w-0">
+              <div class="text-xs font-black text-slate-900 dark:text-white">
+                Student Requests Inbox
+              </div>
+              <div class="text-[10.5px] text-slate-500 dark:text-slate-400">
+                Missing teacher requests &amp; upcoming section requests appear here
+              </div>
+            </div>
+          </div>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-black ${pendingCount > 0 ? 'bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60' : 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300'} shrink-0">
+            ${pendingCount} pending
+          </span>
+        </div>
+
+        <div class="space-y-2">
+          ${sectionTabsHtml}
+          ${statusBarHtml}
+          <div class="relative">
+            <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none"></i>
+            <input type="text" id="adminRequestsSearchInput"
+              value="${escapeRequestHtml(adminRequestsSearchQuery)}"
+              oninput="handleAdminRequestsSearch(this.value)"
+              placeholder="Filter requests by name, subject, or student..."
+              autocomplete="off"
+              class="w-full pl-8 pr-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-brandBlue transition" />
+          </div>
+        </div>
+
+        <div id="adminRequestsListContainer" class="space-y-2.5 pt-1">
+          ${buildAdminRequestsCardsHTML(filteredItems)}
+        </div>
+      `;
+    }
+
     function getCurrentTrackerUser() {
       const identity = (typeof getUserIdentity === "function") ? getUserIdentity() : null;
       if (!identity || !identity.id || !identity.name) return null;
@@ -16583,7 +17084,8 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
           const docRef = firestore.collection(TRACKER_DOC_PATH.collection).doc(TRACKER_DOC_PATH.doc);
           const [snap] = await Promise.all([
             docRef.get(),
-            refreshDeviceSecurityData()
+            refreshDeviceSecurityData(),
+            refreshAdminRequestsData()
           ]);
           if (snap && snap.exists) {
             const data = snap.data() || {};
@@ -17104,12 +17606,25 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
       if (!body) return;
 
       const activeEl = (typeof document !== "undefined") ? document.activeElement : null;
-      const focusedInputId = (activeEl && (activeEl.id === "userTrackerSearchInput" || activeEl.id === "deviceSecuritySearchInput")) ? activeEl.id : null;
+      const focusedInputId = (activeEl && (activeEl.id === "userTrackerSearchInput" || activeEl.id === "deviceSecuritySearchInput" || activeEl.id === "adminRequestsSearchInput")) ? activeEl.id : null;
       const selStart = focusedInputId && typeof activeEl.selectionStart === "number" ? activeEl.selectionStart : null;
       const selEnd = focusedInputId && typeof activeEl.selectionEnd === "number" ? activeEl.selectionEnd : null;
 
+      function restoreFocusedAdminInput() {
+        if (!focusedInputId) return;
+        const restored = document.getElementById(focusedInputId);
+        if (restored && typeof restored.focus === "function") {
+          restored.focus();
+          if (selStart !== null && typeof restored.setSelectionRange === "function") {
+            try { restored.setSelectionRange(selStart, selEnd ?? selStart); } catch (e) { }
+          }
+        }
+      }
+
       const { isRegOpen, blockedAttempts, devicesList, allStudentGroups } = getComputedSecurityGroups();
       const { mergedUserList, userStats, totalOpensInPeriod, activeStudentsInPeriod, topSectionMeta, topSectionCount, timeframeLabel } = getComputedAnalyticsSummary(allStudentGroups);
+      const registeredReqKeys = Object.keys(ADMIN_REQUEST_SECTIONS);
+      const pendingRequestsCount = getAdminRequestsList().filter(r => registeredReqKeys.includes(r.section) && r.status === "pending").length;
 
       const warningBannerHTML = isRegOpen ? `
         <!-- High-Priority Warning Banner when Registration is OPEN -->
@@ -17137,10 +17652,10 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
       ` : '';
 
       const viewSwitcherHTML = `
-        <!-- Admin Panel View Switcher: Student Activity vs Device Security -->
-        <div class="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-2xl shrink-0">
+        <!-- Admin Panel View Switcher: Student Activity vs Device Security vs Request -->
+        <div class="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-2xl shrink-0 overflow-x-auto no-scrollbar">
           <button onclick="setUserTrackerView('analytics')"
-            class="flex-1 py-1.5 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 ${userTrackerActiveView === 'analytics'
+            class="flex-1 min-w-fit py-1.5 px-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shrink-0 ${userTrackerActiveView === 'analytics'
               ? 'bg-white dark:bg-slate-700 text-brandBlue dark:text-white shadow-2xs'
               : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
             }">
@@ -17149,7 +17664,7 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
             <span class="text-[10px] px-1.5 py-0.2 rounded-full bg-blue-100 dark:bg-blue-900/60 text-brandBlue dark:text-blue-300 font-black">${mergedUserList.length}</span>
           </button>
           <button onclick="setUserTrackerView('security')"
-            class="flex-1 py-1.5 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 relative ${userTrackerActiveView === 'security'
+            class="flex-1 min-w-fit py-1.5 px-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 relative shrink-0 ${userTrackerActiveView === 'security'
               ? 'bg-white dark:bg-slate-700 text-brandBlue dark:text-white shadow-2xs'
               : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
             }">
@@ -17158,8 +17673,27 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
             <span class="text-[10px] px-1.5 py-0.2 rounded-full ${allStudentGroups.length > 0 ? 'bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300' : 'bg-slate-200 dark:bg-slate-700 text-slate-600'} font-black">${allStudentGroups.length}</span>
             ${blockedAttempts.length > 0 ? `<span class="px-1.5 py-0.2 rounded-full text-[9px] font-black bg-rose-500 text-white ml-0.5 animate-pulse" title="${blockedAttempts.length} blocked attempts">${blockedAttempts.length}</span>` : ''}
           </button>
+          <button onclick="setUserTrackerView('requests')" id="adminPanelTabBtn-requests"
+            class="flex-1 min-w-fit py-1.5 px-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shrink-0 ${userTrackerActiveView === 'requests'
+              ? 'bg-white dark:bg-slate-700 text-brandBlue dark:text-white shadow-2xs'
+              : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
+            }">
+            <i class="fa-solid fa-clipboard-list text-xs"></i>
+            <span>Request</span>
+            <span class="text-[10px] px-1.5 py-0.2 rounded-full ${pendingRequestsCount > 0 ? 'bg-amber-500 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'} font-black">${pendingRequestsCount}</span>
+          </button>
         </div>
       `;
+
+      if (userTrackerActiveView === 'requests') {
+        body.innerHTML = `
+          ${warningBannerHTML}
+          ${viewSwitcherHTML}
+          ${buildAdminRequestsViewHTML()}
+        `;
+        restoreFocusedAdminInput();
+        return;
+      }
 
       if (userTrackerActiveView === 'security') {
         // Render Device Security View
