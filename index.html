@@ -9481,6 +9481,19 @@
       handleTeacherSearchInput(term);
     }
 
+    function focusTeacherSearchInput() {
+      const input = document.getElementById("teacherSearchInput");
+      if (!input) return;
+      if (typeof input.focus === "function") {
+        input.focus();
+      }
+      if (typeof input.scrollIntoView === "function") {
+        try {
+          input.scrollIntoView({ behavior: "smooth", block: "center" });
+        } catch (e) { }
+      }
+    }
+
     function levenshteinDistance(a, b) {
       if (a === b) return 0;
       if (!a.length) return b.length;
@@ -9657,8 +9670,7 @@
       return { isMatch: false, score: 0 };
     }
 
-    let _teacherRenderToken = 0;
-    let _teacherChunkTimer = null;
+    const DEFAULT_TEACHER_PREVIEW_LIMIT = 5;
     let lastAnimatedTeacherStudentsKey = null;
     let lastAnimatedTeacherReviewsKey = null;
 
@@ -9668,12 +9680,6 @@
       const countBadge = document.getElementById("teacherCountBadge");
 
       if (!resultsContainer) return;
-
-      if (_teacherChunkTimer) {
-        clearTimeout(_teacherChunkTimer);
-        _teacherChunkTimer = null;
-      }
-      _teacherRenderToken++;
 
       const q = teacherSearchQuery.toLowerCase().trim();
 
@@ -9691,7 +9697,7 @@
       }
 
       if (countBadge) {
-        const countText = teacherSearchQuery
+        const countText = q
           ? `${matchingTeachers.length} of ${allTeachers.length} Teachers`
           : `${allTeachers.length} Teachers`;
 
@@ -9725,7 +9731,7 @@
               onclick="clearTeacherSearch()"
               class="px-3 py-1 rounded-full text-xs font-semibold bg-brandBlue text-white hover:bg-brandBlueHover transition shadow-xs"
             >
-              Show All Teachers
+              Reset Search
             </button>
           </div>
         `;
@@ -9790,7 +9796,7 @@
         const isStudentsExpanded = expandedTeacherStudents.has(safeTeacherKey);
 
         return `
-          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm space-y-3">
+          <div data-teacher-card="1" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm space-y-3">
             <!-- Teacher Header -->
             <div class="flex items-start justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
               <div class="min-w-0">
@@ -10032,43 +10038,24 @@
         `;
       }
 
-      const token = _teacherRenderToken;
-      const INITIAL_CHUNK = 14;
-      const shouldRenderImmediate = (
-        matchingTeachers.length <= INITIAL_CHUNK ||
-        expandedTeacherStudents.size > 0 ||
-        expandedTeacherReviews.size > 0 ||
-        (typeof window !== "undefined" && window.scrollY > 150)
-      );
+      const teachersToRender = q ? matchingTeachers : matchingTeachers.slice(0, DEFAULT_TEACHER_PREVIEW_LIMIT);
+      const searchPromptFooterHtml = (!q && matchingTeachers.length > DEFAULT_TEACHER_PREVIEW_LIMIT) ? `
+        <div class="bg-slate-50 dark:bg-slate-900/70 border border-dashed border-slate-200 dark:border-slate-800 rounded-2xl p-4 text-center space-y-1.5">
+          <p class="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+            Showing first ${DEFAULT_TEACHER_PREVIEW_LIMIT} of ${matchingTeachers.length} faculty members
+          </p>
+          <button type="button" id="teacherSearchPromptLink" onclick="focusTeacherSearchInput()"
+            class="inline-flex items-center gap-1.5 text-xs font-bold text-brandBlue dark:text-blue-400 hover:underline active:scale-95 transition cursor-pointer">
+            <i class="fa-solid fa-magnifying-glass text-[11px]"></i>
+            <span>Search the teacher name to view all matching teachers</span>
+            <i class="fa-solid fa-arrow-up text-[10px]"></i>
+          </button>
+        </div>
+      ` : "";
 
-      if (shouldRenderImmediate) {
-        resultsContainer.innerHTML = matchingTeachers.map(renderTeacherCardHtml).join("");
-        lastAnimatedTeacherStudentsKey = null;
-        lastAnimatedTeacherReviewsKey = null;
-        return;
-      }
-
-      // Mount first viewport cards immediately so tab transitions stay smooth on older devices
-      resultsContainer.innerHTML = matchingTeachers.slice(0, INITIAL_CHUNK).map(renderTeacherCardHtml).join("");
+      resultsContainer.innerHTML = teachersToRender.map(renderTeacherCardHtml).join("") + searchPromptFooterHtml;
       lastAnimatedTeacherStudentsKey = null;
       lastAnimatedTeacherReviewsKey = null;
-
-      let offset = INITIAL_CHUNK;
-      const BATCH_SIZE = 32;
-      function appendNextBatch() {
-        if (token !== _teacherRenderToken) return;
-        const nextSlice = matchingTeachers.slice(offset, offset + BATCH_SIZE);
-        if (!nextSlice.length) return;
-        resultsContainer.insertAdjacentHTML("beforeend", nextSlice.map(renderTeacherCardHtml).join(""));
-        offset += BATCH_SIZE;
-        if (offset < matchingTeachers.length) {
-          requestAnimationFrame(appendNextBatch);
-        }
-      }
-
-      _teacherChunkTimer = setTimeout(() => {
-        requestAnimationFrame(appendNextBatch);
-      }, 220);
     }
 
     /**
