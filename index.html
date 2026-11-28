@@ -6697,15 +6697,132 @@
         const jsDay = istDate.getDay();
         const hours = istDate.getHours();
         const minutes = istDate.getMinutes();
-        return { jsDay, hours, minutes, currentMins: hours * 60 + minutes };
+        const dateStr = `${istDate.getFullYear()}-${String(istDate.getMonth() + 1).padStart(2, "0")}-${String(istDate.getDate()).padStart(2, "0")}`;
+        return { jsDay, hours, minutes, currentMins: hours * 60 + minutes, dateStr };
       } catch (e) {
         const utcMs = now.getTime() + (now.getTimezoneOffset() * 60000);
         const istDate = new Date(utcMs + (5.5 * 3600000));
         const jsDay = istDate.getDay();
         const hours = istDate.getHours();
         const minutes = istDate.getMinutes();
-        return { jsDay, hours, minutes, currentMins: hours * 60 + minutes };
+        const dateStr = `${istDate.getFullYear()}-${String(istDate.getMonth() + 1).padStart(2, "0")}-${String(istDate.getDate()).padStart(2, "0")}`;
+        return { jsDay, hours, minutes, currentMins: hours * 60 + minutes, dateStr };
       }
+    }
+
+    function getActualWallISTDateInfo() {
+      const now = new Date();
+      try {
+        const istDate = new Date(now.toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
+        return {
+          jsDay: istDate.getDay(),
+          dateStr: `${istDate.getFullYear()}-${String(istDate.getMonth() + 1).padStart(2, "0")}-${String(istDate.getDate()).padStart(2, "0")}`
+        };
+      } catch (e) {
+        const utcMs = now.getTime() + (now.getTimezoneOffset() * 60000);
+        const istDate = new Date(utcMs + (5.5 * 3600000));
+        return {
+          jsDay: istDate.getDay(),
+          dateStr: `${istDate.getFullYear()}-${String(istDate.getMonth() + 1).padStart(2, "0")}-${String(istDate.getDate()).padStart(2, "0")}`
+        };
+      }
+    }
+
+    function parseIsoDateParts(dateStr) {
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr || "").trim());
+      if (!m) return null;
+      return { y: Number(m[1]), m: Number(m[2]), d: Number(m[3]) };
+    }
+
+    function addDaysToIsoDate(dateStr, deltaDays) {
+      const p = parseIsoDateParts(dateStr);
+      if (!p) return "";
+      const dt = new Date(Date.UTC(p.y, p.m - 1, p.d + Number(deltaDays || 0)));
+      const yy = dt.getUTCFullYear();
+      const mm = String(dt.getUTCMonth() + 1).padStart(2, "0");
+      const dd = String(dt.getUTCDate()).padStart(2, "0");
+      return `${yy}-${mm}-${dd}`;
+    }
+
+    function parseRemoteFollowDayCode(noteOrTitle, fallbackDayCode) {
+      const text = String(noteOrTitle || "");
+      const map = {
+        mon: "MON", monday: "MON",
+        tue: "TUE", tuesday: "TUE",
+        wed: "WED", wednesday: "WED",
+        thu: "THU", thursday: "THU",
+        fri: "FRI", friday: "FRI",
+        sat: "SAT", saturday: "SAT"
+      };
+      const match = /\b(monday|tuesday|wednesday|thursday|friday|saturday|mon|tue|wed|thu|fri|sat)\b/i.exec(text);
+      if (match && map[match[1].toLowerCase()]) {
+        return map[match[1].toLowerCase()];
+      }
+      return fallbackDayCode;
+    }
+
+    function getRemoteLearningOverrideForDate(dateStr) {
+      if (!dateStr || typeof ACADEMIC_CALENDAR_EVENTS === "undefined" || !Array.isArray(ACADEMIC_CALENDAR_EVENTS)) {
+        return null;
+      }
+      const ev = ACADEMIC_CALENDAR_EVENTS.find(item =>
+        item && item.type === "remote_learning" && item.startDate <= dateStr && dateStr <= item.endDate
+      );
+      if (!ev) return null;
+
+      const p = parseIsoDateParts(dateStr);
+      const jsDay = p ? new Date(Date.UTC(p.y, p.m - 1, p.d)).getUTCDay() : 0;
+      const ownDayCode = (jsDay >= 1 && jsDay <= 6) ? DAYS_ORDER[jsDay - 1] : "SAT";
+      const effectiveDayCode = parseRemoteFollowDayCode(ev.note || ev.title, ownDayCode);
+      return {
+        isRemoteLearning: true,
+        isOnline: true,
+        event: ev,
+        effectiveDayCode,
+        label: ev.title || "Remote Learning",
+        note: ev.note || ""
+      };
+    }
+
+    function getUpcomingRemoteLearningSaturday(fromDateStr) {
+      if (typeof ACADEMIC_CALENDAR_EVENTS === "undefined" || !Array.isArray(ACADEMIC_CALENDAR_EVENTS)) return null;
+      const baseDate = fromDateStr || getTodayDateStr();
+      const candidates = ACADEMIC_CALENDAR_EVENTS
+        .filter(ev => {
+          if (!ev || ev.type !== "remote_learning" || ev.endDate < baseDate) return false;
+          const p = parseIsoDateParts(ev.startDate);
+          const jsDay = p ? new Date(Date.UTC(p.y, p.m - 1, p.d)).getUTCDay() : -1;
+          return jsDay === 6 || /sat/i.test(ev.dayOfWeek || "");
+        })
+        .sort((a, b) => a.startDate.localeCompare(b.startDate));
+      return candidates.length > 0 ? candidates[0] : null;
+    }
+
+    function getEffectiveTimetableContext(dayCode) {
+      const normalized = DAYS_ORDER.includes(dayCode) ? dayCode : "MON";
+      const ist = getISTTime();
+      let dateStr = "";
+      if (ist && ist.dateStr) {
+        const targetJsDay = DAYS_ORDER.indexOf(normalized) + 1;
+        dateStr = addDaysToIsoDate(ist.dateStr, targetJsDay - Number(ist.jsDay || 0));
+      } else {
+        const wall = getActualWallISTDateInfo();
+        if (ist && Number(ist.jsDay) === wall.jsDay) {
+          const targetJsDay = DAYS_ORDER.indexOf(normalized) + 1;
+          dateStr = addDaysToIsoDate(wall.dateStr, targetJsDay - wall.jsDay);
+        }
+      }
+
+      const override = dateStr ? getRemoteLearningOverrideForDate(dateStr) : null;
+      return {
+        requestedDayCode: normalized,
+        effectiveDayCode: override ? override.effectiveDayCode : normalized,
+        dateStr,
+        isRemoteLearning: Boolean(override),
+        isOnline: Boolean(override),
+        remoteEvent: override ? override.event : null,
+        note: override ? override.note : ""
+      };
     }
     function getFriendSlotMap(friend) {
       const map = {};
@@ -6754,8 +6871,11 @@
     }
 
     function getSlotOccupancy(day, colIndex) {
+      const dayCtx = getEffectiveTimetableContext(day);
       const col = TIME_COLUMNS[colIndex];
-      const slotCode = DAY_MATRIX[day][colIndex];
+      const slotCode = (DAY_MATRIX[dayCtx.effectiveDayCode] && DAY_MATRIX[dayCtx.effectiveDayCode][colIndex])
+        ? DAY_MATRIX[dayCtx.effectiveDayCode][colIndex]
+        : (DAY_MATRIX[day] ? DAY_MATRIX[day][colIndex] : "");
       const activeFriends = getActiveFriendsList();
 
       const freeFriends = [];
@@ -6777,6 +6897,8 @@
 
       return {
         day,
+        effectiveDayCode: dayCtx.effectiveDayCode,
+        isOnline: dayCtx.isOnline,
         colIndex,
         slotCode,
         timeRange: `${col.start} – ${col.end}`,
@@ -6883,7 +7005,7 @@
             </div>
             <div class="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-900/60 text-[11px] text-emerald-700 dark:text-emerald-300">
               <span class="px-1.5 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider bg-emerald-600 text-white shrink-0">WEEKEND</span>
-              <span class="truncate font-semibold">No classes today • Full free day! Classes resume Monday 8:30 AM 🌴</span>
+              <span class="truncate font-semibold">No classes today • Full free day 🌴</span>
             </div>
           </div>
         `;
@@ -6891,7 +7013,9 @@
       }
 
       const dayCode = DAYS_ORDER[jsDay - 1];
-      const daySlots = DAY_MATRIX[dayCode] || [];
+      const dayCtx = getEffectiveTimetableContext(dayCode);
+      const isOnlineDay = dayCtx.isOnline;
+      const daySlots = DAY_MATRIX[dayCtx.effectiveDayCode] || [];
       const slotMap = student ? getFriendSlotMap(student) : {};
 
       // Collect all scheduled classes for today
@@ -6935,11 +7059,12 @@
         isCurrentlyInClass = true;
         const minsLeft = currentClassItem.timeCol.endMin - currentMins;
         const venue = currentClassItem.course.venue || "Campus";
+        const locationLabel = isOnlineDay ? "💻 Online" : `📍 ${venue}`;
         currentHtml = `
           <div class="flex items-center gap-1.5 min-w-0">
             <span class="font-extrabold text-slate-900 dark:text-white truncate">${currentClassItem.course.code}</span>
             <span class="text-slate-400 dark:text-slate-500">•</span>
-            <span class="text-slate-600 dark:text-slate-300 font-semibold truncate">📍 ${venue}</span>
+            <span class="text-slate-600 dark:text-slate-300 font-semibold truncate">${locationLabel}</span>
             <span class="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold shrink-0 ml-auto">Ends in ${formatDuration(minsLeft)}</span>
           </div>
         `;
@@ -6955,7 +7080,7 @@
         currentHtml = `
           <div class="flex items-center gap-1.5 min-w-0 text-slate-500 dark:text-slate-400 text-[11px]">
             <span class="w-1.5 h-1.5 rounded-full bg-blue-500 shrink-0"></span>
-            <span class="font-medium truncate">Classes start at 8:30 AM (in ${formatDuration(minsToStart)})</span>
+            <span class="font-medium truncate">${isOnlineDay ? 'Online classes' : 'Classes'} start at 8:30 AM (in ${formatDuration(minsToStart)})</span>
           </div>
         `;
       } else if (nextSlotCol && remainingCount > 0) {
@@ -6964,7 +7089,7 @@
         currentHtml = `
           <div class="flex items-center gap-1.5 min-w-0 text-slate-500 dark:text-slate-400 text-[11px]">
             <span class="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0"></span>
-            <span class="font-medium truncate">${hasNextSlotClass ? `Break • Next class in ${formatDuration(minsToBreakEnd)}` : `Short break • Free slot next (${nextSlotCol.start})`}</span>
+            <span class="font-medium truncate">${hasNextSlotClass ? `Break • Next ${isOnlineDay ? 'online ' : ''}class in ${formatDuration(minsToBreakEnd)}` : `Short break • Free slot next (${nextSlotCol.start})`}</span>
           </div>
         `;
       } else if (remainingCount > 0 && nextClassItem) {
@@ -6972,7 +7097,7 @@
         currentHtml = `
           <div class="flex items-center gap-1.5 min-w-0 text-slate-500 dark:text-slate-400 text-[11px]">
             <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>
-            <span class="font-medium truncate">Free time • Next class in ${formatDuration(minsUntil)}</span>
+            <span class="font-medium truncate">Free time • Next ${isOnlineDay ? 'online ' : ''}class in ${formatDuration(minsUntil)}</span>
           </div>
         `;
       } else {
@@ -6988,11 +7113,12 @@
       if (nextClassItem) {
         const minsUntil = nextClassItem.timeCol.startMin - currentMins;
         const venue = nextClassItem.course.venue || "Campus";
+        const nextLocationLabel = isOnlineDay ? "💻 Online" : `📍 ${venue}`;
         nextHtml = `
           <div class="flex items-center gap-1.5 min-w-0">
             <span class="font-extrabold text-slate-900 dark:text-white truncate">${nextClassItem.course.code}</span>
             <span class="text-slate-400 dark:text-slate-500">•</span>
-            <span class="text-slate-600 dark:text-slate-300 font-semibold truncate">📍 ${venue}</span>
+            <span class="text-slate-600 dark:text-slate-300 font-semibold truncate">${nextLocationLabel}</span>
             <span class="text-[10px] text-blue-600 dark:text-blue-400 font-bold shrink-0 ml-auto">${nextClassItem.timeCol.start} (${minsUntil > 0 ? 'in ' + formatDuration(minsUntil) : 'now'})</span>
           </div>
         `;
@@ -7005,7 +7131,7 @@
       } else {
         nextHtml = `
           <div class="flex items-center gap-1.5 min-w-0 text-slate-500 dark:text-slate-400 text-[11px]">
-            <span>Done for today! All ${todayClasses.length} classes completed 🎉</span>
+            <span>Done for today! All ${todayClasses.length} ${isOnlineDay ? 'online ' : ''}classes completed 🎉</span>
           </div>
         `;
       }
@@ -7019,12 +7145,22 @@
         remainingBadge = `${remainingCount} of ${todayClasses.length} left`;
       }
 
+      const upcomingRemoteSat = (!isOnlineDay && todayClasses.length === 0 && dayCode === "SAT" && dayCtx.dateStr)
+        ? getUpcomingRemoteLearningSaturday(dayCtx.dateStr)
+        : null;
+
       widget.innerHTML = `
         <div class="w-full p-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-xs space-y-1.5 text-xs">
           <!-- Top Row: Week schedule button & Day details -->
           <div class="flex items-center justify-between gap-2 text-[11px]">
-            ${renderLiveBannerScheduleBtn(student, isCurrentlyInClass ? 'bg-emerald-500 animate-pulse' : 'bg-blue-600')}
-            <div class="flex items-center gap-1.5 text-slate-500 dark:text-slate-400 font-medium shrink-0 text-[10px]">
+            ${renderLiveBannerScheduleBtn(student, isCurrentlyInClass ? 'bg-emerald-500 animate-pulse' : (isOnlineDay ? 'bg-sky-500' : 'bg-blue-600'))}
+            <div class="flex items-center gap-1.5 text-slate-500 dark:text-slate-400 font-medium shrink-0 text-[10px] flex-wrap justify-end">
+              ${isOnlineDay ? `
+                <span class="px-1.5 py-0.5 rounded-md bg-sky-100 dark:bg-sky-950/70 text-sky-700 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800/70 font-bold inline-flex items-center gap-1">
+                  <i class="fa-solid fa-laptop-code text-[8px]"></i>
+                  <span>Online • ${dayCtx.effectiveDayCode} TT</span>
+                </span>
+              ` : ''}
               <span>${dayCode} ${timeFormatted}</span>
               <span class="px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 font-bold text-slate-600 dark:text-slate-300">
                 ${remainingBadge}
@@ -7039,17 +7175,19 @@
                 DONE
               </span>
               <span class="truncate font-semibold text-slate-800 dark:text-slate-100">
-                Done for today! All ${todayClasses.length} classes completed 🎉
+                Done for today! All ${todayClasses.length} ${isOnlineDay ? 'online ' : ''}classes completed 🎉
               </span>
             </div>
           ` : todayClasses.length === 0 ? `
-            <div class="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800/80 text-[11px] text-slate-600 dark:text-slate-300 min-w-0">
-              <span class="px-1.5 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 shrink-0">
-                FREE
-              </span>
-              <span class="truncate font-semibold">
-                No classes scheduled for today 🎉
-              </span>
+            <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800/80 text-[11px] text-slate-600 dark:text-slate-300 min-w-0">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="px-1.5 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 shrink-0">
+                  FREE
+                </span>
+                <span class="truncate font-semibold">
+                  ${upcomingRemoteSat ? `No online classes this Saturday • Next Remote: ${upcomingRemoteSat.displayDate.replace(/\s*·\s*Saturday/i, '')}` : 'No classes scheduled for today 🎉'}
+                </span>
+              </div>
             </div>
           ` : `
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-0.5">
@@ -7140,8 +7278,10 @@
       let autoHighlightCol = -1;
 
       const rowsHtml = DAYS_ORDER.map(day => {
-        const daySlots = DAY_MATRIX[day] || [];
+        const dayCtx = getEffectiveTimetableContext(day);
+        const daySlots = DAY_MATRIX[dayCtx.effectiveDayCode] || [];
         const isToday = (day === todayCode);
+        const isOnlineRow = dayCtx.isOnline;
 
         const cellsHtml = TIME_COLUMNS.map((col, idx) => {
           const isLastCol = idx === TIME_COLUMNS.length - 1;
@@ -7168,6 +7308,7 @@
           const courseKey = String(course.code || course.title || "").trim();
           const paletteCls = courseColorMap.get(courseKey) || WEEKLY_COURSE_PALETTE[0];
           const liveRing = isLiveNow ? " ring-2 ring-emerald-500/80 dark:ring-emerald-400/80" : "";
+          const cellVenue = isOnlineRow ? "💻 Online" : (course.venue || "Campus");
 
           return `
             <td class="${cellPadCls} border-b border-slate-100/80 dark:border-slate-800/80 align-top">
@@ -7181,7 +7322,7 @@
                   <div class="text-[11px] font-black tracking-tight leading-tight whitespace-normal break-words w-full">${escapeWeeklyHtml(course.code)}</div>
                   <div class="text-[9.5px] font-semibold opacity-85 leading-tight whitespace-normal break-words w-full">${escapeWeeklyHtml(course.title)}</div>
                 </div>
-                <div class="text-[9px] font-bold opacity-75 leading-tight whitespace-normal break-words w-full">${escapeWeeklyHtml(course.venue || "Campus")}</div>
+                <div class="text-[9px] font-bold opacity-75 leading-tight whitespace-normal break-words w-full">${escapeWeeklyHtml(cellVenue)}</div>
               </button>
             </td>
           `;
@@ -7191,9 +7332,12 @@
           <tr>
             <th scope="row"
               class="sticky left-0 z-20 w-[52px] bg-white dark:bg-slate-900 px-2 py-1.5 text-left text-[11px] font-extrabold border-r border-b border-slate-200/80 dark:border-slate-800 align-middle whitespace-nowrap shadow-[2px_0_6px_-2px_rgba(15,23,42,0.08)] dark:shadow-[2px_0_6px_-2px_rgba(0,0,0,0.4)]">
-              <div class="inline-flex items-center gap-1 ${isToday ? 'px-1.5 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950 text-brandBlue dark:text-blue-300' : 'text-slate-700 dark:text-slate-200'}">
-                <span>${dayShortNames[day] || day}</span>
-                ${isToday ? '<span class="w-1.5 h-1.5 rounded-full bg-brandBlue dark:bg-blue-400 shrink-0"></span>' : ''}
+              <div class="flex flex-col items-start gap-0.5">
+                <div class="inline-flex items-center gap-1 ${isToday ? 'px-1.5 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950 text-brandBlue dark:text-blue-300' : 'text-slate-700 dark:text-slate-200'}">
+                  <span>${dayShortNames[day] || day}</span>
+                  ${isToday ? '<span class="w-1.5 h-1.5 rounded-full bg-brandBlue dark:bg-blue-400 shrink-0"></span>' : ''}
+                </div>
+                ${isOnlineRow ? `<span class="text-[8px] font-black uppercase tracking-wide text-sky-600 dark:text-sky-400">Online</span>` : ''}
               </div>
             </th>
             ${cellsHtml}
@@ -7242,7 +7386,9 @@
       const student = resolveWeeklyScheduleStudent(activeWeeklyScheduleStudentId);
       if (!detailEl || !student) return;
 
-      const slotCode = (DAY_MATRIX[day] && DAY_MATRIX[day][colIndex]) ? DAY_MATRIX[day][colIndex] : "";
+      const dayCtx = getEffectiveTimetableContext(day);
+      const effectiveDay = dayCtx.effectiveDayCode;
+      const slotCode = (DAY_MATRIX[effectiveDay] && DAY_MATRIX[effectiveDay][colIndex]) ? DAY_MATRIX[effectiveDay][colIndex] : "";
       const col = TIME_COLUMNS[colIndex];
       const slotMap = getFriendSlotMap(student);
       const course = slotMap[slotCode];
@@ -7261,6 +7407,7 @@
 
       const dayName = DAY_FULL_NAMES[day] || day;
       const venue = course.venue || "Campus";
+      const locationText = dayCtx.isOnline ? `💻 Online (Remote Learning)` : `📍 ${venue}`;
       const faculty = course.faculty || "Faculty";
       detailEl.innerHTML = `
         <div class="flex items-start justify-between gap-2 flex-wrap">
@@ -7272,7 +7419,7 @@
               <span class="font-semibold text-slate-700 dark:text-slate-200">${escapeWeeklyHtml(course.title)}</span>
             </div>
             <div class="text-[10.5px] text-slate-500 dark:text-slate-400">
-              ${escapeWeeklyHtml(dayName)} (${escapeWeeklyHtml(col.start)} – ${escapeWeeklyHtml(col.end)}) • 📍 ${escapeWeeklyHtml(venue)} • ${escapeWeeklyHtml(faculty)}
+              ${escapeWeeklyHtml(dayName)} (${escapeWeeklyHtml(col.start)} – ${escapeWeeklyHtml(col.end)}) • ${escapeWeeklyHtml(locationText)} • ${escapeWeeklyHtml(faculty)}
             </div>
           </div>
           <span class="px-2 py-0.5 rounded-full bg-slate-200/70 dark:bg-slate-800 text-[10px] font-bold text-slate-700 dark:text-slate-300 shrink-0">
@@ -7759,22 +7906,31 @@
       const container = document.getElementById("masterDayPills");
       container.innerHTML = DAYS_ORDER.map(day => {
         const isSelected = day === selectedMasterDay;
+        const dayCtx = getEffectiveTimetableContext(day);
+        const onlineBadge = dayCtx.isOnline
+          ? `<span class="block text-[9px] leading-tight font-bold tracking-wide ${isSelected ? 'text-sky-100' : 'text-sky-600 dark:text-sky-400'}">ONLINE</span>`
+          : '';
         return `
           <button
             onclick="selectMasterDay('${day}')"
             class="flex-1 py-1.5 px-2 rounded-xl text-xs font-bold transition text-center ${isSelected
             ? 'bg-brandBlue text-white shadow-sm'
-            : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+            : (dayCtx.isOnline
+              ? 'bg-sky-50 dark:bg-sky-900/30 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800/60 hover:bg-sky-100 dark:hover:bg-sky-900/50'
+              : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700')
           }"
           >
-            ${day}
+            <span>${day}</span>${onlineBadge}
           </button>
         `;
       }).join("");
 
       const dayLabel = document.getElementById("currentDayHeaderLabel");
       if (dayLabel) {
-        dayLabel.textContent = DAY_FULL_NAMES[selectedMasterDay];
+        const selectedCtx = getEffectiveTimetableContext(selectedMasterDay);
+        dayLabel.textContent = selectedCtx.isOnline
+          ? `${DAY_FULL_NAMES[selectedMasterDay]} • Online (${selectedCtx.effectiveDayCode} TT)`
+          : DAY_FULL_NAMES[selectedMasterDay];
       }
       renderInlineSquadToggles();
     }
@@ -7927,6 +8083,10 @@
         return;
       }
 
+      const dayCtx = getEffectiveTimetableContext(selectedMasterDay);
+      const effectiveDayCode = dayCtx.effectiveDayCode;
+      const isOnlineDay = dayCtx.isOnline;
+
       const isSoleStudent = activeFriends.length === 1;
       const soleStudent = isSoleStudent ? activeFriends[0] : null;
       const currentLiveSlotIdx = getCurrentLiveSlotIndex(selectedMasterDay);
@@ -7952,7 +8112,7 @@
         remainingCount: remainingSlotsCount,
         itemLabel: "slot",
         toggleFnName: "togglePreviousScheduleSlots",
-        emptyTitle: "All classes for today are completed!"
+        emptyTitle: isOnlineDay ? "All online classes for today are completed!" : "All classes for today are completed!"
       });
 
       const soleStudentHeaderHtml = isSoleStudent ? `
@@ -7976,6 +8136,53 @@
         </div>
       ` : '';
 
+      const hasAnyBusySlot = indexedColumns.some(({ idx }) => getSlotOccupancy(selectedMasterDay, idx).busyFriends.length > 0);
+      if (!isOnlineDay && selectedMasterDay === "SAT" && !hasAnyBusySlot) {
+        const upcomingRemoteSat = getUpcomingRemoteLearningSaturday(dayCtx.dateStr || getTodayDateStr());
+        const nextRemoteText = upcomingRemoteSat
+          ? `Next Remote Learning: ${upcomingRemoteSat.displayDate} (${upcomingRemoteSat.note || 'Online classes'})`
+          : 'Check Academic Calendar for upcoming Remote Learning Saturdays';
+        container.innerHTML = soleStudentHeaderHtml + `
+          <div class="p-5 sm:p-6 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-2xs text-center space-y-2">
+            <div class="w-10 h-10 mx-auto rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 flex items-center justify-center text-base">
+              <i class="fa-solid fa-calendar-check"></i>
+            </div>
+            <div class="text-sm font-black text-slate-900 dark:text-slate-100">
+              No regular classes this Saturday
+            </div>
+            <p class="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+              Saturday classes run online only on dates marked as Remote Learning in the Academic Calendar.
+            </p>
+            <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800/70 text-[11px] font-bold">
+              <i class="fa-solid fa-laptop-code text-[10px]"></i>
+              <span>${nextRemoteText}</span>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      const remoteBannerHtml = isOnlineDay ? `
+        <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-sky-50 dark:bg-sky-950/50 border border-sky-200/90 dark:border-sky-800/70 text-xs text-sky-900 dark:text-sky-100">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-7 h-7 rounded-xl bg-sky-100 dark:bg-sky-900/70 text-sky-700 dark:text-sky-300 flex items-center justify-center shrink-0">
+              <i class="fa-solid fa-laptop-code text-xs"></i>
+            </span>
+            <div class="min-w-0">
+              <div class="font-bold text-sky-800 dark:text-sky-200 truncate">
+                Remote Learning (${dayCtx.remoteEvent ? dayCtx.remoteEvent.displayDate : dayCtx.dateStr})
+              </div>
+              <div class="text-[11px] text-sky-700/90 dark:text-sky-300/90 truncate">
+                Online classes • ${dayCtx.note || `Follow ${DAY_FULL_NAMES[effectiveDayCode] || effectiveDayCode} timetable`}
+              </div>
+            </div>
+          </div>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-sky-600 text-white shrink-0">
+            Online
+          </span>
+        </div>
+      ` : '';
+
       // Render current/after slots (or all when Show Previous is toggled or viewing non-today)
       const slotCardsHtml = visibleColumns.map(({ col, idx, isCompleted }) => {
         const occ = getSlotOccupancy(selectedMasterDay, idx);
@@ -7989,7 +8196,7 @@
         if (isSoleStudent) {
           if (occ.busyFriends.length > 0) {
             badgeStyle = "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-800";
-            statusText = "In Class";
+            statusText = isOnlineDay ? "Online Class" : "In Class";
           } else {
             badgeStyle = "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800";
             statusText = "Free";
@@ -7999,7 +8206,7 @@
           statusText = total === 1 ? "Free" : "All Free";
         } else if (allBusy) {
           badgeStyle = "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-800";
-          statusText = total === 1 ? "In Class" : "All In Class";
+          statusText = isOnlineDay ? (total === 1 ? "Online Class" : "All Online") : (total === 1 ? "In Class" : "All In Class");
         }
 
         const isCurrentSlotLive = (currentLiveSlotIdx === idx);
@@ -8014,7 +8221,7 @@
         let soleCourse = null;
 
         if (isSoleStudent) {
-          const slotCode = DAY_MATRIX[selectedMasterDay][idx];
+          const slotCode = DAY_MATRIX[effectiveDayCode][idx];
           const soleMap = getFriendSlotMap(soleStudent);
           soleCourse = soleMap[slotCode];
 
@@ -8121,8 +8328,8 @@
                           <span class="font-medium text-slate-600 dark:text-slate-300">${soleCourse.faculty.split(" - ")[0]}</span>
                         </div>
                       </div>
-                      <span class="font-mono font-bold text-[11px] px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border dark:border-amber-900/60 shrink-0 mt-0.5">
-                        ${soleCourse.venue}
+                      <span class="font-mono font-bold text-[11px] px-2 py-0.5 rounded-md ${isOnlineDay ? 'bg-sky-100 dark:bg-sky-950/70 text-sky-800 dark:text-sky-300 border border-sky-200 dark:border-sky-800/70' : 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border dark:border-amber-900/60'} shrink-0 mt-0.5">
+                        ${isOnlineDay ? '💻 Online' : soleCourse.venue}
                       </span>
                     </div>
                   </div>
@@ -8211,8 +8418,8 @@
                             <span class="font-medium text-slate-600 dark:text-slate-300">${course.faculty.split(" - ")[0]}</span>
                           </div>
                         </div>
-                        <span class="font-mono font-bold text-[11px] px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border dark:border-amber-900/60 shrink-0 mt-0.5">
-                          ${course.venue}
+                        <span class="font-mono font-bold text-[11px] px-2 py-0.5 rounded-md ${isOnlineDay ? 'bg-sky-100 dark:bg-sky-950/70 text-sky-800 dark:text-sky-300 border border-sky-200 dark:border-sky-800/70' : 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border dark:border-amber-900/60'} shrink-0 mt-0.5">
+                          ${isOnlineDay ? '💻 Online' : course.venue}
                         </span>
                       </div>
                     `;
@@ -8247,7 +8454,7 @@
         `;
       }).join("");
 
-      container.innerHTML = soleStudentHeaderHtml + prevUi.barHtml + (visibleColumns.length === 0 ? prevUi.emptyHtml : slotCardsHtml);
+      container.innerHTML = soleStudentHeaderHtml + remoteBannerHtml + prevUi.barHtml + (visibleColumns.length === 0 ? prevUi.emptyHtml : slotCardsHtml);
     }
 
     function selectMobileSlot(colIndex) {
@@ -8654,7 +8861,7 @@
         dayOfWeek: "Saturday",
         type: "remote_learning",
         typeLabel: "Remote Day",
-        note: "Follow Friday timetable"
+        note: "Online classes · Follow Friday timetable"
       },
       {
         id: "ev-2",
@@ -8676,7 +8883,7 @@
         dayOfWeek: "Saturday",
         type: "remote_learning",
         typeLabel: "Remote Day",
-        note: "Follow Friday timetable"
+        note: "Online classes · Follow Friday timetable"
       },
       {
         id: "ev-4",
@@ -8797,7 +9004,7 @@
         dayOfWeek: "Friday",
         type: "remote_learning",
         typeLabel: "Remote Day",
-        note: "Follow Friday timetable"
+        note: "Online classes · Follow Friday timetable"
       },
       {
         id: "ev-15",
@@ -8960,11 +9167,9 @@
     let calendarShowPast = false; // "autohide old dates data"
 
     function getTodayDateStr() {
-      const now = new Date();
-      const year = now.getFullYear();
-      const month = String(now.getMonth() + 1).padStart(2, "0");
-      const day = String(now.getDate()).padStart(2, "0");
-      return `${year}-${month}-${day}`;
+      const ist = (typeof getISTTime === "function") ? getISTTime() : null;
+      if (ist && ist.dateStr) return ist.dateStr;
+      return getActualWallISTDateInfo().dateStr;
     }
 
     function getMonthNameYear(monthKey) {
@@ -10630,7 +10835,7 @@
      * 10.5. TAB 4: CAMPUS PARCEL HELPER & SQUAD ROUTE DETECTOR
      * ========================================================================
      */
-    let selectedParcelDay = DAYS_ORDER[new Date().getDay() - 1] || "MON";
+    let selectedParcelDay = DAYS_ORDER[getISTTime().jsDay - 1] || "MON";
     let selectedParcelSlotIndex = null; // null follows current live slot
     let selectedParcelFilter = "all"; // "all", "leaving_ab02", "free_now", "free_next"
     let PARCEL_REQUESTS = [];
@@ -10899,9 +11104,10 @@
       const { jsDay, currentMins } = getISTTime();
       if (jsDay === 0) return; // Sunday
 
-      const todayDateStr = new Date().toISOString().slice(0, 10);
       const dayCode = DAYS_ORDER[jsDay - 1];
-      const daySlots = DAY_MATRIX[dayCode];
+      const dayCtx = getEffectiveTimetableContext(dayCode);
+      const todayDateStr = dayCtx.dateStr || getTodayDateStr();
+      const daySlots = DAY_MATRIX[dayCtx.effectiveDayCode];
       if (!daySlots) return;
 
       const slotMap = getFriendSlotMap(student);
@@ -10926,8 +11132,11 @@
               } catch (e) { }
 
               const venue = course.venue || "Campus";
-              const title = `⏰ Upcoming Class in ${timeUntilClass > 0 ? timeUntilClass + 'm' : 'now'}: ${course.code}`;
-              const body = `${course.title}\n📍 Venue: ${venue} • Slot ${slotCode} (${col.start} - ${col.end})`;
+              const isOnline = dayCtx.isOnline;
+              const title = `⏰ Upcoming ${isOnline ? 'Online ' : ''}Class in ${timeUntilClass > 0 ? timeUntilClass + 'm' : 'now'}: ${course.code}`;
+              const body = isOnline
+                ? `${course.title}\n💻 Online Class • Slot ${slotCode} (${col.start} - ${col.end})`
+                : `${course.title}\n📍 Venue: ${venue} • Slot ${slotCode} (${col.start} - ${col.end})`;
 
               dispatchAppNotification(title, {
                 body: body,
@@ -11001,32 +11210,66 @@
     }
 
     function getParcelHelpers(day, colIndex) {
+      const dayCtx = getEffectiveTimetableContext(day);
+      const effectiveDay = dayCtx.effectiveDayCode;
+      const isOnlineDay = dayCtx.isOnline;
+
       const curCol = TIME_COLUMNS[colIndex] || TIME_COLUMNS[0];
       const nextColIndex = (colIndex + 1 < TIME_COLUMNS.length) ? (colIndex + 1) : null;
       const nextCol = nextColIndex !== null ? TIME_COLUMNS[nextColIndex] : null;
 
-      const curSlotCode = DAY_MATRIX[day][colIndex];
-      const nextSlotCode = nextColIndex !== null ? DAY_MATRIX[day][nextColIndex] : null;
+      const curSlotCode = (DAY_MATRIX[effectiveDay] && DAY_MATRIX[effectiveDay][colIndex]) ? DAY_MATRIX[effectiveDay][colIndex] : "";
+      const nextSlotCode = (nextColIndex !== null && DAY_MATRIX[effectiveDay]) ? DAY_MATRIX[effectiveDay][nextColIndex] : null;
 
       return FRIENDS_DATA.map(friend => {
         const slotMap = getFriendSlotMap(friend);
-        const curCourse = slotMap[curSlotCode] || null;
+        const curCourse = curSlotCode ? (slotMap[curSlotCode] || null) : null;
         const nextCourse = nextSlotCode ? (slotMap[nextSlotCode] || null) : null;
 
-        const curVenue = curCourse ? curCourse.venue : null;
-        const nextVenue = nextCourse ? nextCourse.venue : null;
+        const curVenue = curCourse ? (isOnlineDay ? "Online" : curCourse.venue) : null;
+        const nextVenue = nextCourse ? (isOnlineDay ? "Online" : nextCourse.venue) : null;
 
-        const curBlock = getVenueBlock(curVenue);
-        const nextBlock = getVenueBlock(nextVenue);
+        const curBlock = isOnlineDay ? "Online" : getVenueBlock(curVenue);
+        const nextBlock = isOnlineDay ? "Online" : getVenueBlock(nextVenue);
 
         let priority = 0;
         let category = "busy";
-        let badgeLabel = "In Class";
+        let badgeLabel = isOnlineDay ? "💻 In Online Class" : "In Class";
         let badgeStyle = "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400 border-slate-200 dark:border-slate-700";
         let borderClass = "border border-slate-100/80 dark:border-slate-700/60";
         let routeNote = "";
 
-        if (curCourse && curBlock === "AB02" && !nextCourse) {
+        if (isOnlineDay) {
+          if (!curCourse && !nextCourse) {
+            priority = 85;
+            category = "free_now";
+            badgeLabel = "⚡ Free Now & Next";
+            badgeStyle = "bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/60 dark:text-teal-300 dark:border-teal-800";
+            borderClass = "border border-teal-300/80 dark:border-teal-800/80";
+            routeNote = "Free now & next slot (Remote Day)";
+          } else if (!curCourse && nextCourse) {
+            priority = 75;
+            category = "free_now";
+            badgeLabel = "🟢 Free Right Now";
+            badgeStyle = "bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/60 dark:text-teal-300 dark:border-teal-800";
+            borderClass = "border border-teal-300/80 dark:border-teal-800/80";
+            routeNote = `Free now • Next online class ${nextCol ? nextCol.start : ''} (${nextCourse.code})`;
+          } else if (curCourse && !nextCourse) {
+            priority = 65;
+            category = "free_next";
+            badgeLabel = "⏳ Free Next Slot";
+            badgeStyle = "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800";
+            borderClass = "border border-amber-300/80 dark:border-amber-800/80";
+            routeNote = `Online class (${curCourse.code}) • Free next (${nextCol ? nextCol.start : curCol.end})`;
+          } else {
+            priority = 10;
+            category = "busy";
+            badgeLabel = "💻 In Online Class";
+            badgeStyle = "bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-800";
+            borderClass = "border border-slate-200/60 dark:border-slate-800/60";
+            routeNote = `Online: ${curCourse.code} → ${nextCourse.code}`;
+          }
+        } else if (curCourse && curBlock === "AB02" && !nextCourse) {
           // In AB02 now, next slot is FREE -> walks past parcel counter
           priority = 100;
           category = "leaving_ab02";
@@ -11554,7 +11797,7 @@
 
     function resetParcelToLiveSlot() {
       selectedParcelSlotIndex = null;
-      const today = DAYS_ORDER[new Date().getDay() - 1];
+      const today = DAYS_ORDER[getISTTime().jsDay - 1];
       if (today) selectedParcelDay = today;
       renderParcelHelper();
       animateFluidEnter("parcelHelpersList");
@@ -11571,7 +11814,11 @@
       const container = document.getElementById("tabPanel-parcel");
       if (!container) return;
 
-      const liveSlotIdx = getCurrentLiveSlotIndex();
+      const parcelDayCtx = getEffectiveTimetableContext(selectedParcelDay);
+      const effectiveParcelDay = parcelDayCtx.effectiveDayCode;
+      const isParcelOnlineDay = parcelDayCtx.isOnline;
+
+      const liveSlotIdx = getCurrentLiveSlotIndex(selectedParcelDay);
       const isAutoLive = (selectedParcelSlotIndex === null);
       const activeSlotIdx = isAutoLive ? (liveSlotIdx !== -1 ? liveSlotIdx : 0) : selectedParcelSlotIndex;
       const activeCol = TIME_COLUMNS[activeSlotIdx] || TIME_COLUMNS[0];
@@ -11584,6 +11831,10 @@
       const freeNowCount = allHelpers.filter(h => h.category === "free_now").length;
       const freeNextCount = allHelpers.filter(h => h.category === "free_next").length;
       const availableCount = allHelpers.filter(h => h.category !== "busy").length;
+
+      if (isParcelOnlineDay && selectedParcelFilter === "leaving_ab02") {
+        selectedParcelFilter = "all";
+      }
 
       let filteredHelpers = allHelpers;
       if (selectedParcelFilter === "available") {
@@ -11667,15 +11918,21 @@
             <div class="flex items-center gap-1 flex-1 overflow-x-auto no-scrollbar">
               ${DAYS_ORDER.map(day => {
           const isSelected = day === selectedParcelDay;
+          const pCtx = getEffectiveTimetableContext(day);
+          const onlineLabel = pCtx.isOnline
+            ? `<span class="block text-[9px] leading-tight font-bold ${isSelected ? 'text-amber-100' : 'text-sky-600 dark:text-sky-400'}">ONLINE</span>`
+            : '';
           return `
                   <button
                     onclick="selectParcelDay('${day}')"
                     class="flex-1 min-w-[40px] py-1.5 rounded-xl text-xs font-bold transition text-center ${isSelected
               ? 'bg-amber-500 text-white shadow-xs'
-              : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+              : (pCtx.isOnline
+                ? 'bg-sky-50 dark:bg-sky-900/30 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800/60 hover:bg-sky-100 dark:hover:bg-sky-900/50'
+                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700')
             }"
                   >
-                    ${day}
+                    <span>${day}</span>${onlineLabel}
                   </button>
                 `;
         }).join("")}
@@ -11702,8 +11959,16 @@
 
           <!-- Active Slot Strip with Timings -->
           <div class="pt-2 border-t border-slate-100 dark:border-slate-800/80">
-            <div class="flex items-center justify-between text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1.5 px-0.5">
-              <span>Slot: <strong class="font-mono text-slate-800 dark:text-slate-200">${DAY_MATRIX[selectedParcelDay][activeSlotIdx]}</strong></span>
+            <div class="flex items-center justify-between text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1.5 px-0.5 gap-2 flex-wrap">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span>Slot: <strong class="font-mono text-slate-800 dark:text-slate-200">${DAY_MATRIX[effectiveParcelDay][activeSlotIdx]}</strong></span>
+                ${isParcelOnlineDay ? `
+                  <span class="px-1.5 py-0.5 rounded-md bg-sky-100 dark:bg-sky-950/70 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800/70 text-[10px] font-bold inline-flex items-center gap-1">
+                    <i class="fa-solid fa-laptop-code text-[8px]"></i>
+                    <span>Remote Day (Online • ${effectiveParcelDay} TT)</span>
+                  </span>
+                ` : ''}
+              </div>
               <span class="font-mono text-[10.5px] text-slate-400">${activeCol.start} – ${activeCol.end}</span>
             </div>
             <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 custom-h-scrollbar">
@@ -11718,7 +11983,7 @@
               : 'bg-slate-50 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
             }"
                   >
-                    <span class="font-mono">${DAY_MATRIX[selectedParcelDay][idx]}</span>
+                    <span class="font-mono">${DAY_MATRIX[effectiveParcelDay][idx]}</span>
                     <span class="text-[10px] opacity-75 font-normal">(${col.start.split(" ")[0]})</span>
                     ${isLive && !isSelected ? `<span class="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500 ml-0.5 animate-pulse"></span>` : ''}
                   </button>
@@ -11807,6 +12072,7 @@
             <span>⚡ Available</span>
             <span class="text-[10px] font-mono px-1.5 py-0.2 rounded-full ${selectedParcelFilter === 'available' ? 'bg-white/20 text-white' : 'bg-amber-200/60 dark:bg-amber-900/60 text-amber-800 dark:text-amber-200'}">${availableCount}</span>
           </button>
+          ${!isParcelOnlineDay || ab02Count > 0 ? `
           <button
             onclick="setParcelFilter('leaving_ab02')"
             class="shrink-0 px-3 py-1 rounded-full text-xs font-bold border transition flex items-center gap-1.5 ${selectedParcelFilter === 'leaving_ab02'
@@ -11817,6 +12083,7 @@
             <span>🚶 Leaving AB02</span>
             <span class="text-[10px] font-mono px-1.5 py-0.2 rounded-full ${selectedParcelFilter === 'leaving_ab02' ? 'bg-white/20 text-white' : 'bg-emerald-200/60 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-200'}">${ab02Count}</span>
           </button>
+          ` : ''}
           <button
             onclick="setParcelFilter('free_now')"
             class="shrink-0 px-3 py-1 rounded-full text-xs font-bold border transition flex items-center gap-1.5 ${selectedParcelFilter === 'free_now'
@@ -11852,7 +12119,7 @@
                   </div>
                   <div class="flex items-center gap-1.5 shrink-0">
                     <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-400 border border-slate-200 dark:border-slate-700">
-                      In Class
+                      ${h.badgeLabel || 'In Class'}
                     </span>
                     <button
                       type="button"
@@ -14355,16 +14622,6 @@ function renderMessSelectorList() {
       </div>
     `;
   }).join("");
-}
-
-function getTodayDateStr() {
-  const now = new Date();
-  const istOffset = 5.5 * 60 * 60 * 1000;
-  const istDate = new Date(now.getTime() + (now.getTimezoneOffset() * 60 * 1000) + istOffset);
-  const year = istDate.getFullYear();
-  const month = String(istDate.getMonth() + 1).padStart(2, "0");
-  const day = String(istDate.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
 }
 
 function parseFirestoreMealField(rawField) {
