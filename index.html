@@ -10040,15 +10040,11 @@
 
       const teachersToRender = q ? matchingTeachers : matchingTeachers.slice(0, DEFAULT_TEACHER_PREVIEW_LIMIT);
       const searchPromptFooterHtml = (!q && matchingTeachers.length > DEFAULT_TEACHER_PREVIEW_LIMIT) ? `
-        <div class="bg-slate-50 dark:bg-slate-900/70 border border-dashed border-slate-200 dark:border-slate-800 rounded-2xl p-4 text-center space-y-1.5">
-          <p class="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-            Showing first ${DEFAULT_TEACHER_PREVIEW_LIMIT} of ${matchingTeachers.length} faculty members
-          </p>
+        <div class="bg-slate-50 dark:bg-slate-900/70 border border-dashed border-slate-200 dark:border-slate-800 rounded-2xl p-4 text-center">
           <button type="button" id="teacherSearchPromptLink" onclick="focusTeacherSearchInput()"
             class="inline-flex items-center gap-1.5 text-xs font-bold text-brandBlue dark:text-blue-400 hover:underline active:scale-95 transition cursor-pointer">
             <i class="fa-solid fa-magnifying-glass text-[11px]"></i>
             <span>Search the teacher name to view all matching teachers</span>
-            <i class="fa-solid fa-arrow-up text-[10px]"></i>
           </button>
         </div>
       ` : "";
