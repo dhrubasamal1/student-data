@@ -14367,7 +14367,7 @@
     function setPayLaterWorkspaceMode(mode) {
       if (mode === "proxy" && !isPayLaterStrictDhruba()) {
         payLaterWorkspaceMode = "personal";
-        alert("Only Dhruba can access the Others' Dues mode.");
+        alert("Only Dhruba can access the Others Dues mode.");
         renderPayLaterUI();
         return;
       }
@@ -14897,7 +14897,7 @@
                     }
                   </div>
                   <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                    ${isProxyView ? "Dhruba Proxy Mode • Manage others' dues" : "Campus expense & debt tracker"}
+                    ${isProxyView ? "Dhruba Proxy Mode • Manage others dues" : "Campus expense & debt tracker"}
                   </p>
                 </div>
               </div>
@@ -14913,7 +14913,7 @@
             </div>
           </div>
 
-          <!-- Identity Banner (Identifies who is who) -->
+          <!-- Identity Banner (Shown only when user hasn't picked a profile yet) -->
           ${!myName ? `
             <div class="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 flex items-center justify-between gap-3 shadow-2xs">
               <div class="flex items-center gap-2.5 min-w-0">
@@ -14926,17 +14926,7 @@
                 Select Name
               </button>
             </div>
-          ` : `
-            <div class="px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800 flex items-center justify-between text-[11px]">
-              <div class="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
-                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-                <span>Logged in as <strong class="text-slate-900 dark:text-white">${escapePayLaterHtml(myName)}</strong></span>
-              </div>
-              <button onclick="openUserIdentityModal()" class="text-[10px] font-bold text-brandBlue dark:text-blue-400 hover:underline">
-                Switch
-              </button>
-            </div>
-          `}
+          ` : ''}
 
           <!-- Dhruba-Only Separate Mode Toggle (Strictly rendered ONLY when logged in as Dhruba) -->
           ${isDhruba ? `
@@ -14949,20 +14939,20 @@
               <button type="button" id="payLaterWorkspaceProxyBtn" onclick="setPayLaterWorkspaceMode('proxy')"
                 class="py-2 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 ${isProxyView ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}">
                 <i class="fa-solid fa-user-shield text-[11px]"></i>
-                <span>Others' Dues</span>
+                <span>Others Dues</span>
                 <span class="px-1.5 py-0.5 rounded-md text-[9px] font-black uppercase ${isProxyView ? 'bg-white/20 text-white' : 'bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300'}">${countOthersPairs > 0 ? countOthersPairs : 'Dhruba'}</span>
               </button>
             </div>
           ` : ''}
 
           ${isProxyView ? `
-            <!-- Others' Dues Summary Cards -->
+            <!-- Others Dues Summary Cards -->
             <div class="grid grid-cols-2 gap-2.5">
               <div onclick="setPayLaterProxyFilter('all')"
                 class="cursor-pointer active:scale-[0.98] transition bg-indigo-50/80 dark:bg-indigo-950/30 border border-indigo-200/80 dark:border-indigo-800/60 rounded-2xl p-3 shadow-2xs flex flex-col justify-between">
                 <div class="flex items-center justify-between">
                   <span class="text-[10px] font-bold tracking-wider uppercase text-indigo-900 dark:text-indigo-300">
-                    Others' Total
+                    Others Total
                   </span>
                   <span class="w-6 h-6 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-[10px]">
                     <i class="fa-solid fa-users"></i>
@@ -15148,7 +15138,7 @@
                 </div>
                 <div class="space-y-1">
                   <h4 class="text-sm font-bold text-slate-900 dark:text-slate-100">
-                    ${!myName ? 'Select Your Name to View Dues' : payLaterSearchQuery ? 'No matching dues' : isProxyView ? "No Others' Dues Yet" : 'All Clear! No pending dues'}
+                    ${!myName ? 'Select Your Name to View Dues' : payLaterSearchQuery ? 'No matching dues' : isProxyView ? "No Others Dues Yet" : 'All Clear! No pending dues'}
                   </h4>
                   <p class="text-xs text-slate-500 dark:text-slate-400 max-w-xs mx-auto">
                     ${!myName
