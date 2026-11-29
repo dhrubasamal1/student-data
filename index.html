@@ -14487,8 +14487,10 @@
                     <span class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate">
                       ${borrowerSafe}${isBorrower ? ' (You)' : ''}
                     </span>
-                    <span class="text-[10px] font-bold text-slate-400">owes</span>
-                    <span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/60">
+                    <span class="text-xs font-bold text-rose-600 dark:text-rose-400">
+                      owes to
+                    </span>
+                    <span class="text-xs sm:text-sm font-extrabold text-emerald-700 dark:text-emerald-300 truncate">
                       ${lenderSafe}
                     </span>
                   ` : `
@@ -14506,11 +14508,6 @@
                       ${duesCount} dues
                     </span>
                   ` : ''}
-                  ${canManageAsProxy && hasProxyAddedRecord ? `
-                    <span class="px-1.5 py-0.5 rounded-md text-[9px] font-bold bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/60">
-                      Proxy
-                    </span>
-                  ` : ''}
                   ${isAwaitingConfirmation ? `
                     <span class="px-1.5 py-0.5 rounded-md text-[9px] font-extrabold ${canActAsReceiver ? 'bg-amber-500 text-white animate-pulse' : 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-300/60'}">
                       <i class="fa-solid ${canActAsReceiver ? 'fa-bell' : 'fa-clock'} mr-0.5"></i>
@@ -14524,11 +14521,7 @@
                     <span class="px-1.5 py-0.5 rounded-md text-[9px] font-extrabold bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-300/60">
                       Partially Paid
                     </span>
-                  ` : canManageAsProxy ? `
-                    <span class="px-1.5 py-0.5 rounded-md text-[9px] font-extrabold ${isBorrower ? 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200/60 dark:border-rose-800/60' : 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/60'}">
-                      ${isBorrower ? ('You Owe ' + lenderSafe) : ('Owes ' + lenderSafe)}
-                    </span>
-                  ` : isLender ? `
+                  ` : canManageAsProxy ? '' : isLender ? `
                     <span class="px-1.5 py-0.5 rounded-md text-[9px] font-extrabold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/60">
                       Owes You
                     </span>
@@ -14666,7 +14659,7 @@
           <div class="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-2">
             <div class="text-[10px] text-slate-400 dark:text-slate-500 truncate">
               ${canManageAsProxy
-                ? ('Paid by ' + lenderSafe + ' • Owed by ' + borrowerSafe + (item.lenderUpi ? (' • UPI: ' + escapePayLaterHtml(item.lenderUpi)) : ''))
+                ? (item.lenderUpi ? ('UPI: ' + escapePayLaterHtml(item.lenderUpi)) : (hasProxyAddedRecord ? 'Proxy entry' : 'Pending due'))
                 : (isLender ? ('Lent by You' + (item.lenderUpi ? (' • UPI: ' + escapePayLaterHtml(item.lenderUpi)) : '')) : ('Lent by ' + lenderSafe + (item.lenderUpi ? (' • UPI: ' + escapePayLaterHtml(item.lenderUpi)) : '')))
               }
             </div>
@@ -14963,32 +14956,6 @@
           ` : ''}
 
           ${isProxyView ? `
-            <!-- Dhruba-Only Separate Mode Callout & Actions -->
-            <div class="p-3 rounded-2xl bg-indigo-50/80 dark:bg-indigo-950/30 border border-indigo-200/80 dark:border-indigo-800/60 flex items-center justify-between gap-2.5 flex-wrap shadow-2xs">
-              <div class="min-w-0 flex-1">
-                <div class="text-xs font-extrabold text-indigo-900 dark:text-indigo-100 flex items-center gap-1.5 flex-wrap">
-                  <i class="fa-solid fa-user-shield text-indigo-600 dark:text-indigo-400"></i>
-                  <span>Others' Dues Mode</span>
-                  <span class="px-1.5 py-0.5 rounded-md text-[9px] font-black uppercase bg-indigo-600 text-white">Dhruba Only</span>
-                </div>
-                <p class="text-[10px] text-indigo-700/80 dark:text-indigo-300/80 mt-0.5">
-                  Add individual or split dues for other friends and mark payments as received.
-                </p>
-              </div>
-              <div class="flex items-center gap-1.5 shrink-0">
-                <button type="button" onclick="openPayLaterModal('single', { proxy: true })"
-                  class="px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition shadow-sm flex items-center gap-1 active:scale-95">
-                  <i class="fa-solid fa-plus text-[10px]"></i>
-                  <span>Add Due</span>
-                </button>
-                <button type="button" onclick="openPayLaterModal('multi', { proxy: true })"
-                  class="px-2.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition shadow-sm flex items-center gap-1 active:scale-95">
-                  <i class="fa-solid fa-users text-[10px]"></i>
-                  <span>Split</span>
-                </button>
-              </div>
-            </div>
-
             <!-- Others' Dues Summary Cards -->
             <div class="grid grid-cols-2 gap-2.5">
               <div onclick="setPayLaterProxyFilter('all')"
