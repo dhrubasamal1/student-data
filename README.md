@@ -285,27 +285,6 @@ For detailed document schemas and security rules, see:
 - [Teacher Reviews Module](teacher_review/README.md)
 - [Delivery & Parcel Helper Module](delivery/README.md)
 
-### Security Rules
-
-The production rules in [`firestore.rules`](firestore.rules) implement device-level access control:
-
-1. **Device Access Config** — readable by all; writable when registration is open or the caller is authenticated.
-2. **Authorised Devices Registry** — manages active device registrations.
-3. **Access Logs** — open read/write for blocked-device audit trails.
-4. **Squad Data** (`/teacher_reviews/{docId}`, `/deliveries/{deliveryId}`) — restricted to verified squad devices only.
-
-## Running Locally
-
-Serve the project root with any static HTTP server:
-
-```bash
-# Python
-python -m http.server 8000
-
-# Node (npx)
-npx serve .
-```
-
 Then open `http://localhost:8000` in a browser. Notifications and service worker caching require HTTPS in production.
 
 ## Authors
