@@ -628,6 +628,11 @@
               class="text-[10px] font-mono font-bold text-brandBlue bg-blue-50 dark:bg-blue-950/60 border border-blue-100 dark:border-blue-900/60 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1.5">
               Loading...
             </span>
+            <button type="button" id="papersUploadBtn" onclick="openUploadPaperModal()" title="Upload a question paper to PassVitian"
+              class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-brandBlue hover:bg-brandBlueHover text-white text-[11px] font-bold transition shadow-2xs active:scale-95 cursor-pointer">
+              <i class="fa-solid fa-cloud-arrow-up text-[10px]"></i>
+              <span>Upload</span>
+            </button>
             <button type="button" id="papersRefreshBtn" onclick="initPapersTab(true)" title="Sync latest papers from PassVitian"
               class="w-7 h-7 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center transition cursor-pointer">
               <i id="papersRefreshIcon" class="fa-solid fa-rotate text-[11px]"></i>
@@ -1493,6 +1498,115 @@
             </a>
           </div>
         </div>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- UPLOAD QUESTION PAPER MODAL (PASSVITIAN)                              -->
+    <!-- ===================================================================== -->
+    <div id="uploadPaperModal" onclick="handleUploadPaperBackdropClick(event)"
+      class="hidden fixed inset-0 z-50 bg-slate-900/75 flex items-center justify-center p-3 sm:p-4 overflow-y-auto fluid-modal-backdrop"
+      role="dialog" aria-modal="true" aria-labelledby="uploadPaperModalTitle">
+      <div
+        class="fluid-modal-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl w-full max-w-md shadow-2xl p-4 sm:p-5 space-y-3.5 my-auto">
+        <!-- Header -->
+        <div class="flex items-start justify-between gap-3 pb-2 border-b border-slate-100 dark:border-slate-800">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-2xl bg-brandBlue text-white flex items-center justify-center text-sm shadow-xs shrink-0">
+              <i class="fa-solid fa-cloud-arrow-up"></i>
+            </div>
+            <div>
+              <h3 id="uploadPaperModalTitle" class="text-sm sm:text-base font-black text-slate-900 dark:text-white">
+                Upload Question Paper
+              </h3>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">
+                Submits directly to PassVitian archive
+              </p>
+            </div>
+          </div>
+          <button type="button" id="closeUploadPaperModalBtn" onclick="closeUploadPaperModal()" aria-label="Close Upload Modal"
+            class="w-7 h-7 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0">
+            <i class="fa-solid fa-xmark text-xs"></i>
+          </button>
+        </div>
+
+        <form id="uploadPaperForm" onsubmit="event.preventDefault(); submitPaperUpload();" class="space-y-3">
+          <!-- Quick Course Prefill Pills -->
+          <div id="uploadPaperCoursePills" class="hidden space-y-1">
+            <span class="block text-[10px] font-bold text-slate-500 dark:text-slate-400">Quick fill from your courses:</span>
+            <div id="uploadPaperCoursePillsList" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label for="uploadPaperCodeInput" class="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Subject Code *
+              </label>
+              <input type="text" id="uploadPaperCodeInput" required placeholder="e.g. PHY1002"
+                class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder-slate-400 text-xs font-mono font-bold uppercase focus:outline-none focus:border-brandBlue" />
+            </div>
+            <div>
+              <label for="uploadPaperTypeSelect" class="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Paper Type *
+              </label>
+              <select id="uploadPaperTypeSelect"
+                class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs font-semibold focus:outline-none focus:border-brandBlue">
+                <option value="CAT 1">CAT 1</option>
+                <option value="CAT 2">CAT 2</option>
+                <option value="MTE">MTE</option>
+                <option value="TEE">TEE</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label for="uploadPaperSubjectInput" class="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+              Subject Name *
+            </label>
+            <input type="text" id="uploadPaperSubjectInput" required placeholder="e.g. Engineering Physics"
+              class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder-slate-400 text-xs font-semibold focus:outline-none focus:border-brandBlue" />
+          </div>
+
+          <div>
+            <label for="uploadPaperDateInput" class="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+              Exam Date * <span class="text-[10px] font-normal text-slate-400">(when the paper was held)</span>
+            </label>
+            <input type="date" id="uploadPaperDateInput" required
+              class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs font-semibold focus:outline-none focus:border-brandBlue" />
+          </div>
+
+          <div>
+            <label for="uploadPaperFileInput" class="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+              File (PDF or Image) *
+            </label>
+            <input type="file" id="uploadPaperFileInput" accept=".pdf,image/*" onchange="handleUploadPaperFileChange(this)"
+              class="w-full px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium" />
+            <p id="uploadPaperFileMeta" class="hidden text-[10px] text-slate-500 dark:text-slate-400 mt-1 truncate"></p>
+          </div>
+
+          <!-- Error / Direct Fallback Box -->
+          <div id="uploadPaperErrorBox" class="hidden p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-900/60 space-y-2">
+            <p id="uploadPaperErrorText" class="text-[11px] font-semibold text-rose-700 dark:text-rose-300"></p>
+            <a id="uploadPaperFallbackLink" href="https://passvitian.in/papers" target="_blank" rel="noopener noreferrer"
+              class="hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-800 text-[11px] font-bold text-brandBlue dark:text-blue-400 hover:underline">
+              <span>Upload directly on PassVitian</span>
+              <i class="fa-solid fa-arrow-up-right-from-square text-[9px]"></i>
+            </a>
+          </div>
+
+          <!-- Actions -->
+          <div class="flex items-center gap-2 pt-1">
+            <button type="button" id="cancelUploadPaperBtn" onclick="closeUploadPaperModal()"
+              class="flex-1 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold hover:bg-slate-50 dark:hover:bg-slate-800 transition">
+              Cancel
+            </button>
+            <button type="submit" id="submitUploadPaperBtn"
+              class="flex-1 py-2.5 rounded-xl bg-brandBlue hover:bg-brandBlueHover text-white text-xs font-bold transition shadow-xs flex items-center justify-center gap-1.5 active:scale-95">
+              <i id="submitUploadPaperIcon" class="fa-solid fa-cloud-arrow-up text-xs"></i>
+              <span id="submitUploadPaperText">Upload Paper</span>
+            </button>
+          </div>
+        </form>
       </div>
     </div>
 
@@ -14797,6 +14911,7 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
      */
     const PAPERS_LOCAL_CACHE_KEY = "vitb_papers_index_v1";
     const PAPERS_LIVE_SOURCE_URL = "https://passvitian.in/api/list-papers";
+    const PAPERS_SIGN_UPLOAD_URL = "https://passvitian.in/api/sign-upload";
     const PAPERS_LIVE_CACHE_TTL_MS = 10 * 60 * 1000;
     const PAPERS_PROXY_TIMEOUT_MS = 8500;
     const PAPERS_INITIAL_GROUP_LIMIT = 40;
@@ -15525,6 +15640,270 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
     function handlePaperModalBackdropClick(event) {
       if (event && event.target && event.target.id === "paperPreviewModal") {
         closePaperPreviewModal();
+      }
+    }
+
+    let isUploadingPaper = false;
+    let selectedUploadPaperFile = null;
+
+    function setUploadPaperError(msg, showSiteFallback = false) {
+      const box = document.getElementById("uploadPaperErrorBox");
+      const textEl = document.getElementById("uploadPaperErrorText");
+      const linkEl = document.getElementById("uploadPaperFallbackLink");
+      if (!box || !textEl) return;
+      if (!msg) {
+        box.classList.add("hidden");
+        textEl.textContent = "";
+        if (linkEl) linkEl.classList.add("hidden");
+        return;
+      }
+      textEl.textContent = msg;
+      box.classList.remove("hidden");
+      if (linkEl) {
+        if (showSiteFallback) linkEl.classList.remove("hidden");
+        else linkEl.classList.add("hidden");
+      }
+    }
+
+    function setUploadPaperSubmittingState(submitting) {
+      isUploadingPaper = !!submitting;
+      const submitBtn = document.getElementById("submitUploadPaperBtn");
+      const cancelBtn = document.getElementById("cancelUploadPaperBtn");
+      const closeBtn = document.getElementById("closeUploadPaperModalBtn");
+      const iconEl = document.getElementById("submitUploadPaperIcon");
+      const textEl = document.getElementById("submitUploadPaperText");
+      if (submitBtn) submitBtn.disabled = isUploadingPaper;
+      if (cancelBtn) cancelBtn.disabled = isUploadingPaper;
+      if (closeBtn) closeBtn.disabled = isUploadingPaper;
+      if (iconEl) {
+        iconEl.className = isUploadingPaper
+          ? "fa-solid fa-spinner fa-spin text-xs"
+          : "fa-solid fa-cloud-arrow-up text-xs";
+      }
+      if (textEl) textEl.textContent = isUploadingPaper ? "Uploading..." : "Upload Paper";
+    }
+
+    function renderUploadPaperCoursePills() {
+      const wrapper = document.getElementById("uploadPaperCoursePills");
+      const listEl = document.getElementById("uploadPaperCoursePillsList");
+      if (!wrapper || !listEl) return;
+      try {
+        const student = (typeof resolveWeeklyScheduleStudent === "function") ? resolveWeeklyScheduleStudent() : null;
+        const courses = (student && Array.isArray(student.courses)) ? student.courses : [];
+        const unique = [];
+        const seen = new Set();
+        courses.forEach(c => {
+          const code = String((c && c.code) || "").trim().toUpperCase();
+          if (!code || seen.has(code)) return;
+          seen.add(code);
+          unique.push({ code, title: String((c && c.title) || "").trim() });
+        });
+        if (unique.length === 0) {
+          wrapper.classList.add("hidden");
+          listEl.innerHTML = "";
+          return;
+        }
+        listEl.innerHTML = unique.map(c => `
+          <button type="button" onclick="prefillUploadCourse('${escapeWeeklyHtml(c.code)}', '${escapeWeeklyHtml(c.title).replace(/'/g, "\\'")}')"
+            class="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-blue-50 dark:bg-slate-800 dark:hover:bg-blue-950/60 border border-slate-200 dark:border-slate-700 text-[10px] font-mono font-bold text-slate-700 dark:text-slate-200 hover:text-brandBlue shrink-0 transition cursor-pointer">
+            ${escapeWeeklyHtml(c.code)}
+          </button>
+        `).join("");
+        wrapper.classList.remove("hidden");
+      } catch (e) {
+        wrapper.classList.add("hidden");
+      }
+    }
+
+    function prefillUploadCourse(code, title) {
+      const codeEl = document.getElementById("uploadPaperCodeInput");
+      const nameEl = document.getElementById("uploadPaperSubjectInput");
+      if (codeEl) codeEl.value = code || "";
+      if (nameEl) nameEl.value = title || "";
+    }
+
+    function openUploadPaperModal() {
+      const modal = document.getElementById("uploadPaperModal");
+      if (!modal) return;
+      selectedUploadPaperFile = null;
+      const form = document.getElementById("uploadPaperForm");
+      if (form) form.reset();
+      const dateEl = document.getElementById("uploadPaperDateInput");
+      if (dateEl && typeof getTodayDateStr === "function") {
+        dateEl.value = getTodayDateStr();
+      }
+      const metaEl = document.getElementById("uploadPaperFileMeta");
+      if (metaEl) {
+        metaEl.textContent = "";
+        metaEl.classList.add("hidden");
+      }
+      setUploadPaperError("");
+      setUploadPaperSubmittingState(false);
+      renderUploadPaperCoursePills();
+      modal.classList.remove("hidden");
+      document.body.classList.add("overflow-hidden");
+    }
+
+    function closeUploadPaperModal() {
+      if (isUploadingPaper) return;
+      const modal = document.getElementById("uploadPaperModal");
+      if (!modal) return;
+      modal.classList.add("hidden");
+      document.body.classList.remove("overflow-hidden");
+    }
+
+    function handleUploadPaperBackdropClick(event) {
+      if (event && event.target && event.target.id === "uploadPaperModal") {
+        closeUploadPaperModal();
+      }
+    }
+
+    function handleUploadPaperFileChange(input) {
+      const file = (input && input.files && input.files[0]) ? input.files[0] : null;
+      const metaEl = document.getElementById("uploadPaperFileMeta");
+      if (!file) {
+        selectedUploadPaperFile = null;
+        if (metaEl) metaEl.classList.add("hidden");
+        return;
+      }
+      const isPdfOrImage = file.type === "application/pdf" ||
+        (file.type && file.type.startsWith("image/")) ||
+        /\.(pdf|png|jpe?g|webp|heic)$/i.test(file.name || "");
+      if (!isPdfOrImage) {
+        selectedUploadPaperFile = null;
+        if (input) input.value = "";
+        if (metaEl) metaEl.classList.add("hidden");
+        setUploadPaperError("Please choose a PDF or image file.");
+        return;
+      }
+      selectedUploadPaperFile = file;
+      setUploadPaperError("");
+      if (metaEl) {
+        const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
+        metaEl.textContent = `${file.name} (${sizeMb} MB)`;
+        metaEl.classList.remove("hidden");
+      }
+    }
+
+    async function requestSignedPaperUpload(bodyObj) {
+      const postProxies = [
+        PAPERS_CORS_PROXIES[0],
+        PAPERS_CORS_PROXIES[1]
+      ].filter(Boolean);
+
+      let lastErr = null;
+      for (const proxy of postProxies) {
+        let timerId = null;
+        try {
+          const controller = (typeof AbortController !== "undefined") ? new AbortController() : null;
+          if (controller) {
+            timerId = setTimeout(() => controller.abort(), 15000);
+          }
+          const res = await fetch(proxy.buildUrl(PAPERS_SIGN_UPLOAD_URL), {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(bodyObj),
+            signal: controller ? controller.signal : undefined
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            throw new Error((data && data.error) || `Sign-upload failed (HTTP ${res.status})`);
+          }
+          if (data && data.uploadUrl) {
+            return data;
+          }
+          throw new Error("Invalid upload signature response");
+        } catch (err) {
+          lastErr = err;
+        } finally {
+          if (timerId) clearTimeout(timerId);
+        }
+      }
+      throw lastErr || new Error("Could not connect to upload endpoint");
+    }
+
+    async function putFileToSignedStorage(uploadUrl, contentType, file) {
+      const headers = { "Content-Type": contentType || file.type || "application/octet-stream" };
+      try {
+        const directRes = await fetch(uploadUrl, { method: "PUT", headers, body: file });
+        if (directRes.ok) return true;
+      } catch (e) {
+        // Fallback via primary CORS proxy if direct storage PUT blocks browser origin
+      }
+
+      const proxyUrl = PAPERS_CORS_PROXIES[0].buildUrl(uploadUrl);
+      const proxiedRes = await fetch(proxyUrl, { method: "PUT", headers, body: file });
+      if (!proxiedRes.ok) {
+        throw new Error(`Storage upload failed (HTTP ${proxiedRes.status})`);
+      }
+      return true;
+    }
+
+    async function submitPaperUpload() {
+      if (isUploadingPaper) return;
+
+      const codeEl = document.getElementById("uploadPaperCodeInput");
+      const nameEl = document.getElementById("uploadPaperSubjectInput");
+      const typeEl = document.getElementById("uploadPaperTypeSelect");
+      const dateEl = document.getElementById("uploadPaperDateInput");
+      const fileEl = document.getElementById("uploadPaperFileInput");
+
+      const subjectCode = String((codeEl && codeEl.value) || "").trim().toUpperCase();
+      const subjectName = String((nameEl && nameEl.value) || "").trim();
+      const paperType = String((typeEl && typeEl.value) || "CAT 1").trim().toUpperCase();
+      const paperName = String((dateEl && dateEl.value) || "").trim();
+      const file = selectedUploadPaperFile || (fileEl && fileEl.files && fileEl.files[0]) || null;
+
+      if (!subjectCode) { setUploadPaperError("Subject code is required."); return; }
+      if (!subjectName) { setUploadPaperError("Subject name is required."); return; }
+      if (!paperName) { setUploadPaperError("Exam date is required."); return; }
+      if (!file) { setUploadPaperError("Please select a PDF or image file."); return; }
+
+      const inferredType = file.type || (/\.pdf$/i.test(file.name) ? "application/pdf" : "image/jpeg");
+
+      setUploadPaperError("");
+      setUploadPaperSubmittingState(true);
+
+      try {
+        const signed = await requestSignedPaperUpload({
+          kind: "paper",
+          contentType: inferredType,
+          size: file.size,
+          metadata: { subjectCode, subjectName, paperType, paperName }
+        });
+
+        await putFileToSignedStorage(signed.uploadUrl, signed.contentType || inferredType, file);
+
+        if (signed.publicUrl) {
+          const newRec = normalizePaperRecord({
+            id: signed.publicUrl,
+            secure_url: signed.publicUrl,
+            subjectCode,
+            subjectName,
+            paperType,
+            paperName
+          });
+          if (newRec) {
+            const current = Array.isArray(papersCatalog) ? papersCatalog : [];
+            papersCatalog = normalizeAndSortPapers([newRec, ...current]);
+            savePapersToLocalCache(papersCatalog, papersMetaInfo);
+          }
+        }
+
+        setUploadPaperSubmittingState(false);
+        closeUploadPaperModal();
+        renderPapersUI();
+        if (typeof showReviewToast === "function") {
+          showReviewToast("Paper uploaded to PassVitian! Refreshing list...");
+        }
+        initPapersTab(true);
+      } catch (err) {
+        const msg = (err && err.message) ? err.message : "Upload failed.";
+        setUploadPaperError(
+          `Upload could not complete through the browser proxy (${msg}). You can upload directly on PassVitian below.`,
+          true
+        );
+        setUploadPaperSubmittingState(false);
       }
     }
 
