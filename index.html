@@ -6,7 +6,7 @@
   <meta name="viewport"
     content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Campus Saathi — VIT Bhopal</title>
-  <meta name="description" content="Campus Saathi — Smart timetable, squad schedule sync, teacher finder, and parcel helper for VIT Bhopal." />
+  <meta name="description" content="Campus Saathi — Smart timetable, squad schedule sync, teacher finder, and question papers for VIT Bhopal." />
 
   <!-- PWA & Mobile Web App Meta -->
   <link rel="manifest" href="manifest.json" />
@@ -392,7 +392,7 @@
         </div>
         <div class="min-w-0">
           <div class="font-bold text-slate-900 dark:text-white truncate">Enable Live Notifications</div>
-          <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Get class reminders & squad parcel alerts</div>
+          <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Get class reminders &amp; live squad alerts</div>
         </div>
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
@@ -426,10 +426,6 @@
           class="tab-btn px-3.5 py-1.5 rounded-full text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 shrink-0">
           Teachers
         </button>
-        <button onclick="switchTab('papers')" id="tabBtn-papers" role="tab" aria-selected="false"
-          class="tab-btn px-3.5 py-1.5 rounded-full text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 shrink-0">
-          Papers
-        </button>
         <button onclick="switchTab('mess')" id="tabBtn-mess" role="tab" aria-selected="false"
           class="tab-btn px-3.5 py-1.5 rounded-full text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 shrink-0">
           Mess Menu
@@ -438,9 +434,9 @@
           class="tab-btn px-3.5 py-1.5 rounded-full text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 shrink-0">
           Pay Me Later
         </button>
-        <button onclick="switchTab('parcel')" id="tabBtn-parcel" role="tab" aria-selected="false"
+        <button onclick="switchTab('papers')" id="tabBtn-papers" role="tab" aria-selected="false"
           class="tab-btn px-3.5 py-1.5 rounded-full text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 shrink-0">
-          Parcels
+          Papers
         </button>
         <button onclick="switchTab('individual')" id="tabBtn-individual" class="hidden"></button>
       </div>
@@ -599,13 +595,6 @@
       <div id="teacherSearchResults" class="space-y-3">
         <!-- Populated dynamically by JS -->
       </div>
-    </main>
-
-    <!-- =================================================================== -->
-    <!-- TAB 4: PARCEL HELPER (CAMPUS DELIVERY BUDDY)                        -->
-    <!-- =================================================================== -->
-    <main id="tabPanel-parcel" class="hidden space-y-4 flex-1">
-      <!-- Injected dynamically by renderParcelHelper() -->
     </main>
 
     <!-- =================================================================== -->
@@ -973,90 +962,6 @@
               <i class="fa-solid fa-paper-plane text-xs"></i>
               <span id="submitReviewBtnText">Submit Review</span>
             </button>
-          </div>
-        </form>
-      </div>
-    </div>
-
-    <!-- Parcel Request Modal -->
-    <div id="parcelRequestModal"
-      class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-end sm:items-center justify-center p-4 fluid-modal-backdrop">
-      <div
-        class="fluid-modal-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-sm w-full p-5 shadow-2xl space-y-4">
-        <div class="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
-          <div class="flex items-center gap-2.5">
-            <div
-              class="w-8 h-8 rounded-xl bg-gradient-to-tr from-amber-500 to-orange-500 text-white flex items-center justify-center text-xs font-bold shadow-xs">
-              <i class="fa-solid fa-box-open"></i>
-            </div>
-            <div>
-              <h3 class="text-sm font-bold text-slate-900 dark:text-white">Request Parcel Pickup</h3>
-              <p class="text-[10px] text-slate-500 dark:text-slate-400">Between AB &amp; AB02 Counter</p>
-            </div>
-          </div>
-          <button onclick="closeParcelRequestModal()"
-            class="w-7 h-7 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
-            <i class="fa-solid fa-xmark text-xs"></i>
-          </button>
-        </div>
-
-        <form id="parcelRequestForm" onsubmit="event.preventDefault(); submitParcelRequest();" class="space-y-3">
-          <!-- Requester selection -->
-          <div>
-            <label class="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">Who is requesting?
-              *</label>
-            <select id="parcelRequesterSelect" required
-              class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs font-medium focus:outline-none focus:border-brandBlue">
-              <option value="">Select your name...</option>
-            </select>
-          </div>
-
-          <!-- Courier Platform -->
-          <div>
-            <label class="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">Delivery Service /
-              Platform *</label>
-            <select id="parcelCourierInput"
-              class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs font-medium focus:outline-none focus:border-brandBlue">
-              <option value="Amazon">Amazon</option>
-              <option value="Flipkart">Flipkart</option>
-              <option value="Myntra">Myntra</option>
-              <option value="Swiggy / Zomato">Swiggy / Zomato</option>
-              <option value="SpeedPost / IndiaPost">SpeedPost / IndiaPost</option>
-              <option value="BlueDart / Delhivery">BlueDart / Delhivery</option>
-              <option value="Courier / Other">Courier / Other</option>
-            </select>
-          </div>
-
-          <!-- OTP or Tracking digits -->
-          <div>
-            <label class="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-              Delivery OTP / Security Code <span class="text-slate-400 font-normal">(Optional)</span>
-            </label>
-            <input type="text" id="parcelOtpInput" placeholder="e.g. 4921"
-              class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder-slate-400 text-xs font-mono font-bold focus:outline-none focus:border-brandBlue" />
-          </div>
-
-          <!-- Packet Description / Note -->
-          <div>
-            <label class="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-              Packet Description / Notes <span class="text-slate-400 font-normal">(Optional)</span>
-            </label>
-            <input type="text" id="parcelNoteInput" placeholder="e.g. Small cardboard box under my name"
-              class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder-slate-400 text-xs font-medium focus:outline-none focus:border-brandBlue" />
-          </div>
-
-          <!-- Submit Button -->
-          <div class="pt-2">
-            <button type="submit" id="submitParcelRequestBtn"
-              class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold transition shadow-xs flex items-center justify-center gap-1.5 active:scale-98">
-              <i class="fa-solid fa-bullhorn text-xs"></i>
-              <span id="submitParcelBtnText">Post Request to Squad</span>
-            </button>
-            <p
-              class="text-center text-[10.5px] text-slate-400 dark:text-slate-500 mt-2 flex items-center justify-center gap-1.5">
-              <i class="fa-solid fa-bell text-[10px] text-amber-500"></i>
-              <span>Squad members with alerts enabled will be notified</span>
-            </p>
           </div>
         </form>
       </div>
@@ -7565,7 +7470,7 @@
      * 6. NAVIGATION & TABS
      * ========================================================================
      */
-    const MAIN_TAB_ORDER = ["master", "calendar", "teacher", "papers", "mess", "paylater", "parcel"];
+    const MAIN_TAB_ORDER = ["master", "calendar", "teacher", "mess", "paylater", "papers"];
     let hasInitializedTabAnimation = false;
     let navTabListScrollAnimId = null;
 
@@ -7750,7 +7655,6 @@
       if (typeof window !== "undefined" && window.location) {
         try {
           const hashMapping = {
-            parcel: "#delivery",
             teacher: "#teacher-review",
             papers: "#papers",
             master: "#squad",
@@ -7776,9 +7680,6 @@
         // Teacher reviews are lazy-loaded ONLY when Teacher Finder is opened
         initFirebaseReviews();
         renderTeacherFinder();
-      } else if (tabId === "parcel") {
-        initFirebaseParcelRequests();
-        renderParcelHelper();
       } else if (tabId === "paylater") {
         hasUserManuallySelectedPayLaterFilter = false;
         if (typeof isPayLaterStrictDhruba === "function" && !isPayLaterStrictDhruba()) {
@@ -8844,8 +8745,8 @@
         renderIndividualView();
       } else if (activeTab === "teacher") {
         renderTeacherFinder();
-      } else if (activeTab === "parcel") {
-        renderParcelHelper();
+      } else if (activeTab === "papers") {
+        renderPapersUI();
       }
     }
 
@@ -10969,38 +10870,9 @@
 
     /**
      * ========================================================================
-     * 10.5. TAB 4: CAMPUS PARCEL HELPER & SQUAD ROUTE DETECTOR
+     * 10.5. NOTIFICATIONS & CLASS REMINDERS
      * ========================================================================
      */
-    let selectedParcelDay = DAYS_ORDER[getISTTime().jsDay - 1] || "MON";
-    let selectedParcelSlotIndex = null; // null follows current live slot
-    let selectedParcelFilter = "all"; // "all", "leaving_ab02", "free_now", "free_next"
-    let PARCEL_REQUESTS = [];
-    let isFirebaseParcelListenerActive = false;
-    let knownParcelDocIds = new Set();
-    let completedParcelDocIds = new Set();
-    let hasLoadedInitialParcels = false;
-
-    // Load initial cached parcel requests and completed IDs from localStorage
-    try {
-      const cachedCompleted = localStorage.getItem("vitb_completed_parcel_ids");
-      if (cachedCompleted) {
-        JSON.parse(cachedCompleted).forEach(id => completedParcelDocIds.add(id));
-      }
-      const cached = localStorage.getItem("vitb_parcel_requests");
-      if (cached) {
-        PARCEL_REQUESTS = JSON.parse(cached).filter(r => !completedParcelDocIds.has(r.id));
-        PARCEL_REQUESTS.forEach(r => { if (r.id) knownParcelDocIds.add(r.id); });
-      }
-    } catch (e) { }
-
-    function isParcelNotificationEnabled() {
-      if (typeof window === "undefined" || !("Notification" in window)) return false;
-      if (Notification.permission !== "granted") return false;
-      const pref = localStorage.getItem("vitb_parcel_notifications_enabled");
-      return pref !== "false";
-    }
-
     function isClassNotificationEnabled() {
       if (typeof window === "undefined" || !("Notification" in window)) return false;
       if (Notification.permission !== "granted") return false;
@@ -11008,7 +10880,7 @@
       return pref !== "false";
     }
 
-    function playParcelAlertChime() {
+    function playAlertChime() {
       try {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) return;
@@ -11055,11 +10927,11 @@
         badge: "./icons/favicon.png",
         vibrate: [200, 100, 200],
         renotify: true,
-        data: { url: "./?tab=parcel", tab: "parcel" }
+        data: { url: "./?tab=master", tab: "master" }
       };
       const finalOptions = { ...defaultOptions, ...options };
 
-      playParcelAlertChime();
+      playAlertChime();
 
       let swDelivered = false;
 
@@ -11109,7 +10981,6 @@
       try {
         const perm = await Notification.requestPermission();
         if (perm === "granted") {
-          localStorage.setItem("vitb_parcel_notifications_enabled", "true");
           localStorage.setItem("vitb_class_notifications_enabled", "true");
           localStorage.removeItem("vitb_notif_banner_dismissed");
           
@@ -11118,16 +10989,14 @@
 
           // Fire instant verification notification
           dispatchAppNotification("🔔 Campus Saathi Alerts Activated!", {
-            body: "You're all set! You will receive live class reminders and squad parcel alerts.",
+            body: "You're all set! You will receive live class reminders and squad updates.",
             tag: "welcome_alert",
             data: { url: "./?tab=master", tab: "master" }
           });
 
           // Start real-time engines
-          initFirebaseParcelRequests();
           checkUpcomingClassReminders();
 
-          if (activeTab === "parcel") renderParcelHelper();
           return true;
         } else {
           showReviewToast("Notification permission was not granted.");
@@ -11137,92 +11006,6 @@
         console.warn("Notification request error:", err);
         return false;
       }
-    }
-
-    async function toggleParcelNotifications() {
-      if (typeof window === "undefined" || !("Notification" in window)) {
-        alert("Web Notifications are not supported by this browser.");
-        return;
-      }
-
-      const isCurrentlyEnabled = isParcelNotificationEnabled();
-
-      if (isCurrentlyEnabled) {
-        localStorage.setItem("vitb_parcel_notifications_enabled", "false");
-        showReviewToast("🔕 Parcel request alerts muted.");
-        renderParcelHelper();
-        return;
-      }
-
-      if (Notification.permission !== "granted") {
-        await requestAppNotifications("parcel_toggle");
-      } else {
-        localStorage.setItem("vitb_parcel_notifications_enabled", "true");
-        showReviewToast("🔔 Parcel request alerts enabled!");
-        initFirebaseParcelRequests();
-        renderParcelHelper();
-      }
-    }
-
-    function sendTestNotification() {
-      if (typeof window === "undefined" || !("Notification" in window)) {
-        alert("Web Notifications are not supported on this browser.");
-        return;
-      }
-      if (Notification.permission !== "granted") {
-        requestAppNotifications("test_button");
-        return;
-      }
-      dispatchAppNotification("🔔 Test Notification • Campus Saathi", {
-        body: "Notifications are working perfectly on your device! Chime, vibration, and background sync are active.",
-        tag: "test_" + Date.now(),
-        data: { url: "./?tab=parcel", tab: "parcel" }
-      });
-      showReviewToast("🔔 Test notification sent!");
-    }
-
-    function sendParcelNotification(req) {
-      if (typeof window === "undefined" || !("Notification" in window)) return;
-      if (!isParcelNotificationEnabled() && !req.isTest) return;
-      if (Notification.permission !== "granted") return;
-
-      // Don't notify the author about their own parcel request
-      const myRequester = localStorage.getItem("vitb_last_requester_name") || "";
-      const identity = getUserIdentity();
-      const myName = (identity && identity.name) || myRequester;
-      if (myName && req.requester && req.requester.toLowerCase() === myName.toLowerCase() && !req.isTest) {
-        return;
-      }
-
-      const notifKey = "parcel_" + (req.id || Date.now());
-      let notifiedParcelIds = [];
-      try {
-        notifiedParcelIds = JSON.parse(localStorage.getItem("vitb_notified_parcel_ids") || "[]");
-      } catch (e) { }
-
-      if (!req.isTest && req.id && notifiedParcelIds.includes(req.id)) {
-        return;
-      }
-      if (req.id && !req.isTest) {
-        notifiedParcelIds.push(req.id);
-        if (notifiedParcelIds.length > 100) notifiedParcelIds = notifiedParcelIds.slice(-100);
-        try {
-          localStorage.setItem("vitb_notified_parcel_ids", JSON.stringify(notifiedParcelIds));
-        } catch (e) { }
-      }
-
-      const title = req.isTest
-        ? "🔔 Parcel Alerts Activated!"
-        : `📦 New Parcel Request: ${req.requester}`;
-      const body = req.isTest
-        ? (req.note || "You will receive instant alerts when someone asks for a parcel pickup.")
-        : `${req.courier || "Parcel"} delivery waiting between AB & AB02.${req.otp ? " OTP attached." : ""}${req.note ? ' • Note: ' + req.note : ''}`;
-
-      dispatchAppNotification(title, {
-        body: body,
-        tag: notifKey,
-        data: { url: "./?tab=parcel", tab: "parcel" }
-      });
     }
 
     /**
@@ -11290,13 +11073,9 @@
       if (typeof window === "undefined" || !("Notification" in window)) return;
 
       if (Notification.permission === "granted") {
-        if (localStorage.getItem("vitb_parcel_notifications_enabled") !== "false") {
-          localStorage.setItem("vitb_parcel_notifications_enabled", "true");
-        }
         if (localStorage.getItem("vitb_class_notifications_enabled") !== "false") {
           localStorage.setItem("vitb_class_notifications_enabled", "true");
         }
-        initFirebaseParcelRequests();
         checkUpcomingClassReminders();
         dismissNotificationBanner();
       } else if (Notification.permission === "default") {
@@ -11325,8 +11104,7 @@
     function ensureNotificationListenersActive() {
       if (typeof window === "undefined") return;
       initFirebasePayLaterRequests();
-      if (isParcelNotificationEnabled() || isClassNotificationEnabled()) {
-        initFirebaseParcelRequests();
+      if (isClassNotificationEnabled()) {
         checkUpcomingClassReminders();
         if ("serviceWorker" in navigator && navigator.serviceWorker.controller) {
           try {
@@ -11334,993 +11112,6 @@
           } catch (e) { }
         }
       }
-    }
-
-    function getVenueBlock(venue) {
-      if (!venue) return "Unknown";
-      const v = venue.trim().toUpperCase();
-      if (v.startsWith("AB02-") || v.startsWith("AB02")) return "AB02";
-      if (v.startsWith("AB-") || v.startsWith("AB1-")) return "AB";
-      if (v.startsWith("CR-")) return "CR";
-      if (v.startsWith("AR-")) return "AR";
-      return "Other";
-    }
-
-    function getParcelHelpers(day, colIndex) {
-      const dayCtx = getEffectiveTimetableContext(day);
-      const effectiveDay = dayCtx.effectiveDayCode;
-      const isOnlineDay = dayCtx.isOnline;
-
-      const curCol = TIME_COLUMNS[colIndex] || TIME_COLUMNS[0];
-      const nextColIndex = (colIndex + 1 < TIME_COLUMNS.length) ? (colIndex + 1) : null;
-      const nextCol = nextColIndex !== null ? TIME_COLUMNS[nextColIndex] : null;
-
-      const curSlotCode = (DAY_MATRIX[effectiveDay] && DAY_MATRIX[effectiveDay][colIndex]) ? DAY_MATRIX[effectiveDay][colIndex] : "";
-      const nextSlotCode = (nextColIndex !== null && DAY_MATRIX[effectiveDay]) ? DAY_MATRIX[effectiveDay][nextColIndex] : null;
-
-      return FRIENDS_DATA.map(friend => {
-        const slotMap = getFriendSlotMap(friend);
-        const curCourse = curSlotCode ? (slotMap[curSlotCode] || null) : null;
-        const nextCourse = nextSlotCode ? (slotMap[nextSlotCode] || null) : null;
-
-        const curVenue = curCourse ? (isOnlineDay ? "Online" : curCourse.venue) : null;
-        const nextVenue = nextCourse ? (isOnlineDay ? "Online" : nextCourse.venue) : null;
-
-        const curBlock = isOnlineDay ? "Online" : getVenueBlock(curVenue);
-        const nextBlock = isOnlineDay ? "Online" : getVenueBlock(nextVenue);
-
-        let priority = 0;
-        let category = "busy";
-        let badgeLabel = isOnlineDay ? "💻 In Online Class" : "In Class";
-        let badgeStyle = "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400 border-slate-200 dark:border-slate-700";
-        let borderClass = "border border-slate-100/80 dark:border-slate-700/60";
-        let routeNote = "";
-
-        if (isOnlineDay) {
-          if (!curCourse && !nextCourse) {
-            priority = 85;
-            category = "free_now";
-            badgeLabel = "⚡ Free Now & Next";
-            badgeStyle = "bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/60 dark:text-teal-300 dark:border-teal-800";
-            borderClass = "border border-teal-300/80 dark:border-teal-800/80";
-            routeNote = "Free now & next slot (Remote Day)";
-          } else if (!curCourse && nextCourse) {
-            priority = 75;
-            category = "free_now";
-            badgeLabel = "🟢 Free Right Now";
-            badgeStyle = "bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/60 dark:text-teal-300 dark:border-teal-800";
-            borderClass = "border border-teal-300/80 dark:border-teal-800/80";
-            routeNote = `Free now • Next online class ${nextCol ? nextCol.start : ''} (${nextCourse.code})`;
-          } else if (curCourse && !nextCourse) {
-            priority = 65;
-            category = "free_next";
-            badgeLabel = "⏳ Free Next Slot";
-            badgeStyle = "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800";
-            borderClass = "border border-amber-300/80 dark:border-amber-800/80";
-            routeNote = `Online class (${curCourse.code}) • Free next (${nextCol ? nextCol.start : curCol.end})`;
-          } else {
-            priority = 10;
-            category = "busy";
-            badgeLabel = "💻 In Online Class";
-            badgeStyle = "bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-800";
-            borderClass = "border border-slate-200/60 dark:border-slate-800/60";
-            routeNote = `Online: ${curCourse.code} → ${nextCourse.code}`;
-          }
-        } else if (curCourse && curBlock === "AB02" && !nextCourse) {
-          // In AB02 now, next slot is FREE -> walks past parcel counter
-          priority = 100;
-          category = "leaving_ab02";
-          badgeLabel = "🌟 Prime Match • Leaving AB02";
-          badgeStyle = "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800";
-          borderClass = "border border-emerald-300/80 dark:border-emerald-800/80";
-          routeNote = `In ${curVenue} (${curCourse.code}) • Next slot free`;
-        } else if (curCourse && curBlock === "AB02" && nextBlock === "AB") {
-          // Walking from AB02 to AB -> crosses parcel area
-          priority = 95;
-          category = "leaving_ab02";
-          badgeLabel = "🚶 Moving AB02 → AB";
-          badgeStyle = "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800";
-          borderClass = "border border-blue-300/80 dark:border-blue-800/80";
-          routeNote = `Moving from ${curVenue} to ${nextVenue} in AB`;
-        } else if (curCourse && curBlock === "AB" && nextBlock === "AB02") {
-          // Walking from AB to AB02 -> crosses parcel area
-          priority = 90;
-          category = "leaving_ab02";
-          badgeLabel = "🚶 Moving AB → AB02";
-          badgeStyle = "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800";
-          borderClass = "border border-blue-300/80 dark:border-blue-800/80";
-          routeNote = `Moving from ${curVenue} to ${nextVenue} in AB02`;
-        } else if (!curCourse && !nextCourse) {
-          // Free now and next slot
-          priority = 85;
-          category = "free_now";
-          badgeLabel = "⚡ Free Now & Next";
-          badgeStyle = "bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/60 dark:text-teal-300 dark:border-teal-800";
-          borderClass = "border border-teal-300/80 dark:border-teal-800/80";
-          routeNote = `Completely free now & next slot`;
-        } else if (!curCourse && nextCourse) {
-          // Free now, class next
-          priority = 75;
-          category = "free_now";
-          badgeLabel = "🟢 Free Right Now";
-          badgeStyle = "bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/60 dark:text-teal-300 dark:border-teal-800";
-          borderClass = "border border-teal-300/80 dark:border-teal-800/80";
-          routeNote = `Free now • Next class ${nextCol ? nextCol.start : ''} in ${nextVenue}`;
-        } else if (curCourse && !nextCourse) {
-          // In class now, free next
-          priority = 65;
-          category = "free_next";
-          badgeLabel = "⏳ Free Next Slot";
-          badgeStyle = "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800";
-          borderClass = "border border-amber-300/80 dark:border-amber-800/80";
-          routeNote = `In class now in ${curVenue} • Free next slot (${nextCol ? nextCol.start : curCol.end})`;
-        } else {
-          // In class back-to-back
-          priority = 10;
-          category = "busy";
-          badgeLabel = "In Class";
-          badgeStyle = "bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-800/60 dark:text-slate-400 dark:border-slate-700";
-          borderClass = "border border-slate-200/60 dark:border-slate-800/60";
-          routeNote = `In ${curVenue} (${curCourse.code}) → ${nextVenue} (${nextCourse.code})`;
-        }
-
-        return {
-          friend,
-          curCourse,
-          nextCourse,
-          curVenue,
-          nextVenue,
-          curBlock,
-          nextBlock,
-          priority,
-          category,
-          badgeLabel,
-          badgeStyle,
-          borderClass,
-          routeNote
-        };
-      }).sort((a, b) => b.priority - a.priority || a.friend.name.localeCompare(b.friend.name));
-    }
-
-    let parcelCollectionName = "deliveries";
-    let isParcelLoading = false;
-    let parcelSyncError = null;
-    let parcelUsingFallback = false;
-
-    function initFirebaseParcelRequests() {
-      if (typeof isCurrentDeviceAuthorized === "function" && !isCurrentDeviceAuthorized()) return;
-      if (isFirebaseParcelListenerActive) return;
-      const firestore = getDb();
-      if (!firestore) return;
-
-      if (typeof navigator !== "undefined" && navigator.onLine === false) {
-        isParcelLoading = false;
-        return;
-      }
-
-      isFirebaseParcelListenerActive = true;
-      startParcelFirestoreListener(firestore, "deliveries");
-    }
-
-    function startParcelFirestoreListener(firestore, targetCol) {
-      parcelCollectionName = targetCol;
-      isParcelLoading = true;
-      parcelSyncError = null;
-
-      try {
-        let query = firestore.collection(targetCol);
-
-        query.onSnapshot((snapshot) => {
-        isParcelLoading = false;
-        parcelSyncError = null;
-
-        const claimsMap = {};
-        snapshot.forEach(doc => {
-          const data = doc.data();
-          if (data.docType === "parcel_request_completed" && data.targetId) {
-            completedParcelDocIds.add(data.targetId);
-            // Delete tombstone from Firestore so collection stays empty/clean
-            if (doc.ref && doc.ref.delete) doc.ref.delete().catch(() => { });
-          } else if (data.status === "completed" || data.status === "received" || data.status === "delivered") {
-            completedParcelDocIds.add(doc.id);
-            // Delete completed doc from Firestore
-            if (doc.ref && doc.ref.delete) doc.ref.delete().catch(() => { });
-          } else if (data.docType === "parcel_request_claimed" && data.targetId && data.claimedBy) {
-            claimsMap[data.targetId] = data.claimedBy;
-          }
-        });
-
-        try {
-          localStorage.setItem("vitb_completed_parcel_ids", JSON.stringify([...completedParcelDocIds]));
-        } catch (e) { }
-
-        const reqs = [];
-        snapshot.forEach(doc => {
-          const data = doc.data();
-          if (data.docType !== "parcel_request" || !data.requester) return;
-          if (completedParcelDocIds.has(doc.id) || data.status === "completed" || data.status === "received" || data.status === "delivered") {
-            // Delete completed doc from Firestore so only active parcels remain
-            if (doc.ref && doc.ref.delete) doc.ref.delete().catch(() => { });
-            return;
-          }
-          const item = {
-            id: doc.id,
-            ...data,
-            timestamp: data.timestamp || Date.now()
-          };
-          if (claimsMap[doc.id]) {
-            item.status = "claimed";
-            item.claimedBy = claimsMap[doc.id];
-          }
-          reqs.push(item);
-        });
-
-        // Preserve any pending local requests that have not yet uploaded to Firestore
-        const pendingLocalReqs = PARCEL_REQUESTS.filter(r => r.id && String(r.id).startsWith("local_") && !completedParcelDocIds.has(r.id));
-        PARCEL_REQUESTS = [...pendingLocalReqs, ...reqs].sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
-        try {
-          localStorage.setItem("vitb_parcel_requests", JSON.stringify(PARCEL_REQUESTS));
-        } catch (e) { }
-
-        // Check for new real-time parcel requests to dispatch notifications
-        let notifiedParcelIds = [];
-        try {
-          notifiedParcelIds = JSON.parse(localStorage.getItem("vitb_notified_parcel_ids") || "[]");
-        } catch (e) { }
-
-        const now = Date.now();
-        if (!hasLoadedInitialParcels) {
-          snapshot.forEach(doc => {
-            knownParcelDocIds.add(doc.id);
-            const data = doc.data();
-            if (data.docType === "parcel_request" && data.status === "open" && data.requester) {
-              const ageMs = now - (data.timestamp || 0);
-              // If a fresh request was posted within the last 30 minutes and was not notified yet on this device
-              if (ageMs > 0 && ageMs < 30 * 60 * 1000 && !notifiedParcelIds.includes(doc.id)) {
-                sendParcelNotification({ id: doc.id, ...data });
-              } else if (!notifiedParcelIds.includes(doc.id)) {
-                notifiedParcelIds.push(doc.id);
-              }
-            }
-          });
-          try {
-            localStorage.setItem("vitb_notified_parcel_ids", JSON.stringify(notifiedParcelIds.slice(-100)));
-          } catch (e) { }
-          hasLoadedInitialParcels = true;
-        } else {
-          snapshot.forEach(doc => {
-            if (!knownParcelDocIds.has(doc.id)) {
-              knownParcelDocIds.add(doc.id);
-              const data = doc.data();
-              if (data.docType !== "parcel_request" || !data.requester) return;
-              if (completedParcelDocIds.has(doc.id)) return;
-              if (data.status === "open") {
-                sendParcelNotification({ id: doc.id, ...data });
-              }
-            }
-          });
-        }
-
-        // Automatically upload any unsynced local requests
-        if (pendingLocalReqs.length > 0) {
-          pendingLocalReqs.forEach(async (lr) => {
-            try {
-              const { id, ...cleanData } = lr;
-              await firestore.collection(parcelCollectionName).add({
-                ...cleanData,
-                docType: "parcel_request",
-                createdAt: (typeof firebase !== "undefined" && firebase.firestore && firebase.firestore.FieldValue)
-                  ? firebase.firestore.FieldValue.serverTimestamp()
-                  : new Date()
-              });
-              PARCEL_REQUESTS = PARCEL_REQUESTS.filter(r => r.id !== lr.id);
-              localStorage.setItem("vitb_parcel_requests", JSON.stringify(PARCEL_REQUESTS));
-            } catch (err) { }
-          });
-        }
-
-        if (activeTab === "parcel") {
-          renderParcelHelper();
-        }
-      }, (err) => {
-        isParcelLoading = false;
-        console.warn(`Firestore delivery listener on '${targetCol}' notice:`, err);
-        // If permission-denied on deliveries, seamlessly switch to authorized teacher_reviews collection fallback
-        if (targetCol === "deliveries" && (err.code === "permission-denied" || String(err).includes("permission") || String(err).includes("insufficient"))) {
-          console.info("Switching delivery sync to authorized teacher_reviews collection fallback.");
-          parcelCollectionName = "teacher_reviews";
-          parcelUsingFallback = true;
-          startParcelFirestoreListener(firestore, "teacher_reviews");
-          return;
-        }
-        isFirebaseParcelListenerActive = false;
-        parcelSyncError = err.message || "Offline";
-        if (activeTab === "parcel") {
-          renderParcelHelper();
-        }
-      });
-      } catch (err) {
-        isParcelLoading = false;
-        isFirebaseParcelListenerActive = false;
-        parcelSyncError = err.message || "Offline";
-        if (activeTab === "parcel") {
-          renderParcelHelper();
-        }
-      }
-    }
-
-    function openParcelRequestModal() {
-      if (!getUserIdentity()) {
-        openUserIdentityModal(true);
-        return;
-      }
-      const modal = document.getElementById("parcelRequestModal");
-      if (!modal) return;
-
-      const select = document.getElementById("parcelRequesterSelect");
-      if (select && select.options.length <= 1) {
-        const sorted = [...FRIENDS_DATA].sort((a, b) => a.name.localeCompare(b.name));
-        select.innerHTML = '<option value="">Select your name...</option>' + sorted.map(f => `
-          <option value="${f.name}">${f.name}</option>
-        `).join("");
-      }
-
-      const savedName = localStorage.getItem("vitb_last_requester_name");
-      if (savedName && select) {
-        select.value = savedName;
-      }
-
-      modal.classList.remove("hidden");
-    }
-
-    function closeParcelRequestModal() {
-      const modal = document.getElementById("parcelRequestModal");
-      if (modal) modal.classList.add("hidden");
-    }
-
-    async function submitParcelRequest() {
-      const select = document.getElementById("parcelRequesterSelect");
-      const courierInput = document.getElementById("parcelCourierInput");
-      const otpInput = document.getElementById("parcelOtpInput");
-      const noteInput = document.getElementById("parcelNoteInput");
-      const submitBtn = document.getElementById("submitParcelRequestBtn");
-      const btnText = document.getElementById("submitParcelBtnText");
-
-      const requesterName = select ? select.value : "";
-      const courier = courierInput ? courierInput.value : "Amazon";
-      const otp = otpInput ? otpInput.value.trim() : "";
-      const note = noteInput ? noteInput.value.trim() : "";
-
-      if (!requesterName) {
-        alert("Please select your name.");
-        return;
-      }
-
-      if (typeof isCurrentDeviceAuthorized === "function" && !isCurrentDeviceAuthorized()) {
-        if (typeof showDeviceAccessRestrictedModal === "function") showDeviceAccessRestrictedModal();
-        return;
-      }
-
-      try {
-        localStorage.setItem("vitb_last_requester_name", requesterName);
-      } catch (e) { }
-
-      if (submitBtn) submitBtn.disabled = true;
-      if (btnText) btnText.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>Posting to Firebase...';
-
-      const newReq = {
-        requester: requesterName,
-        courier: courier || "Delivery",
-        otp: otp || "",
-        note: note || "",
-        status: "open",
-        claimedBy: "",
-        location: "Between AB & AB02 Counter",
-        timestamp: Date.now()
-      };
-
-      const firestore = getDb();
-      if (firestore) {
-        try {
-          const docData = {
-            ...newReq,
-            docType: "parcel_request",
-            createdAt: (typeof firebase !== "undefined" && firebase.firestore && firebase.firestore.FieldValue)
-              ? firebase.firestore.FieldValue.serverTimestamp()
-              : new Date()
-          };
-
-          try {
-            await firestore.collection(parcelCollectionName).add(docData);
-          } catch (firstErr) {
-            if (parcelCollectionName === "deliveries" && (firstErr.code === "permission-denied" || String(firstErr).includes("permission") || String(firstErr).includes("insufficient"))) {
-              console.info("Deliveries write permission denied, falling back to teacher_reviews.");
-              parcelCollectionName = "teacher_reviews";
-              parcelUsingFallback = true;
-              await firestore.collection("teacher_reviews").add(docData);
-              startParcelFirestoreListener(firestore, "teacher_reviews");
-            } else {
-              throw firstErr;
-            }
-          }
-        } catch (e) {
-          console.warn("Firestore save fallback to local:", e);
-          newReq.id = "local_" + Date.now();
-          PARCEL_REQUESTS.unshift(newReq);
-          try {
-            localStorage.setItem("vitb_parcel_requests", JSON.stringify(PARCEL_REQUESTS));
-          } catch (err) { }
-        }
-      } else {
-        newReq.id = "local_" + Date.now();
-        PARCEL_REQUESTS.unshift(newReq);
-        try {
-          localStorage.setItem("vitb_parcel_requests", JSON.stringify(PARCEL_REQUESTS));
-        } catch (err) { }
-      }
-
-      if (submitBtn) submitBtn.disabled = false;
-      if (btnText) btnText.textContent = "Post Request to Squad";
-      closeParcelRequestModal();
-      showReviewToast("Parcel request posted to squad board!");
-      renderParcelHelper();
-    }
-
-    async function claimParcelRequest(reqId) {
-      const sorted = [...FRIENDS_DATA].sort((a, b) => a.name.localeCompare(b.name));
-      const friendName = prompt("Enter your name to claim this pickup (e.g. Ajay):", sorted[0].name.split(" ")[0]);
-      if (!friendName || !friendName.trim()) return;
-
-      const target = PARCEL_REQUESTS.find(r => r.id === reqId);
-      if (target) {
-        target.status = "claimed";
-        target.claimedBy = friendName.trim();
-        try {
-          localStorage.setItem("vitb_parcel_requests", JSON.stringify(PARCEL_REQUESTS));
-        } catch (e) { }
-      }
-
-      showReviewToast(`You claimed this parcel! Thanks for helping ${target ? target.requester : "your friend"}!`);
-      renderParcelHelper();
-
-      const firestore = getDb();
-      if (firestore && reqId && !String(reqId).startsWith("local_")) {
-        // Attempt direct update if allowed by rules
-        try {
-          await firestore.collection(parcelCollectionName).doc(reqId).update({
-            status: "claimed",
-            claimedBy: friendName.trim()
-          });
-        } catch (e) {
-          if (parcelCollectionName !== "teacher_reviews") {
-            try {
-              await firestore.collection("teacher_reviews").doc(reqId).update({
-                status: "claimed",
-                claimedBy: friendName.trim()
-              });
-            } catch (err2) { }
-          }
-        }
-
-        // Also add claim record for sync across restrictive rules
-        const claimDoc = {
-          docType: "parcel_request_claimed",
-          targetId: reqId,
-          claimedBy: friendName.trim(),
-          timestamp: Date.now()
-        };
-
-        try {
-          await firestore.collection(parcelCollectionName).add(claimDoc);
-        } catch (errClaim) {
-          if (parcelCollectionName !== "teacher_reviews") {
-            try {
-              await firestore.collection("teacher_reviews").add(claimDoc);
-            } catch (e3) { }
-          }
-        }
-      }
-    }
-
-    async function completeParcelRequest(reqId) {
-      if (!reqId) return;
-
-      // 1. Immediately track as completed locally
-      completedParcelDocIds.add(reqId);
-      try {
-        localStorage.setItem("vitb_completed_parcel_ids", JSON.stringify([...completedParcelDocIds]));
-      } catch (e) { }
-
-      // 2. Immediately remove from memory and update UI
-      PARCEL_REQUESTS = PARCEL_REQUESTS.filter(r => r.id !== reqId && !completedParcelDocIds.has(r.id));
-      try {
-        localStorage.setItem("vitb_parcel_requests", JSON.stringify(PARCEL_REQUESTS));
-      } catch (e) { }
-
-      showReviewToast("Parcel marked as received / delivered!");
-      renderParcelHelper();
-
-      // 3. Delete directly from Firebase so completed parcels never accumulate
-      const firestore = getDb();
-      if (firestore && !String(reqId).startsWith("local_")) {
-        // Delete primary parcel doc from active collection
-        try {
-          await firestore.collection(parcelCollectionName).doc(reqId).delete();
-        } catch (e) {
-          console.warn("Delete parcel error:", e);
-        }
-
-        // Also clean up from teacher_reviews if it was placed there during fallback
-        if (parcelCollectionName !== "teacher_reviews") {
-          try {
-            await firestore.collection("teacher_reviews").doc(reqId).delete();
-          } catch (e) { }
-        }
-
-        // Delete any auxiliary claim/completion records tied to this request
-        try {
-          const claimsSnap = await firestore.collection(parcelCollectionName).where("targetId", "==", reqId).get();
-          if (claimsSnap && claimsSnap.forEach) {
-            claimsSnap.forEach(d => {
-              if (d.ref && d.ref.delete) d.ref.delete().catch(() => { });
-            });
-          }
-        } catch (e) { }
-
-        if (parcelCollectionName !== "teacher_reviews") {
-          try {
-            const fallbackClaims = await firestore.collection("teacher_reviews").where("targetId", "==", reqId).get();
-            if (fallbackClaims && fallbackClaims.forEach) {
-              fallbackClaims.forEach(d => {
-                if (d.ref && d.ref.delete) d.ref.delete().catch(() => { });
-              });
-            }
-          } catch (e) { }
-        }
-      }
-    }
-
-    function askHelperOnWhatsApp(friendName) {
-      const select = document.getElementById("parcelRequesterSelect");
-      const requester = (select && select.value) ? select.value : "your friend";
-
-      const courierInput = document.getElementById("parcelCourierInput");
-      const courier = (courierInput && courierInput.value) ? courierInput.value : "a parcel";
-
-      const otpInput = document.getElementById("parcelOtpInput");
-      const otp = (otpInput && otpInput.value.trim()) ? ` (OTP: ${otpInput.value.trim()})` : "";
-
-      const msg = `Hey ${friendName.split(" ")[0]}! 👋 Could you please pick up my ${courier} delivery${otp} if you're free? Thank you so much! 🙏 - ${requester}`;
-      const url = `https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`;
-      window.open(url, "_blank");
-    }
-
-    function copyHelperMessage(friendName) {
-      const select = document.getElementById("parcelRequesterSelect");
-      const requester = (select && select.value) ? select.value : "your friend";
-
-      const courierInput = document.getElementById("parcelCourierInput");
-      const courier = (courierInput && courierInput.value) ? courierInput.value : "a parcel";
-
-      const otpInput = document.getElementById("parcelOtpInput");
-      const otp = (otpInput && otpInput.value.trim()) ? ` (OTP: ${otpInput.value.trim()})` : "";
-
-      const msg = `Hey ${friendName.split(" ")[0]}! 👋 Could you please pick up my ${courier} delivery${otp} if you're free? Thank you so much! 🙏 - ${requester}`;
-
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(msg).then(() => {
-          showReviewToast("Pickup message copied to clipboard!");
-        }).catch(() => {
-          showReviewToast("Copied to clipboard!");
-        });
-      } else {
-        showReviewToast("Copied to clipboard!");
-      }
-    }
-
-    function selectParcelDay(day) {
-      if (selectedParcelDay === day) return;
-      selectedParcelDay = day;
-      renderParcelHelper();
-      animateFluidEnter("parcelHelpersList");
-    }
-
-    function selectParcelSlot(slotIdx) {
-      if (selectedParcelSlotIndex === slotIdx) return;
-      selectedParcelSlotIndex = slotIdx;
-      renderParcelHelper();
-      animateFluidEnter("parcelHelpersList");
-    }
-
-    function resetParcelToLiveSlot() {
-      selectedParcelSlotIndex = null;
-      const today = DAYS_ORDER[getISTTime().jsDay - 1];
-      if (today) selectedParcelDay = today;
-      renderParcelHelper();
-      animateFluidEnter("parcelHelpersList");
-    }
-
-    function setParcelFilter(filterKey) {
-      if (selectedParcelFilter === filterKey) return;
-      selectedParcelFilter = filterKey;
-      renderParcelHelper();
-      animateFluidEnter("parcelHelpersList");
-    }
-
-    function renderParcelHelper() {
-      const container = document.getElementById("tabPanel-parcel");
-      if (!container) return;
-
-      const parcelDayCtx = getEffectiveTimetableContext(selectedParcelDay);
-      const effectiveParcelDay = parcelDayCtx.effectiveDayCode;
-      const isParcelOnlineDay = parcelDayCtx.isOnline;
-
-      const liveSlotIdx = getCurrentLiveSlotIndex(selectedParcelDay);
-      const isAutoLive = (selectedParcelSlotIndex === null);
-      const activeSlotIdx = isAutoLive ? (liveSlotIdx !== -1 ? liveSlotIdx : 0) : selectedParcelSlotIndex;
-      const activeCol = TIME_COLUMNS[activeSlotIdx] || TIME_COLUMNS[0];
-      const nextColIdx = (activeSlotIdx + 1 < TIME_COLUMNS.length) ? (activeSlotIdx + 1) : null;
-      const nextCol = nextColIdx !== null ? TIME_COLUMNS[nextColIdx] : null;
-
-      const allHelpers = getParcelHelpers(selectedParcelDay, activeSlotIdx);
-
-      const ab02Count = allHelpers.filter(h => h.category === "leaving_ab02").length;
-      const freeNowCount = allHelpers.filter(h => h.category === "free_now").length;
-      const freeNextCount = allHelpers.filter(h => h.category === "free_next").length;
-      const availableCount = allHelpers.filter(h => h.category !== "busy").length;
-
-      if (isParcelOnlineDay && selectedParcelFilter === "leaving_ab02") {
-        selectedParcelFilter = "all";
-      }
-
-      let filteredHelpers = allHelpers;
-      if (selectedParcelFilter === "available") {
-        filteredHelpers = allHelpers.filter(h => h.category !== "busy");
-      } else if (selectedParcelFilter === "leaving_ab02") {
-        filteredHelpers = allHelpers.filter(h => h.category === "leaving_ab02");
-      } else if (selectedParcelFilter === "free_now") {
-        filteredHelpers = allHelpers.filter(h => h.category === "free_now");
-      } else if (selectedParcelFilter === "free_next") {
-        filteredHelpers = allHelpers.filter(h => h.category === "free_next");
-      }
-
-      container.innerHTML = `
-        <!-- Sleek Header Card -->
-        <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-xs">
-          <div class="flex items-center justify-between gap-3">
-            <div class="flex items-center gap-3 min-w-0">
-              <div class="w-10 h-10 rounded-2xl bg-amber-500/10 dark:bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center font-bold text-base shadow-xs shrink-0">
-                <i class="fa-solid fa-box-open"></i>
-              </div>
-              <div class="min-w-0">
-                <div class="flex items-center gap-2">
-                  <h2 class="text-sm sm:text-base font-black text-slate-900 dark:text-slate-100 tracking-tight truncate">
-                    Campus Parcel Helper
-                  </h2>
-                  ${getCloudStatusDotHtml({
-                    isLoading: isParcelLoading,
-                    syncError: parcelSyncError && !parcelUsingFallback,
-                    liveTitle: parcelUsingFallback ? "Live via Fallback Collection" : "Live Connected",
-                    syncingTitle: "Syncing parcel requests...",
-                    errorTitle: "Offline / Local Cache",
-                    offlineLabel: "Offline"
-                  })}
-                </div>
-                <p class="text-xs text-slate-500 dark:text-slate-400 truncate">
-                  ${availableCount > 0
-          ? `<span class="text-emerald-600 dark:text-emerald-400 font-semibold">${availableCount} squad members</span> free to help`
-          : `No squad members free in this slot`}
-                </p>
-              </div>
-            </div>
-
-            <!-- Action Controls -->
-            <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-              <button
-                onclick="toggleParcelNotifications()"
-                id="parcelNotificationToggleBtn"
-                title="${isParcelNotificationEnabled() ? 'Parcel notifications enabled (Click to mute)' : 'Enable parcel request notifications'}"
-                class="px-2.5 py-1.5 rounded-xl font-bold text-xs transition shadow-xs flex items-center gap-1.5 active:scale-95 ${isParcelNotificationEnabled()
-          ? 'bg-emerald-50 text-emerald-700 border border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
-          : 'bg-slate-100 text-slate-600 border border-slate-200 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 dark:hover:bg-slate-700'
-        }"
-              >
-                <i class="fa-solid ${isParcelNotificationEnabled() ? 'fa-bell text-emerald-600 dark:text-emerald-400' : 'fa-bell-slash text-slate-400'} text-xs"></i>
-                <span class="hidden sm:inline">${isParcelNotificationEnabled() ? 'Alerts On' : 'Alerts'}</span>
-              </button>
-              <button
-                onclick="sendTestNotification()"
-                id="testNotificationBtn"
-                title="Send a test notification to verify your device alerts"
-                class="px-2 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs font-bold transition shadow-xs flex items-center gap-1 shrink-0 active:scale-95"
-              >
-                <i class="fa-solid fa-vial text-[11px] text-amber-500"></i>
-                <span class="hidden sm:inline">Test</span>
-              </button>
-              <button
-                onclick="openParcelRequestModal()"
-                class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs transition shadow-xs flex items-center gap-1.5 shrink-0 active:scale-95"
-              >
-                <i class="fa-solid fa-plus text-[11px]"></i>
-                <span>Request</span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Unified Day & Slot Control Panel -->
-        <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-3 sm:p-3.5 space-y-3 shadow-xs">
-          <!-- Day Segmented Switcher + Live Badge -->
-          <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-1 flex-1 overflow-x-auto no-scrollbar">
-              ${DAYS_ORDER.map(day => {
-          const isSelected = day === selectedParcelDay;
-          const pCtx = getEffectiveTimetableContext(day);
-          const onlineLabel = pCtx.isOnline
-            ? `<span class="block text-[9px] leading-tight font-bold ${isSelected ? 'text-amber-100' : 'text-sky-600 dark:text-sky-400'}">ONLINE</span>`
-            : '';
-          return `
-                  <button
-                    onclick="selectParcelDay('${day}')"
-                    class="flex-1 min-w-[40px] py-1.5 rounded-xl text-xs font-bold transition text-center ${isSelected
-              ? 'bg-amber-500 text-white shadow-xs'
-              : (pCtx.isOnline
-                ? 'bg-sky-50 dark:bg-sky-900/30 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800/60 hover:bg-sky-100 dark:hover:bg-sky-900/50'
-                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700')
-            }"
-                  >
-                    <span>${day}</span>${onlineLabel}
-                  </button>
-                `;
-        }).join("")}
-            </div>
-
-            <!-- Snap Live / Live status -->
-            <div class="shrink-0">
-              ${!isAutoLive ? `
-                <button
-                  onclick="resetParcelToLiveSlot()"
-                  class="text-[11px] font-bold px-2.5 py-1 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-brandBlue dark:text-blue-400 border border-blue-200 dark:border-blue-900/60 hover:bg-blue-100 dark:hover:bg-blue-900/80 transition flex items-center gap-1.5 active:scale-95"
-                >
-                  <span class="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse"></span>
-                  <span>Snap Live</span>
-                </button>
-              ` : `
-                <span class="text-[10.5px] font-bold px-2 py-1 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800 flex items-center gap-1.5">
-                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                  <span>Live</span>
-                </span>
-              `}
-            </div>
-          </div>
-
-          <!-- Active Slot Strip with Timings -->
-          <div class="pt-2 border-t border-slate-100 dark:border-slate-800/80">
-            <div class="flex items-center justify-between text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1.5 px-0.5 gap-2 flex-wrap">
-              <div class="flex items-center gap-1.5 flex-wrap">
-                <span>Slot: <strong class="font-mono text-slate-800 dark:text-slate-200">${DAY_MATRIX[effectiveParcelDay][activeSlotIdx]}</strong></span>
-                ${isParcelOnlineDay ? `
-                  <span class="px-1.5 py-0.5 rounded-md bg-sky-100 dark:bg-sky-950/70 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800/70 text-[10px] font-bold inline-flex items-center gap-1">
-                    <i class="fa-solid fa-laptop-code text-[8px]"></i>
-                    <span>Remote Day (Online • ${effectiveParcelDay} TT)</span>
-                  </span>
-                ` : ''}
-              </div>
-              <span class="font-mono text-[10.5px] text-slate-400">${activeCol.start} – ${activeCol.end}</span>
-            </div>
-            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 custom-h-scrollbar">
-              ${TIME_COLUMNS.map((col, idx) => {
-          const isSelected = (idx === activeSlotIdx);
-          const isLive = (idx === liveSlotIdx);
-          return `
-                  <button
-                    onclick="selectParcelSlot(${idx})"
-                    class="shrink-0 px-2.5 py-1.5 rounded-xl text-xs font-semibold border transition flex items-center gap-1 ${isSelected
-              ? 'bg-amber-500 text-white border-amber-500 font-bold shadow-xs'
-              : 'bg-slate-50 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
-            }"
-                  >
-                    <span class="font-mono">${DAY_MATRIX[effectiveParcelDay][idx]}</span>
-                    <span class="text-[10px] opacity-75 font-normal">(${col.start.split(" ")[0]})</span>
-                    ${isLive && !isSelected ? `<span class="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500 ml-0.5 animate-pulse"></span>` : ''}
-                  </button>
-                `;
-        }).join("")}
-            </div>
-          </div>
-        </div>
-
-        <!-- Active Squad Parcel Requests (Board) -->
-        ${PARCEL_REQUESTS.length > 0 ? `
-          <div class="space-y-2">
-            <div class="flex items-center justify-between px-1">
-              <span class="text-[11px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 flex items-center gap-1.5">
-                <i class="fa-solid fa-bullhorn text-amber-500 text-xs"></i>
-                <span>Active Squad Requests (${PARCEL_REQUESTS.length})</span>
-              </span>
-            </div>
-            <div class="space-y-2">
-              ${PARCEL_REQUESTS.map(req => `
-                <div class="bg-white dark:bg-slate-900 border ${req.status === 'claimed' ? 'border-emerald-300 dark:border-emerald-800' : 'border-amber-300 dark:border-amber-800'} rounded-2xl p-3 shadow-xs space-y-2">
-                  <div class="flex items-start justify-between gap-2">
-                    <div class="flex items-center gap-2">
-                      <div class="w-8 h-8 rounded-full bg-gradient-to-tr from-amber-500 to-orange-500 text-white flex items-center justify-center font-bold text-xs shadow-xs">
-                        ${req.requester.charAt(0)}
-                      </div>
-                      <div>
-                        <div class="text-xs font-bold text-slate-900 dark:text-slate-100">${req.requester}</div>
-                        <div class="text-[10px] text-slate-400 dark:text-slate-500 font-medium">${formatReviewTime(req.timestamp)} • ${req.courier}</div>
-                      </div>
-                    </div>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${req.status === 'claimed' ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-900' : 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-900'}">
-                      ${req.status === 'claimed' ? `✅ Claimed by ${req.claimedBy}` : '📦 Needs Pickup'}
-                    </span>
-                  </div>
-
-                  ${req.note || req.otp ? `
-                    <div class="bg-slate-50 dark:bg-slate-800/60 rounded-xl p-2 text-xs text-slate-700 dark:text-slate-300 flex flex-wrap items-center gap-2">
-                      ${req.otp ? `<span class="font-mono text-xs font-bold text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/60 px-2 py-0.5 rounded-md border border-amber-200/60 dark:border-amber-900/60">OTP: ${req.otp}</span>` : ''}
-                      ${req.note ? `<span class="text-xs text-slate-600 dark:text-slate-300">${req.note}</span>` : ''}
-                    </div>
-                  ` : ''}
-
-                  <div class="flex items-center justify-end gap-1.5 pt-1.5 border-t border-slate-100 dark:border-slate-800">
-                    ${req.status !== 'claimed' ? `
-                      <button
-                        onclick="claimParcelRequest('${req.id}')"
-                        class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition shadow-xs flex items-center gap-1 active:scale-95"
-                      >
-                        <i class="fa-solid fa-handshake text-xs"></i>
-                        <span>I Can Bring It!</span>
-                      </button>
-                    ` : ''}
-                    <button
-                      onclick="completeParcelRequest('${req.id}')"
-                      class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 font-bold text-xs transition active:scale-95"
-                      title="Mark received or dismiss"
-                    >
-                      <i class="fa-solid fa-check text-[11px] mr-1"></i>Received
-                    </button>
-                  </div>
-                </div>
-              `).join("")}
-            </div>
-          </div>
-        ` : ''}
-
-        <!-- Filter Pills Strip -->
-        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 custom-h-scrollbar">
-          <button
-            onclick="setParcelFilter('all')"
-            class="shrink-0 px-3 py-1 rounded-full text-xs font-bold border transition ${selectedParcelFilter === 'all'
-          ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 border-transparent shadow-xs'
-          : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700'
-        }"
-          >
-            All (${allHelpers.length})
-          </button>
-          <button
-            onclick="setParcelFilter('available')"
-            class="shrink-0 px-3 py-1 rounded-full text-xs font-bold border transition flex items-center gap-1.5 ${selectedParcelFilter === 'available'
-          ? 'bg-amber-500 text-white border-amber-500 shadow-xs'
-          : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/80 hover:bg-amber-100 dark:hover:bg-amber-900/40'
-        }"
-          >
-            <span>⚡ Available</span>
-            <span class="text-[10px] font-mono px-1.5 py-0.2 rounded-full ${selectedParcelFilter === 'available' ? 'bg-white/20 text-white' : 'bg-amber-200/60 dark:bg-amber-900/60 text-amber-800 dark:text-amber-200'}">${availableCount}</span>
-          </button>
-          ${!isParcelOnlineDay || ab02Count > 0 ? `
-          <button
-            onclick="setParcelFilter('leaving_ab02')"
-            class="shrink-0 px-3 py-1 rounded-full text-xs font-bold border transition flex items-center gap-1.5 ${selectedParcelFilter === 'leaving_ab02'
-          ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
-          : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/80 hover:bg-emerald-100 dark:hover:bg-emerald-900/40'
-        }"
-          >
-            <span>🚶 Leaving AB02</span>
-            <span class="text-[10px] font-mono px-1.5 py-0.2 rounded-full ${selectedParcelFilter === 'leaving_ab02' ? 'bg-white/20 text-white' : 'bg-emerald-200/60 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-200'}">${ab02Count}</span>
-          </button>
-          ` : ''}
-          <button
-            onclick="setParcelFilter('free_now')"
-            class="shrink-0 px-3 py-1 rounded-full text-xs font-bold border transition flex items-center gap-1.5 ${selectedParcelFilter === 'free_now'
-          ? 'bg-teal-600 text-white border-teal-600 shadow-xs'
-          : 'bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 border-teal-200 dark:border-teal-800/80 hover:bg-teal-100 dark:hover:bg-teal-900/40'
-        }"
-          >
-            <span>🟢 Free Now</span>
-            <span class="text-[10px] font-mono px-1.5 py-0.2 rounded-full ${selectedParcelFilter === 'free_now' ? 'bg-white/20 text-white' : 'bg-teal-200/60 dark:bg-teal-900/60 text-teal-800 dark:text-teal-200'}">${freeNowCount}</span>
-          </button>
-        </div>
-
-        <!-- Helpers List -->
-        <div id="parcelHelpersList" class="space-y-2">
-          ${filteredHelpers.length === 0 ? `
-            <div class="p-8 text-center bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 text-slate-400 dark:text-slate-500 text-xs">
-              No squad members match this filter in Slot ${activeSlotIdx + 1}. Try viewing 'All'.
-            </div>
-          ` : filteredHelpers.map(h => {
-          const isBusy = h.category === "busy";
-
-          if (isBusy) {
-            return `
-                <div class="bg-white/80 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60 rounded-xl p-2.5 transition opacity-60 hover:opacity-100 flex items-center justify-between gap-2">
-                  <div class="flex items-center gap-2 min-w-0">
-                    <div class="w-6 h-6 rounded-full bg-gradient-to-tr ${h.friend.avatarBg} text-white flex items-center justify-center font-bold text-[10px] shrink-0">
-                      ${h.friend.name.charAt(0)}
-                    </div>
-                    <div class="min-w-0">
-                      <div class="text-xs font-semibold text-slate-700 dark:text-slate-300 truncate">${h.friend.name}</div>
-                      <div class="text-[10px] text-slate-400 font-mono truncate">${h.routeNote}</div>
-                    </div>
-                  </div>
-                  <div class="flex items-center gap-1.5 shrink-0">
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-400 border border-slate-200 dark:border-slate-700">
-                      ${h.badgeLabel || 'In Class'}
-                    </span>
-                    <button
-                      type="button"
-                      onclick="askHelperOnWhatsApp('${h.friend.name}')"
-                      class="px-2 py-1 rounded-lg text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-slate-100 dark:hover:bg-slate-800 text-[11px] font-medium transition"
-                      title="Ask on WhatsApp"
-                    >
-                      <i class="fa-brands fa-whatsapp text-xs"></i>
-                    </button>
-                  </div>
-                </div>
-              `;
-          }
-
-          return `
-              <div class="bg-white dark:bg-slate-900 ${h.borderClass} rounded-2xl p-3 sm:p-3.5 shadow-xs space-y-2.5">
-                <div class="flex items-start justify-between gap-2">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-8 h-8 rounded-full bg-gradient-to-tr ${h.friend.avatarBg} text-white flex items-center justify-center font-bold text-xs shadow-xs shrink-0">
-                      ${h.friend.name.charAt(0)}
-                    </div>
-                    <div class="min-w-0">
-                      <div class="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">${h.friend.name}</div>
-                      <div class="text-[10.5px] text-slate-500 dark:text-slate-400 font-mono truncate">
-                        ${h.curCourse ? `Now: ${h.curVenue}` : 'Now: Free'} • ${h.nextCourse ? `Next: ${h.nextVenue}` : 'Next: Free'}
-                      </div>
-                    </div>
-                  </div>
-                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${h.badgeStyle} shrink-0 text-right">
-                    ${h.badgeLabel}
-                  </span>
-                </div>
-
-                <!-- Route Note -->
-                <div class="text-xs text-slate-600 dark:text-slate-300 flex items-center gap-1.5 pl-0.5">
-                  <i class="fa-solid fa-location-arrow text-amber-500 text-[10px] shrink-0"></i>
-                  <span class="truncate">${h.routeNote}</span>
-                </div>
-
-                <!-- Action Buttons -->
-                <div class="flex items-center justify-end gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
-                  <button
-                    type="button"
-                    onclick="copyHelperMessage('${h.friend.name}')"
-                    class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs font-semibold transition flex items-center gap-1.5 active:scale-95"
-                    title="Copy pickup request text"
-                  >
-                    <i class="fa-solid fa-copy text-[10px]"></i>
-                    <span>Copy</span>
-                  </button>
-                  <button
-                    type="button"
-                    onclick="askHelperOnWhatsApp('${h.friend.name}')"
-                    class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs flex items-center gap-1.5 active:scale-95"
-                  >
-                    <i class="fa-brands fa-whatsapp text-xs"></i>
-                    <span>Ask on WhatsApp</span>
-                  </button>
-                </div>
-              </div>
-            `;
-        }).join("")}
-        </div>
-      `;
     }
 
     /**
@@ -16301,6 +15092,36 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
       renderPapersList();
     }
 
+    function focusPapersSearchInput() {
+      const input = document.getElementById("papersSearchInput");
+      if (!input) return;
+      if (typeof input.focus === "function") {
+        input.focus();
+      }
+      if (typeof input.scrollIntoView === "function") {
+        try {
+          input.scrollIntoView({ behavior: "smooth", block: "center" });
+        } catch (e) { }
+      }
+    }
+
+    const PAPER_MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+    function formatPaperDate(raw) {
+      const str = String(raw || "").trim();
+      if (!str) return "";
+      const match = str.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (match) {
+        const year = match[1];
+        const monthIdx = parseInt(match[2], 10) - 1;
+        const day = match[3];
+        if (monthIdx >= 0 && monthIdx < 12) {
+          return `${day} ${PAPER_MONTH_SHORT[monthIdx]} ${year}`;
+        }
+      }
+      return str;
+    }
+
     function setPapersExamFilter(typeId) {
       papersExamTypeFilter = typeId || "all";
       papersShowAllGroups = false;
@@ -16433,7 +15254,8 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
         if (papersOnlyMyCourses && !myCourseCodes.has(code)) return false;
         if (papersExamTypeFilter !== "all" && type !== papersExamTypeFilter) return false;
         if (q) {
-          const hay = `${p.subjectCode || ""} ${p.subjectName || ""} ${p.paperType || ""} ${p.paperName || ""} ${p.format || ""}`.toLowerCase();
+          const formattedDate = formatPaperDate(p.paperName);
+          const hay = `${p.subjectCode || ""} ${p.subjectName || ""} ${p.paperType || ""} ${p.paperName || ""} ${formattedDate} ${p.format || ""}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -16477,22 +15299,42 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
         g.items.push(p);
       });
 
-      const groups = Array.from(groupMap.values()).sort((a, b) => {
+      const allGroups = Array.from(groupMap.values()).sort((a, b) => {
         if (a.isMyCourse !== b.isMyCourse) return a.isMyCourse ? -1 : 1;
         return a.code.localeCompare(b.code);
       });
+
+      // Without an active search query, only render the student's registered course papers
+      const myCourseGroups = allGroups.filter(g => g.isMyCourse);
+      const otherCourseGroupsCount = allGroups.length - myCourseGroups.length;
+      const groups = q ? allGroups : myCourseGroups;
 
       const visibleGroups = papersShowAllGroups ? groups : groups.slice(0, PAPERS_INITIAL_GROUP_LIMIT);
       const hiddenGroupCount = groups.length - visibleGroups.length;
 
       let html = "";
 
+      if (!q && groups.length === 0) {
+        html += `
+          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 text-center space-y-2">
+            <div class="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto text-slate-400">
+              <i class="fa-solid fa-graduation-cap text-base"></i>
+            </div>
+            <h4 class="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100">No ${papersExamTypeFilter !== "all" ? escapeWeeklyHtml(papersExamTypeFilter) + " " : ""}papers for your courses yet</h4>
+            <p class="text-xs text-slate-500 dark:text-slate-400 max-w-xs mx-auto">
+              None of your registered courses have archived papers matching this filter.
+            </p>
+          </div>
+        `;
+      }
+
       html += visibleGroups.map(group => {
         const itemsHtml = group.items.map(p => {
           const isPdf = p.format === "pdf" || p.resourceType === "raw";
           const fmtLabel = String(p.format || (isPdf ? "pdf" : "img")).toUpperCase();
           const safeId = escapeWeeklyHtml(p.id);
-          const dateText = p.paperName ? escapeWeeklyHtml(p.paperName) : "Past Paper";
+          const formattedDate = formatPaperDate(p.paperName);
+          const dateText = formattedDate ? escapeWeeklyHtml(formattedDate) : "Past Paper";
           const typeClass = getPaperTypeStyle(p.paperType);
           return `
             <div class="flex items-center justify-between gap-2.5 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80">
@@ -16558,6 +15400,18 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
         `;
       }).join("");
 
+      if (!q && !papersOnlyMyCourses && otherCourseGroupsCount > 0) {
+        html += `
+          <div class="bg-slate-50 dark:bg-slate-900/70 border border-dashed border-slate-200 dark:border-slate-800 rounded-2xl p-4 text-center">
+            <button type="button" id="papersSearchPromptLink" onclick="focusPapersSearchInput()"
+              class="inline-flex items-center gap-1.5 text-xs font-bold text-brandBlue dark:text-blue-400 hover:underline active:scale-95 transition cursor-pointer">
+              <i class="fa-solid fa-magnifying-glass text-[11px]"></i>
+              <span>Search course code or subject name to view remaining question papers</span>
+            </button>
+          </div>
+        `;
+      }
+
       if (hiddenGroupCount > 0) {
         html += `
           <div class="text-center pt-1">
@@ -16571,7 +15425,12 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
       }
 
       const syncDateLabel = papersMetaInfo.updatedAt
-        ? new Date(papersMetaInfo.updatedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })
+        ? (() => {
+            const d = new Date(papersMetaInfo.updatedAt);
+            const dd = String(d.getDate()).padStart(2, "0");
+            const mm = PAPER_MONTH_SHORT[d.getMonth()] || "";
+            return `${dd} ${mm} ${d.getFullYear()}`;
+          })()
         : "";
       const syncSourceLabel = papersMetaInfo.syncMode === "live" && papersMetaInfo.proxyUsed
         ? `Live via ${escapeWeeklyHtml(papersMetaInfo.proxyUsed)}`
@@ -16609,7 +15468,7 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
         typeEl.textContent = paper.paperType || "PAPER";
         typeEl.className = `text-[10px] font-bold px-2 py-0.5 rounded-full ${getPaperTypeStyle(paper.paperType)}`;
       }
-      if (dateEl) dateEl.textContent = paper.paperName || "";
+      if (dateEl) dateEl.textContent = formatPaperDate(paper.paperName);
       if (titleEl) titleEl.textContent = paper.subjectName || paper.subjectCode || "Question Paper";
 
       const safeUrl = paper.url || "#";
@@ -17104,7 +15963,7 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
       mess: { name: "Mess Menu", icon: "fa-utensils", color: "emerald" },
       paylater: { name: "Pay Me Later", icon: "fa-hand-holding-dollar", color: "teal" },
       teacher: { name: "Teacher Reviews", icon: "fa-chalkboard-user", color: "amber" },
-      parcel: { name: "Parcel / Delivery", icon: "fa-box-open", color: "purple" },
+      papers: { name: "Question Papers", icon: "fa-file-lines", color: "purple" },
       calendar: { name: "Academic Calendar", icon: "fa-calendar-days", color: "indigo" }
     };
 
@@ -17630,9 +16489,6 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
       }
       if (typeof initFirebasePayLaterRequests === "function") {
         initFirebasePayLaterRequests();
-      }
-      if (typeof initFirebaseParcelRequests === "function" && localStorage.getItem("vitb_parcel_notifications_enabled") === "true") {
-        initFirebaseParcelRequests();
       }
       if (typeof initFirebaseReviews === "function" && activeTab === "teacher") {
         initFirebaseReviews();
@@ -18567,7 +17423,7 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
       const mergedUserList = Array.from(analyticsByUserKey.values());
       let totalOpensInPeriod = 0;
       let activeStudentsInPeriod = 0;
-      const sectionAggregate = { master: 0, mess: 0, paylater: 0, teacher: 0, parcel: 0, calendar: 0 };
+      const sectionAggregate = { master: 0, mess: 0, paylater: 0, teacher: 0, papers: 0, calendar: 0 };
 
       const userStats = mergedUserList.map(u => {
         const timestamps = Array.isArray(u.openTimestamps) ? u.openTimestamps : [];
@@ -19324,9 +18180,7 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
         const hash = (window.location.hash || "").toLowerCase().replace("#", "").trim();
         const urlParams = new URLSearchParams(window.location.search);
         const requestedTab = urlParams.get("tab");
-        if (hash === "delivery" || hash === "deliveries" || hash === "parcel" || requestedTab === "parcel") {
-          switchTab("parcel");
-        } else if (hash === "pay-later" || hash === "paylater" || hash === "pay_me_later" || requestedTab === "paylater") {
+        if (hash === "pay-later" || hash === "paylater" || hash === "pay_me_later" || requestedTab === "paylater") {
           switchTab("paylater");
         } else if (hash === "mess" || hash === "mess-menu" || hash === "mess_menu" || requestedTab === "mess") {
           switchTab("mess");
@@ -19370,9 +18224,6 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
         } else if (activeTab === "paylater") {
           initFirebasePayLaterRequests();
           renderPayLaterUI();
-        } else if (activeTab === "parcel") {
-          initFirebaseParcelRequests();
-          renderParcelHelper();
         } else if (activeTab === "teacher") {
           initFirebaseReviews();
           renderTeacherFinder();
@@ -19382,7 +18233,6 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
       } else {
         if (activeTab === "mess") renderMessMenuUI();
         else if (activeTab === "paylater") renderPayLaterUI();
-        else if (activeTab === "parcel") renderParcelHelper();
         else if (activeTab === "teacher") renderTeacherFinder();
         else if (activeTab === "papers") renderPapersUI();
       }
@@ -19561,9 +18411,6 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
         checkDeviceAccessAuthorization().then((auth) => {
           if (auth) {
             initFirebasePayLaterRequests();
-            if (localStorage.getItem("vitb_parcel_notifications_enabled") === "true") {
-              initFirebaseParcelRequests();
-            }
           }
         }).catch(() => {
           if (typeof isCurrentDeviceAuthorized === "function" && isCurrentDeviceAuthorized()) {
@@ -19582,8 +18429,6 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
           renderMobileSlotCards();
         } else if (activeTab === "calendar") {
           renderCalendar();
-        } else if (activeTab === "parcel") {
-          renderParcelHelper();
         } else if (activeTab === "paylater") {
           renderPayLaterUI();
         } else if (activeTab === "mess") {

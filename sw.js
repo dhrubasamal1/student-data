@@ -1,5 +1,5 @@
 // Service Worker for Campus Saathi (VIT Bhopal Timetable & Squad Sync PWA)
-const CACHE_NAME = 'vitb-timetable-v124';
+const CACHE_NAME = 'vitb-timetable-v127';
 
 const STATIC_ASSETS = [
   './',
@@ -232,7 +232,7 @@ self.addEventListener('message', (event) => {
       vibrate: [200, 100, 200],
       renotify: true,
       tag: 'cs_notif_' + Date.now(),
-      data: { url: './?tab=parcel', tab: 'parcel' },
+      data: { url: './?tab=master', tab: 'master' },
       ...options
     };
     event.waitUntil(self.registration.showNotification(title, finalOptions));
@@ -256,7 +256,7 @@ self.addEventListener('push', (event) => {
     }
   }
   const title = payload.title || 'Campus Saathi Alert';
-  const targetTab = payload.tab || (payload.data && payload.data.tab) || 'parcel';
+  const targetTab = payload.tab || (payload.data && payload.data.tab) || 'master';
   const targetUrl = payload.url || (payload.data && payload.data.url) || (`./?tab=${targetTab}`);
 
   const options = {
@@ -278,7 +278,7 @@ self.addEventListener('push', (event) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const data = event.notification.data || {};
-  const targetTab = data.tab || 'parcel';
+  const targetTab = data.tab || 'master';
   const targetUrl = data.url || (`./?tab=${targetTab}`);
 
   event.waitUntil(
@@ -298,13 +298,13 @@ self.addEventListener('notificationclick', (event) => {
 
 // Background Sync / Periodic Background Sync handlers
 self.addEventListener('sync', (event) => {
-  if (event.tag === 'check-updates' || event.tag === 'parcel-sync') {
+  if (event.tag === 'check-updates') {
     event.waitUntil(Promise.resolve());
   }
 });
 
 self.addEventListener('periodicsync', (event) => {
-  if (event.tag === 'check-updates' || event.tag === 'parcel-sync') {
+  if (event.tag === 'check-updates') {
     event.waitUntil(Promise.resolve());
   }
 });

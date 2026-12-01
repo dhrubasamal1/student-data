@@ -1,7 +1,7 @@
 {
   "name": "Campus Saathi",
   "short_name": "Campus Saathi",
-  "description": "Campus Saathi \u2014 Smart timetable, squad schedule sync, teacher finder, and parcel helper for VIT Bhopal.",
+  "description": "Campus Saathi \u2014 Smart timetable, squad schedule sync, teacher finder, and question papers for VIT Bhopal.",
   "start_url": "./",
   "scope": "./",
   "id": "vitb-timetable-squad",
