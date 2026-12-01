@@ -4,19 +4,20 @@ service cloud.firestore {
 
     /**
      * ========================================================================
-     * CAMPUS SAATHI (VIT BHOPAL) - HARDENED FIRESTORE SECURITY RULES
+     * CAMPUS SAATHI (VIT BHOPAL) - SHARED PUBLIC + PRIVATE FIRESTORE RULES
      * ========================================================================
-     * Correct non-nested document paths for config, registry, and logs.
-     * All sensitive squad data (dues, tracker, reviews) is locked to verified devices.
+     * - Public app (branch: public) shares:
+     *     - /teacher_reviews/all_reviews & all_reviews_N (anonymous reviews)
+     *     - /teacher_reviews/papers_moderation (public read & report, admin-only hide)
+     * - Private squad app (branch: main) remains strictly locked via isAuthorizedStudent()
+     *   for pay_me_later_records, user_activity_tracker, authorized_devices, etc.
      */
 
-    // Helper: Check if new device registration window is open in config
     function isRegistrationOpen() {
       return !exists(/databases/$(database)/documents/teacher_reviews/device_access_config) ||
         get(/databases/$(database)/documents/teacher_reviews/device_access_config).data.registrationOpen == true;
     }
 
-    // Helper: Check if caller possesses an active verified device in registry
     function isAuthorizedStudent() {
       return request.auth != null && (
         !exists(/databases/$(database)/documents/teacher_reviews/authorized_devices) ||
@@ -25,7 +26,6 @@ service cloud.firestore {
     }
 
     // 1. Device Access Configuration Document
-    // Must be readable by all so client app and admin panel can check lock status
     match /teacher_reviews/device_access_config {
       allow read: if true;
       allow write: if request.auth != null || isRegistrationOpen();
@@ -43,13 +43,34 @@ service cloud.firestore {
       allow write: if isRegistrationOpen() || isAuthorizedStudent() || request.auth != null;
     }
 
-    // 4. PRIVATE SQUAD DATA (Pay Me Later, Activity Tracker, Reviews):
-    // Strictly restricted to verified squad student devices! Outside intruders blocked!
-    match /teacher_reviews/{docId} {
-      allow read, write: if isAuthorizedStudent();
+    // 4. Shared Public Teacher Reviews Chunks (all_reviews, all_reviews_1, ...)
+    match /teacher_reviews/all_reviews {
+      allow read, write: if request.auth != null;
     }
 
-    // 5. Deliveries
+    // 5. Shared Paper Moderation Document (single doc)
+    // Public authenticated users can read and report bad papers; only authorized squad admins can modify 'hidden'.
+    match /teacher_reviews/papers_moderation {
+      allow read: if request.auth != null;
+      allow create: if isAuthorizedStudent() || (
+        request.auth != null && !('hidden' in request.resource.data)
+      );
+      allow update: if isAuthorizedStudent() || (
+        request.auth != null &&
+        request.resource.data.get('hidden', {}) == resource.data.get('hidden', {})
+      );
+      allow delete: if isAuthorizedStudent();
+    }
+
+    // 6. All other /teacher_reviews docs:
+    // Allow public reads/writes on sharded review chunks (all_reviews_N), keep private squad docs locked!
+    match /teacher_reviews/{docId} {
+      allow read, write: if isAuthorizedStudent() || (
+        request.auth != null && docId.matches('^all_reviews_[0-9]+$')
+      );
+    }
+
+    // 7. Deliveries (main branch only)
     match /deliveries/{deliveryId} {
       allow read, write: if isAuthorizedStudent();
     }

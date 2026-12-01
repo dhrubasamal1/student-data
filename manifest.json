@@ -1,10 +1,10 @@
 {
-  "name": "Campus Saathi",
+  "name": "Campus Saathi — Teachers & Papers",
   "short_name": "Campus Saathi",
-  "description": "Campus Saathi \u2014 Smart timetable, squad schedule sync, teacher finder, and question papers for VIT Bhopal.",
+  "description": "Public VIT Bhopal Teachers Directory, anonymous faculty reviews, and previous semester question papers.",
   "start_url": "./",
   "scope": "./",
-  "id": "vitb-timetable-squad",
+  "id": "vitb-public-teachers-papers",
   "display": "standalone",
   "orientation": "portrait-primary",
   "background_color": "#ffffff",
@@ -49,33 +49,9 @@
   ],
   "shortcuts": [
     {
-      "name": "Master Schedule",
-      "short_name": "Schedule",
-      "description": "View master schedule grid and free squad slots",
-      "url": "./?tab=master",
-      "icons": [
-        {
-          "src": "icons/icon-192.png",
-          "sizes": "192x192"
-        }
-      ]
-    },
-    {
-      "name": "Individual View",
-      "short_name": "Individual",
-      "description": "View individual student course timetable",
-      "url": "./?tab=individual",
-      "icons": [
-        {
-          "src": "icons/icon-192.png",
-          "sizes": "192x192"
-        }
-      ]
-    },
-    {
-      "name": "Teacher Finder",
+      "name": "Teachers Directory",
       "short_name": "Teachers",
-      "description": "Find teachers and who has classes with them",
+      "description": "Search faculty details and anonymous student reviews",
       "url": "./?tab=teacher",
       "icons": [
         {
@@ -85,22 +61,10 @@
       ]
     },
     {
-      "name": "Pay Me Later",
-      "short_name": "Pay Later",
-      "description": "Track money borrowed and owed with friends",
-      "url": "./?tab=paylater",
-      "icons": [
-        {
-          "src": "icons/icon-192.png",
-          "sizes": "192x192"
-        }
-      ]
-    },
-    {
-      "name": "Mess Menu",
-      "short_name": "Mess",
-      "description": "View today's campus hostel mess menu",
-      "url": "./?tab=mess",
+      "name": "Question Papers",
+      "short_name": "Papers",
+      "description": "Browse CAT 1, CAT 2, MTE, and TEE previous year papers",
+      "url": "./?tab=papers",
       "icons": [
         {
           "src": "icons/icon-192.png",
