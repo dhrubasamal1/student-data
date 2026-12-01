@@ -1,5 +1,5 @@
 // Service Worker for Campus Saathi (VIT Bhopal Timetable & Squad Sync PWA)
-const CACHE_NAME = 'vitb-timetable-v129';
+const CACHE_NAME = 'vitb-timetable-v130';
 
 const STATIC_ASSETS = [
   './',

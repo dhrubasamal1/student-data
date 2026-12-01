@@ -1447,6 +1447,7 @@
     <!-- ===================================================================== -->
     <div id="paperPreviewModal" onclick="handlePaperModalBackdropClick(event)"
       class="hidden fixed inset-0 z-50 bg-slate-900/75 flex items-center justify-center p-3 sm:p-4 fluid-modal-backdrop"
+      style="z-index: 60;"
       role="dialog" aria-modal="true" aria-labelledby="paperPreviewTitle">
       <div
         class="fluid-modal-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl w-full max-w-xl shadow-2xl overflow-hidden flex flex-col"
@@ -1481,11 +1482,20 @@
         </div>
 
         <!-- Footer Actions -->
-        <div class="flex items-center justify-between gap-2 p-3.5 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 shrink-0">
-          <span class="text-[10px] text-slate-400 dark:text-slate-500 truncate">
-            Source: <a href="https://passvitian.in/papers" target="_blank" rel="noopener noreferrer" class="underline hover:text-brandBlue">PassVitian</a>
-          </span>
-          <div class="flex items-center gap-2 shrink-0">
+        <div class="flex items-center justify-between gap-2 p-3.5 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 shrink-0 flex-wrap">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <button type="button" id="paperPreviewReportBtn" onclick="reportCurrentPreviewPaper()"
+              class="hidden inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 border border-rose-200 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 text-xs font-bold transition cursor-pointer">
+              <i id="paperPreviewReportIcon" class="fa-solid fa-flag text-[10px]"></i>
+              <span id="paperPreviewReportText">Report</span>
+            </button>
+            <button type="button" id="paperPreviewAdminHideBtn" onclick="adminToggleHideCurrentPreviewPaper()"
+              class="hidden inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition shadow-xs cursor-pointer">
+              <i id="paperPreviewAdminHideIcon" class="fa-solid fa-eye-slash text-[10px]"></i>
+              <span id="paperPreviewAdminHideText">Hide Bad Paper</span>
+            </button>
+          </div>
+          <div class="flex items-center gap-2 shrink-0 ml-auto">
             <a id="paperPreviewOpenLink" href="#" target="_blank" rel="noopener noreferrer"
               class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition">
               <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
@@ -14910,6 +14920,9 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
      * ========================================================================
      */
     const PAPERS_LOCAL_CACHE_KEY = "vitb_papers_index_v1";
+    const PAPERS_MODERATION_CACHE_KEY = "vitb_papers_moderation_v1";
+    const PAPERS_MODERATION_DOC_PATH = { collection: "teacher_reviews", doc: "papers_moderation" };
+    const PAPERS_MODERATION_TTL_MS = 10 * 60 * 1000;
     const PAPERS_LIVE_SOURCE_URL = "https://passvitian.in/api/list-papers";
     const PAPERS_SIGN_UPLOAD_URL = "https://passvitian.in/api/sign-upload";
     const PAPERS_LIVE_CACHE_TTL_MS = 10 * 60 * 1000;
@@ -14957,6 +14970,10 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
 
     let papersCatalog = null;
     let papersMetaInfo = { updatedAt: null, source: "https://passvitian.in/papers", syncMode: "snapshot", proxyUsed: null };
+    let papersModerationState = { hidden: {}, reports: {}, lastUpdated: 0, fetchedAt: 0 };
+    let hiddenPaperLookupSet = new Set();
+    let isPapersModerationFetching = false;
+    let currentPreviewPaper = null;
     let isPapersLoading = false;
     let isPapersLiveSyncing = false;
     let papersLoadError = null;
@@ -14964,6 +14981,113 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
     let papersExamTypeFilter = "all";
     let papersOnlyMyCourses = false;
     let papersShowAllGroups = false;
+
+    function getPaperModerationKey(paper) {
+      if (!paper) return "unknown";
+      if (paper.key) return String(paper.key);
+      const raw = String(paper.id || paper.url || "").trim();
+      return raw.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 120) || "unknown";
+    }
+
+    function rebuildHiddenPaperLookupSet() {
+      const set = new Set();
+      const hiddenMap = (papersModerationState && papersModerationState.hidden) ? papersModerationState.hidden : {};
+      Object.entries(hiddenMap).forEach(([k, entry]) => {
+        if (!entry) return;
+        set.add(k);
+        if (entry.key) set.add(String(entry.key));
+        if (entry.id) set.add(String(entry.id));
+        if (entry.url) set.add(String(entry.url));
+      });
+      hiddenPaperLookupSet = set;
+    }
+
+    function isPaperModerationHidden(paper) {
+      if (!paper || hiddenPaperLookupSet.size === 0) return false;
+      if (paper.id && hiddenPaperLookupSet.has(String(paper.id))) return true;
+      if (paper.url && hiddenPaperLookupSet.has(String(paper.url))) return true;
+      return hiddenPaperLookupSet.has(getPaperModerationKey(paper));
+    }
+
+    function getVisiblePapersCatalog() {
+      const list = Array.isArray(papersCatalog) ? papersCatalog : [];
+      if (hiddenPaperLookupSet.size === 0) return list;
+      return list.filter(p => !isPaperModerationHidden(p));
+    }
+
+    function loadModerationFromLocalCache() {
+      try {
+        const raw = localStorage.getItem(PAPERS_MODERATION_CACHE_KEY);
+        if (!raw) return false;
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") {
+          papersModerationState = {
+            hidden: (parsed.hidden && typeof parsed.hidden === "object") ? parsed.hidden : {},
+            reports: (parsed.reports && typeof parsed.reports === "object") ? parsed.reports : {},
+            lastUpdated: Number(parsed.lastUpdated || 0),
+            fetchedAt: Number(parsed.fetchedAt || 0)
+          };
+          rebuildHiddenPaperLookupSet();
+          return true;
+        }
+      } catch (e) { }
+      return false;
+    }
+
+    function saveModerationToLocalCache() {
+      try {
+        localStorage.setItem(PAPERS_MODERATION_CACHE_KEY, JSON.stringify(papersModerationState));
+      } catch (e) { }
+    }
+
+    // Load cached moderation rules immediately so filtered papers stay hidden even offline
+    loadModerationFromLocalCache();
+
+    async function fetchPapersModeration(force = false) {
+      if (isPapersModerationFetching) return papersModerationState;
+
+      const ageMs = papersModerationState.fetchedAt ? (Date.now() - papersModerationState.fetchedAt) : Infinity;
+      if (!force && papersModerationState.fetchedAt > 0 && ageMs < PAPERS_MODERATION_TTL_MS) {
+        return papersModerationState;
+      }
+
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        return papersModerationState;
+      }
+      if (typeof isCurrentDeviceAuthorized === "function" && !isCurrentDeviceAuthorized()) {
+        return papersModerationState;
+      }
+
+      const firestore = (typeof getDb === "function") ? getDb() : null;
+      if (!firestore) return papersModerationState;
+
+      isPapersModerationFetching = true;
+      try {
+        if (typeof ensureFirebaseSignedIn === "function") {
+          await ensureFirebaseSignedIn().catch(() => {});
+        }
+        const docSnap = await firestore
+          .collection(PAPERS_MODERATION_DOC_PATH.collection)
+          .doc(PAPERS_MODERATION_DOC_PATH.doc)
+          .get();
+
+        const data = (docSnap && docSnap.exists && docSnap.data()) ? docSnap.data() : {};
+        papersModerationState = {
+          hidden: (data.hidden && typeof data.hidden === "object") ? data.hidden : {},
+          reports: (data.reports && typeof data.reports === "object") ? data.reports : {},
+          lastUpdated: Number(data.lastUpdated || 0),
+          fetchedAt: Date.now()
+        };
+        rebuildHiddenPaperLookupSet();
+        saveModerationToLocalCache();
+        if (activeTab === "papers") renderPapersUI();
+      } catch (e) {
+        console.warn("Papers moderation read notice:", e);
+      } finally {
+        isPapersModerationFetching = false;
+      }
+      return papersModerationState;
+    }
 
     function inferPaperFormat(item) {
       if (item && item.format) return String(item.format).toLowerCase();
@@ -15081,6 +15205,9 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
     }
 
     async function initPapersTab(forceReload = false) {
+      // Single-doc moderation read (cached for 10m; force refreshed when user clicks Refresh)
+      fetchPapersModeration(forceReload);
+
       if (papersCatalog && !forceReload) {
         renderPapersUI();
         const ageMs = papersMetaInfo.updatedAt ? (Date.now() - Date.parse(papersMetaInfo.updatedAt)) : Infinity;
@@ -15276,7 +15403,7 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
     function renderPapersFilters() {
       const bar = document.getElementById("papersFilterBar");
       const badge = document.getElementById("papersCountBadge");
-      const list = Array.isArray(papersCatalog) ? papersCatalog : [];
+      const list = getVisiblePapersCatalog();
       const myCourseCodes = getCurrentStudentCourseCodeSet();
 
       if (badge) {
@@ -15359,7 +15486,7 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
         return;
       }
 
-      const list = Array.isArray(papersCatalog) ? papersCatalog : [];
+      const list = getVisiblePapersCatalog();
       const myCourseCodes = getCurrentStudentCourseCodeSet();
       const q = papersSearchQuery.trim().toLowerCase();
 
@@ -15548,6 +15675,7 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
     function openPaperPreviewModal(paper) {
       const modal = document.getElementById("paperPreviewModal");
       if (!modal || !paper) return;
+      currentPreviewPaper = paper;
 
       const codeEl = document.getElementById("paperPreviewCodeBadge");
       const typeEl = document.getElementById("paperPreviewTypeBadge");
@@ -15620,6 +15748,7 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
         }
       }
 
+      updatePaperPreviewModerationControls(paper);
       modal.classList.remove("hidden");
       document.body.classList.add("overflow-hidden");
     }
@@ -15628,7 +15757,11 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
       const modal = document.getElementById("paperPreviewModal");
       if (!modal) return;
       modal.classList.add("hidden");
-      document.body.classList.remove("overflow-hidden");
+      currentPreviewPaper = null;
+      const trackerModal = document.getElementById("userTrackerModal");
+      if (!trackerModal || trackerModal.classList.contains("hidden")) {
+        document.body.classList.remove("overflow-hidden");
+      }
       const bodyEl = document.getElementById("paperPreviewBody");
       if (bodyEl) bodyEl.innerHTML = "";
     }
@@ -15637,6 +15770,338 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
       if (event && event.target && event.target.id === "paperPreviewModal") {
         closePaperPreviewModal();
       }
+    }
+
+    function hasCurrentUserReportedPaper(paper) {
+      if (!paper) return false;
+      const key = getPaperModerationKey(paper);
+      const entry = (papersModerationState.reports && papersModerationState.reports[key]) || null;
+      if (!entry) return false;
+      const identity = (typeof getUserIdentity === "function") ? getUserIdentity() : null;
+      const myName = ((identity && identity.name) || "Student").trim().toLowerCase();
+      const reporters = Array.isArray(entry.reportedBy) ? entry.reportedBy : [];
+      return reporters.some(n => String(n || "").trim().toLowerCase() === myName);
+    }
+
+    function updatePaperPreviewModerationControls(paper) {
+      const reportBtn = document.getElementById("paperPreviewReportBtn");
+      const reportIcon = document.getElementById("paperPreviewReportIcon");
+      const reportText = document.getElementById("paperPreviewReportText");
+      const adminBtn = document.getElementById("paperPreviewAdminHideBtn");
+      const adminIcon = document.getElementById("paperPreviewAdminHideIcon");
+      const adminText = document.getElementById("paperPreviewAdminHideText");
+
+      const isAdmin = (typeof isCurrentUserAdmin === "function") && isCurrentUserAdmin();
+      const isHidden = isPaperModerationHidden(paper);
+
+      if (adminBtn) {
+        if (isAdmin) {
+          adminBtn.classList.remove("hidden");
+          adminBtn.disabled = false;
+          if (isHidden) {
+            adminBtn.className = "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs cursor-pointer";
+            if (adminIcon) adminIcon.className = "fa-solid fa-rotate-left text-[10px]";
+            if (adminText) adminText.textContent = "Restore Paper";
+          } else {
+            adminBtn.className = "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition shadow-xs cursor-pointer";
+            if (adminIcon) adminIcon.className = "fa-solid fa-eye-slash text-[10px]";
+            if (adminText) adminText.textContent = "Hide Bad Paper";
+          }
+        } else {
+          adminBtn.classList.add("hidden");
+        }
+      }
+
+      if (reportBtn) {
+        if (isAdmin) {
+          reportBtn.classList.add("hidden");
+        } else {
+          reportBtn.classList.remove("hidden");
+          const alreadyReported = hasCurrentUserReportedPaper(paper);
+          reportBtn.disabled = alreadyReported;
+          if (alreadyReported) {
+            reportBtn.className = "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 text-xs font-bold opacity-75 cursor-default";
+            if (reportIcon) reportIcon.className = "fa-solid fa-check text-[10px] text-emerald-500";
+            if (reportText) reportText.textContent = "Reported";
+          } else {
+            reportBtn.className = "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 border border-rose-200 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 text-xs font-bold transition cursor-pointer active:scale-95";
+            if (reportIcon) reportIcon.className = "fa-solid fa-flag text-[10px]";
+            if (reportText) reportText.textContent = "Report";
+          }
+        }
+      }
+    }
+
+    async function reportCurrentPreviewPaper() {
+      const paper = currentPreviewPaper;
+      if (!paper) return;
+      if (hasCurrentUserReportedPaper(paper)) return;
+
+      const reportBtn = document.getElementById("paperPreviewReportBtn");
+      const reportIcon = document.getElementById("paperPreviewReportIcon");
+      const reportText = document.getElementById("paperPreviewReportText");
+      if (reportBtn) reportBtn.disabled = true;
+      if (reportIcon) reportIcon.className = "fa-solid fa-spinner fa-spin text-[10px]";
+      if (reportText) reportText.textContent = "Reporting...";
+
+      const identity = (typeof getUserIdentity === "function") ? getUserIdentity() : null;
+      const reporterName = String((identity && identity.name) || "Student").trim();
+      const key = getPaperModerationKey(paper);
+      const now = Date.now();
+
+      try {
+        const firestore = (typeof getDb === "function") ? getDb() : null;
+        if (!firestore) throw new Error("Firestore unavailable");
+        if (typeof ensureFirebaseSignedIn === "function") {
+          await ensureFirebaseSignedIn().catch(() => {});
+        }
+
+        const docRef = firestore
+          .collection(PAPERS_MODERATION_DOC_PATH.collection)
+          .doc(PAPERS_MODERATION_DOC_PATH.doc);
+
+        const fv = (typeof firebase !== "undefined" && firebase.firestore && firebase.firestore.FieldValue)
+          ? firebase.firestore.FieldValue
+          : null;
+
+        const baseMeta = {
+          key,
+          id: paper.id || paper.url || key,
+          url: paper.url || "",
+          format: paper.format || "",
+          resourceType: paper.resourceType || "",
+          subjectCode: paper.subjectCode || "",
+          subjectName: paper.subjectName || "",
+          paperType: paper.paperType || "",
+          paperName: paper.paperName || "",
+          lastReportedAt: now
+        };
+
+        if (fv && fv.increment && fv.arrayUnion) {
+          await docRef.set({
+            reports: {
+              [key]: {
+                ...baseMeta,
+                reportCount: fv.increment(1),
+                reportedBy: fv.arrayUnion(reporterName)
+              }
+            },
+            lastUpdated: now
+          }, { merge: true });
+        } else {
+          const prev = (papersModerationState.reports && papersModerationState.reports[key]) || {};
+          const prevReporters = Array.isArray(prev.reportedBy) ? prev.reportedBy : [];
+          const nextReporters = prevReporters.includes(reporterName) ? prevReporters : [...prevReporters, reporterName];
+          await docRef.set({
+            reports: {
+              [key]: {
+                ...baseMeta,
+                reportCount: Number(prev.reportCount || 0) + 1,
+                reportedBy: nextReporters
+              }
+            },
+            lastUpdated: now
+          }, { merge: true });
+        }
+
+        // Update local moderation cache immediately
+        const prevLocal = (papersModerationState.reports && papersModerationState.reports[key]) || {};
+        const prevList = Array.isArray(prevLocal.reportedBy) ? prevLocal.reportedBy : [];
+        papersModerationState.reports = papersModerationState.reports || {};
+        papersModerationState.reports[key] = {
+          ...baseMeta,
+          reportCount: Number(prevLocal.reportCount || 0) + 1,
+          reportedBy: prevList.includes(reporterName) ? prevList : [...prevList, reporterName]
+        };
+        papersModerationState.lastUpdated = now;
+        saveModerationToLocalCache();
+        updatePaperPreviewModerationControls(paper);
+        if (typeof showReviewToast === "function") {
+          showReviewToast("🚩 Paper reported for admin review.");
+        }
+      } catch (err) {
+        console.warn("Report paper error:", err);
+        updatePaperPreviewModerationControls(paper);
+        if (typeof showReviewToast === "function") {
+          showReviewToast("Could not submit report. Check connection.");
+        }
+      }
+    }
+
+    async function persistPapersModerationDoc(patchFn) {
+      const firestore = (typeof getDb === "function") ? getDb() : null;
+      if (!firestore) throw new Error("Firestore unavailable");
+      if (typeof ensureFirebaseSignedIn === "function") {
+        await ensureFirebaseSignedIn().catch(() => {});
+      }
+      const docRef = firestore
+        .collection(PAPERS_MODERATION_DOC_PATH.collection)
+        .doc(PAPERS_MODERATION_DOC_PATH.doc);
+
+      const fv = (typeof firebase !== "undefined" && firebase.firestore && firebase.firestore.FieldValue)
+        ? firebase.firestore.FieldValue
+        : null;
+
+      await patchFn(docRef, fv);
+    }
+
+    async function adminMarkPaperHidden(paper) {
+      if (!(typeof isCurrentUserAdmin === "function" && isCurrentUserAdmin())) return;
+      if (!paper) return;
+
+      const identity = (typeof getUserIdentity === "function") ? getUserIdentity() : null;
+      const adminName = String((identity && identity.name) || "Admin").trim();
+      const key = getPaperModerationKey(paper);
+      const now = Date.now();
+
+      const hiddenEntry = {
+        key,
+        id: paper.id || paper.url || key,
+        url: paper.url || "",
+        format: paper.format || "",
+        resourceType: paper.resourceType || "",
+        subjectCode: paper.subjectCode || "",
+        subjectName: paper.subjectName || "",
+        paperType: paper.paperType || "",
+        paperName: paper.paperName || "",
+        hiddenBy: adminName,
+        hiddenAt: now
+      };
+
+      try {
+        await persistPapersModerationDoc(async (docRef, fv) => {
+          if (fv && fv.delete && typeof docRef.update === "function") {
+            try {
+              await docRef.update({
+                [`hidden.${key}`]: hiddenEntry,
+                [`reports.${key}`]: fv.delete(),
+                lastUpdated: now
+              });
+              return;
+            } catch (err) {
+              // Document might not exist yet; create it below
+            }
+          }
+          await docRef.set({
+            hidden: { [key]: hiddenEntry },
+            lastUpdated: now
+          }, { merge: true });
+          if (fv && fv.delete && typeof docRef.update === "function") {
+            await docRef.update({ [`reports.${key}`]: fv.delete(), lastUpdated: now }).catch(() => {});
+          }
+        });
+
+        papersModerationState.hidden = papersModerationState.hidden || {};
+        papersModerationState.hidden[key] = hiddenEntry;
+        if (papersModerationState.reports) delete papersModerationState.reports[key];
+        papersModerationState.lastUpdated = now;
+        papersModerationState.fetchedAt = now;
+        rebuildHiddenPaperLookupSet();
+        saveModerationToLocalCache();
+
+        if (activeTab === "papers" || papersCatalog) renderPapersUI();
+        const trackerModal = document.getElementById("userTrackerModal");
+        if (trackerModal && !trackerModal.classList.contains("hidden") && typeof renderUserTrackerUI === "function") {
+          renderUserTrackerUI();
+        }
+        if (typeof showReviewToast === "function") {
+          showReviewToast("🚫 Bad paper hidden for all users.");
+        }
+      } catch (err) {
+        console.warn("Hide paper error:", err);
+        alert("Failed to hide paper: " + (err && err.message ? err.message : err));
+      }
+    }
+
+    async function adminDismissPaperReport(key) {
+      if (!(typeof isCurrentUserAdmin === "function" && isCurrentUserAdmin())) return;
+      if (!key) return;
+      const now = Date.now();
+      try {
+        await persistPapersModerationDoc(async (docRef, fv) => {
+          if (fv && fv.delete && typeof docRef.update === "function") {
+            await docRef.update({ [`reports.${key}`]: fv.delete(), lastUpdated: now });
+          } else {
+            const nextReports = { ...(papersModerationState.reports || {}) };
+            delete nextReports[key];
+            await docRef.set({
+              hidden: papersModerationState.hidden || {},
+              reports: nextReports,
+              lastUpdated: now
+            });
+          }
+        });
+        if (papersModerationState.reports) delete papersModerationState.reports[key];
+        papersModerationState.lastUpdated = now;
+        papersModerationState.fetchedAt = now;
+        saveModerationToLocalCache();
+        if (typeof renderUserTrackerUI === "function") renderUserTrackerUI();
+        if (typeof showReviewToast === "function") {
+          showReviewToast("Report dismissed — paper kept active.");
+        }
+      } catch (err) {
+        alert("Failed to dismiss report: " + (err && err.message ? err.message : err));
+      }
+    }
+
+    async function adminUnhidePaper(key) {
+      if (!(typeof isCurrentUserAdmin === "function" && isCurrentUserAdmin())) return;
+      if (!key) return;
+      const now = Date.now();
+      try {
+        await persistPapersModerationDoc(async (docRef, fv) => {
+          if (fv && fv.delete && typeof docRef.update === "function") {
+            await docRef.update({ [`hidden.${key}`]: fv.delete(), lastUpdated: now });
+          } else {
+            const nextHidden = { ...(papersModerationState.hidden || {}) };
+            delete nextHidden[key];
+            await docRef.set({
+              hidden: nextHidden,
+              reports: papersModerationState.reports || {},
+              lastUpdated: now
+            });
+          }
+        });
+        if (papersModerationState.hidden) delete papersModerationState.hidden[key];
+        papersModerationState.lastUpdated = now;
+        papersModerationState.fetchedAt = now;
+        rebuildHiddenPaperLookupSet();
+        saveModerationToLocalCache();
+        if (activeTab === "papers" || papersCatalog) renderPapersUI();
+        if (typeof renderUserTrackerUI === "function") renderUserTrackerUI();
+        if (typeof showReviewToast === "function") {
+          showReviewToast("✅ Paper restored to archive.");
+        }
+      } catch (err) {
+        alert("Failed to restore paper: " + (err && err.message ? err.message : err));
+      }
+    }
+
+    async function adminVerifyReportAndHide(key) {
+      const entry = (papersModerationState.reports && papersModerationState.reports[key]) || null;
+      if (!entry) return;
+      await adminMarkPaperHidden(entry);
+    }
+
+    async function adminToggleHideCurrentPreviewPaper() {
+      const paper = currentPreviewPaper;
+      if (!paper) return;
+      const btn = document.getElementById("paperPreviewAdminHideBtn");
+      if (btn) btn.disabled = true;
+      if (isPaperModerationHidden(paper)) {
+        await adminUnhidePaper(getPaperModerationKey(paper));
+        if (currentPreviewPaper) updatePaperPreviewModerationControls(currentPreviewPaper);
+      } else {
+        await adminMarkPaperHidden(paper);
+        closePaperPreviewModal();
+      }
+    }
+
+    function openPaperModerationPreview(bucket, key) {
+      const map = bucket === "hidden" ? papersModerationState.hidden : papersModerationState.reports;
+      const entry = map && map[key];
+      if (!entry) return;
+      openPaperPreviewModal(entry);
     }
 
     let isUploadingPaper = false;
@@ -16851,6 +17316,9 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
       if (typeof initFirebaseReviews === "function" && activeTab === "teacher") {
         initFirebaseReviews();
       }
+      if (typeof fetchPapersModeration === "function" && activeTab === "papers") {
+        fetchPapersModeration();
+      }
     }
 
     async function toggleDeviceRegistrationSetting(openState) {
@@ -17555,7 +18023,8 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
           const docRef = firestore.collection(TRACKER_DOC_PATH.collection).doc(TRACKER_DOC_PATH.doc);
           const [snap] = await Promise.all([
             docRef.get(),
-            refreshDeviceSecurityData()
+            refreshDeviceSecurityData(),
+            fetchPapersModeration(true)
           ]);
           if (snap && snap.exists) {
             const data = snap.data() || {};
@@ -18082,6 +18551,12 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
 
       const { isRegOpen, blockedAttempts, devicesList, allStudentGroups } = getComputedSecurityGroups();
       const { mergedUserList, userStats, totalOpensInPeriod, activeStudentsInPeriod, topSectionMeta, topSectionCount, timeframeLabel } = getComputedAnalyticsSummary(allStudentGroups);
+      const pendingReportsList = Object.entries((papersModerationState && papersModerationState.reports) || {})
+        .map(([k, v]) => ({ key: k, ...(v || {}) }))
+        .sort((a, b) => (b.lastReportedAt || 0) - (a.lastReportedAt || 0));
+      const hiddenPapersList = Object.entries((papersModerationState && papersModerationState.hidden) || {})
+        .map(([k, v]) => ({ key: k, ...(v || {}) }))
+        .sort((a, b) => (b.hiddenAt || 0) - (a.hiddenAt || 0));
 
       const warningBannerHTML = isRegOpen ? `
         <!-- High-Priority Warning Banner when Registration is OPEN -->
@@ -18109,29 +18584,156 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
       ` : '';
 
       const viewSwitcherHTML = `
-        <!-- Admin Panel View Switcher: Student Activity vs Device Security -->
-        <div class="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-2xl shrink-0">
+        <!-- Admin Panel View Switcher: Student Activity vs Device Security vs Paper Reports -->
+        <div class="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-2xl shrink-0">
           <button onclick="setUserTrackerView('analytics')"
-            class="flex-1 py-1.5 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 ${userTrackerActiveView === 'analytics'
+            class="flex-1 py-1.5 px-2 sm:px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1 ${userTrackerActiveView === 'analytics'
               ? 'bg-white dark:bg-slate-700 text-brandBlue dark:text-white shadow-2xs'
               : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
             }">
-            <i class="fa-solid fa-chart-pie text-xs"></i>
-            <span>Student Activity</span>
+            <i class="fa-solid fa-chart-pie text-[11px]"></i>
+            <span>Activity</span>
             <span class="text-[10px] px-1.5 py-0.2 rounded-full bg-blue-100 dark:bg-blue-900/60 text-brandBlue dark:text-blue-300 font-black">${mergedUserList.length}</span>
           </button>
           <button onclick="setUserTrackerView('security')"
-            class="flex-1 py-1.5 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 relative ${userTrackerActiveView === 'security'
+            class="flex-1 py-1.5 px-2 sm:px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1 relative ${userTrackerActiveView === 'security'
               ? 'bg-white dark:bg-slate-700 text-brandBlue dark:text-white shadow-2xs'
               : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
             }">
-            <i class="fa-solid fa-shield-halved text-xs"></i>
-            <span>Device Security</span>
+            <i class="fa-solid fa-shield-halved text-[11px]"></i>
+            <span>Security</span>
             <span class="text-[10px] px-1.5 py-0.2 rounded-full ${allStudentGroups.length > 0 ? 'bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300' : 'bg-slate-200 dark:bg-slate-700 text-slate-600'} font-black">${allStudentGroups.length}</span>
-            ${blockedAttempts.length > 0 ? `<span class="px-1.5 py-0.2 rounded-full text-[9px] font-black bg-rose-500 text-white ml-0.5 animate-pulse" title="${blockedAttempts.length} blocked attempts">${blockedAttempts.length}</span>` : ''}
+            ${blockedAttempts.length > 0 ? `<span class="px-1.5 py-0.2 rounded-full text-[9px] font-black bg-rose-500 text-white animate-pulse" title="${blockedAttempts.length} blocked attempts">${blockedAttempts.length}</span>` : ''}
+          </button>
+          <button onclick="setUserTrackerView('papers')"
+            class="flex-1 py-1.5 px-2 sm:px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1 relative ${userTrackerActiveView === 'papers'
+              ? 'bg-white dark:bg-slate-700 text-brandBlue dark:text-white shadow-2xs'
+              : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
+            }">
+            <i class="fa-solid fa-flag text-[11px]"></i>
+            <span>Papers</span>
+            ${pendingReportsList.length > 0
+              ? `<span class="text-[10px] px-1.5 py-0.2 rounded-full bg-rose-500 text-white font-black animate-pulse">${pendingReportsList.length}</span>`
+              : `<span class="text-[10px] px-1.5 py-0.2 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-black">${hiddenPapersList.length}</span>`
+            }
           </button>
         </div>
       `;
+
+      if (userTrackerActiveView === 'papers') {
+        body.innerHTML = `
+          ${warningBannerHTML}
+          ${viewSwitcherHTML}
+
+          <!-- Pending User Reports for Verification -->
+          <div class="p-3.5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <i class="fa-solid fa-flag text-rose-500 text-xs"></i>
+                <span class="text-xs font-black text-slate-900 dark:text-white">Pending Paper Reports</span>
+                <span class="text-[10px] px-1.5 py-0.2 rounded-full ${pendingReportsList.length > 0 ? 'bg-rose-100 dark:bg-rose-950/80 text-rose-700 dark:text-rose-300 font-black' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">${pendingReportsList.length}</span>
+              </div>
+              <span class="text-[10px] font-mono text-slate-400 dark:text-slate-500">Single-doc mode</span>
+            </div>
+
+            ${pendingReportsList.length === 0 ? `
+              <div class="py-6 text-center text-xs text-slate-400 dark:text-slate-500">
+                No pending paper reports right now.
+              </div>
+            ` : `
+              <div class="space-y-2">
+                ${pendingReportsList.map(r => {
+                  const safeKey = escapeWeeklyHtml(r.key).replace(/'/g, "\\'");
+                  const reporters = Array.isArray(r.reportedBy) && r.reportedBy.length > 0 ? r.reportedBy.join(", ") : "Student";
+                  const dateTxt = formatPaperDate(r.paperName);
+                  return `
+                    <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-rose-200 dark:border-rose-900/50 space-y-2">
+                      <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                          <div class="flex items-center gap-1.5 flex-wrap">
+                            <span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100">${escapeWeeklyHtml(r.subjectCode || "PYQ")}</span>
+                            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${getPaperTypeStyle(r.paperType)}">${escapeWeeklyHtml(r.paperType || "PAPER")}</span>
+                            ${dateTxt ? `<span class="text-[10px] font-medium text-slate-500 dark:text-slate-400">${escapeWeeklyHtml(dateTxt)}</span>` : ""}
+                          </div>
+                          <div class="text-xs font-bold text-slate-900 dark:text-slate-100 mt-1 truncate">${escapeWeeklyHtml(r.subjectName || r.subjectCode || "Question Paper")}</div>
+                          <div class="text-[10px] text-rose-600 dark:text-rose-400 font-semibold mt-0.5">
+                            Reported by ${escapeWeeklyHtml(reporters)} (${Number(r.reportCount || 1)}x) · ${formatTrackerTime(r.lastReportedAt)}
+                          </div>
+                        </div>
+                      </div>
+                      <div class="flex items-center gap-1.5 flex-wrap pt-0.5">
+                        <button type="button" onclick="openPaperModerationPreview('reports', '${safeKey}')"
+                          class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-bold hover:border-brandBlue transition cursor-pointer inline-flex items-center gap-1">
+                          <i class="fa-solid fa-eye text-[10px]"></i>
+                          <span>Preview</span>
+                        </button>
+                        <button type="button" onclick="adminVerifyReportAndHide('${safeKey}')"
+                          class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold transition shadow-2xs cursor-pointer inline-flex items-center gap-1">
+                          <i class="fa-solid fa-eye-slash text-[10px]"></i>
+                          <span>Verify &amp; Hide</span>
+                        </button>
+                        <button type="button" onclick="adminDismissPaperReport('${safeKey}')"
+                          class="px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 text-[11px] font-bold transition cursor-pointer">
+                          Dismiss
+                        </button>
+                      </div>
+                    </div>
+                  `;
+                }).join("")}
+              </div>
+            `}
+          </div>
+
+          <!-- Hidden Bad Papers -->
+          <div class="p-3.5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <i class="fa-solid fa-eye-slash text-slate-500 text-xs"></i>
+                <span class="text-xs font-black text-slate-900 dark:text-white">Auto-Hidden Bad Papers</span>
+                <span class="text-[10px] px-1.5 py-0.2 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold">${hiddenPapersList.length}</span>
+              </div>
+              <span class="text-[10px] text-slate-400 dark:text-slate-500">Hidden for all users</span>
+            </div>
+
+            ${hiddenPapersList.length === 0 ? `
+              <div class="py-6 text-center text-xs text-slate-400 dark:text-slate-500">
+                No hidden papers yet. Admins can hide any bad paper directly inside its View modal.
+              </div>
+            ` : `
+              <div class="space-y-2">
+                ${hiddenPapersList.map(h => {
+                  const safeKey = escapeWeeklyHtml(h.key).replace(/'/g, "\\'");
+                  const dateTxt = formatPaperDate(h.paperName);
+                  return `
+                    <div class="p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/70 flex items-center justify-between gap-2">
+                      <div class="min-w-0">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                          <span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200">${escapeWeeklyHtml(h.subjectCode || "PYQ")}</span>
+                          <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${getPaperTypeStyle(h.paperType)}">${escapeWeeklyHtml(h.paperType || "PAPER")}</span>
+                          ${dateTxt ? `<span class="text-[10px] text-slate-400">${escapeWeeklyHtml(dateTxt)}</span>` : ""}
+                        </div>
+                        <div class="text-xs font-bold text-slate-800 dark:text-slate-200 truncate mt-0.5">${escapeWeeklyHtml(h.subjectName || h.subjectCode || "Question Paper")}</div>
+                        <div class="text-[10px] text-slate-400 dark:text-slate-500">Hidden by ${escapeWeeklyHtml(h.hiddenBy || "Admin")} · ${formatTrackerTime(h.hiddenAt)}</div>
+                      </div>
+                      <div class="flex items-center gap-1.5 shrink-0">
+                        <button type="button" onclick="openPaperModerationPreview('hidden', '${safeKey}')" title="Preview hidden paper"
+                          class="px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-[11px] font-bold hover:border-brandBlue transition cursor-pointer">
+                          <i class="fa-solid fa-eye text-[10px]"></i>
+                        </button>
+                        <button type="button" onclick="adminUnhidePaper('${safeKey}')"
+                          class="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 text-[11px] font-bold hover:bg-emerald-100 transition cursor-pointer">
+                          Restore
+                        </button>
+                      </div>
+                    </div>
+                  `;
+                }).join("")}
+              </div>
+            `}
+          </div>
+        `;
+        return;
+      }
 
       if (userTrackerActiveView === 'security') {
         // Render Device Security View
