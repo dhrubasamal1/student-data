@@ -64,6 +64,14 @@ service cloud.firestore {
       allow delete: if isAuthorizedStudent();
     }
 
+    // 5b. Public Usage Net Statistics Document (single aggregate counter doc)
+    // Public app increments net aggregate counts only; verified squad Admins read net totals.
+    match /teacher_reviews/public_usage_stats {
+      allow read: if isAuthorizedStudent();
+      allow create, update: if request.auth != null;
+      allow delete: if isAuthorizedStudent();
+    }
+
     // 6. All other /teacher_reviews docs:
     // Allow public reads & authenticated creates/updates on sharded review chunks (all_reviews_N), keep private squad docs locked!
     match /teacher_reviews/{docId} {

@@ -4167,6 +4167,9 @@
         fetchMessMenu(getUserMess() || selectedMessId, selectedMessDateStr);
         checkMessOnboardingPrompt();
       }
+      if (typeof trackPublicSectionView === "function") {
+        trackPublicSectionView(tabId);
+      }
     }
 
     function switchTabBySwipeStep(step) {
@@ -7197,6 +7200,132 @@ _Shared via Campus Saathi_`;
       navigator.serviceWorker.register("./sw.js").catch(() => {});
     }
 
+    /**
+     * ========================================================================
+     * PUBLIC NET USAGE TELEMETRY (ZERO DEVICE / ZERO PII, 1 AGGREGATE DOC)
+     * ========================================================================
+     */
+    const PUBLIC_STATS_DOC_PATH = { collection: "teacher_reviews", doc: "public_usage_stats" };
+    const PUBLIC_STATS_JOINED_KEY = "vitb_public_joined_v1";
+    const PUBLIC_STATS_SESSION_KEY = "vitb_public_session_counted_v1";
+    let publicStatsPendingOpens = 0;
+    let publicStatsPendingSections = {};
+    const publicStatsSessionTabs = new Set();
+    let publicStatsSessionOpenQueued = false;
+    let publicStatsFlushTimer = null;
+    let isPublicStatsFlushing = false;
+
+    function buildPublicUsagePayload(joinedDelta, opensDelta, sectionDeltas, fv, dateStr) {
+      const todayStr = dateStr || getTodayDateStr();
+      const payload = {
+        lastActiveAt: Date.now(),
+        dailyStats: { [todayStr]: {} }
+      };
+      if (opensDelta > 0) {
+        payload.totalAppOpens = fv.increment(opensDelta);
+        payload.dailyStats[todayStr].opens = fv.increment(opensDelta);
+      }
+      if (joinedDelta > 0) {
+        payload.totalUsersJoined = fv.increment(joinedDelta);
+        payload.dailyStats[todayStr].joined = fv.increment(joinedDelta);
+      }
+      const secKeys = Object.keys(sectionDeltas || {});
+      if (secKeys.length > 0) {
+        payload.sectionOpens = {};
+        secKeys.forEach((k) => {
+          const v = Number(sectionDeltas[k] || 0);
+          if (v > 0) payload.sectionOpens[k] = fv.increment(v);
+        });
+      }
+      return payload;
+    }
+
+    function schedulePublicStatsFlush(delayMs = 1400) {
+      if (publicStatsFlushTimer) clearTimeout(publicStatsFlushTimer);
+      publicStatsFlushTimer = setTimeout(() => {
+        publicStatsFlushTimer = null;
+        flushPublicUsageStats();
+      }, delayMs);
+    }
+
+    function trackPublicAppSession() {
+      try {
+        if (publicStatsSessionOpenQueued) return;
+        const alreadySessionCounted = (typeof sessionStorage !== "undefined") && sessionStorage.getItem(PUBLIC_STATS_SESSION_KEY) === "1";
+        if (!alreadySessionCounted) {
+          publicStatsSessionOpenQueued = true;
+          publicStatsPendingOpens += 1;
+          schedulePublicStatsFlush(1400);
+        }
+      } catch (e) { }
+    }
+
+    function trackPublicSectionView(tabId) {
+      if (!MAIN_TAB_ORDER.includes(tabId)) return;
+      if (publicStatsSessionTabs.has(tabId)) return;
+      publicStatsSessionTabs.add(tabId);
+      publicStatsPendingSections[tabId] = (publicStatsPendingSections[tabId] || 0) + 1;
+      schedulePublicStatsFlush(1400);
+    }
+
+    async function flushPublicUsageStats() {
+      if (isPublicStatsFlushing) return;
+      if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+
+      let joinedLocally = false;
+      try {
+        joinedLocally = (typeof localStorage !== "undefined") && localStorage.getItem(PUBLIC_STATS_JOINED_KEY) === "1";
+      } catch (e) { }
+
+      const hasPendingActivity = publicStatsPendingOpens > 0 || Object.keys(publicStatsPendingSections).length > 0;
+      const joinedDelta = (!joinedLocally && hasPendingActivity) ? 1 : 0;
+      const opensDelta = publicStatsPendingOpens;
+      const sectionDeltas = { ...publicStatsPendingSections };
+
+      if (joinedDelta === 0 && opensDelta === 0 && Object.keys(sectionDeltas).length === 0) return;
+
+      const firestore = getDb();
+      const fv = (typeof firebase !== "undefined" && firebase.firestore && firebase.firestore.FieldValue)
+        ? firebase.firestore.FieldValue
+        : null;
+      if (!firestore || !fv || !fv.increment) return;
+
+      isPublicStatsFlushing = true;
+      publicStatsPendingOpens = 0;
+      publicStatsPendingSections = {};
+
+      try {
+        const uid = await ensureAnonymousAuth();
+        if (!uid) {
+          publicStatsPendingOpens += opensDelta;
+          Object.entries(sectionDeltas).forEach(([k, v]) => {
+            publicStatsPendingSections[k] = (publicStatsPendingSections[k] || 0) + v;
+          });
+          return;
+        }
+
+        const payload = buildPublicUsagePayload(joinedDelta, opensDelta, sectionDeltas, fv, getTodayDateStr());
+        await firestore
+          .collection(PUBLIC_STATS_DOC_PATH.collection)
+          .doc(PUBLIC_STATS_DOC_PATH.doc)
+          .set(payload, { merge: true });
+
+        if (joinedDelta > 0) {
+          try { if (typeof localStorage !== "undefined") localStorage.setItem(PUBLIC_STATS_JOINED_KEY, "1"); } catch (e) { }
+        }
+        if (opensDelta > 0) {
+          try { if (typeof sessionStorage !== "undefined") sessionStorage.setItem(PUBLIC_STATS_SESSION_KEY, "1"); } catch (e) { }
+        }
+      } catch (e) {
+        publicStatsPendingOpens += opensDelta;
+        Object.entries(sectionDeltas).forEach(([k, v]) => {
+          publicStatsPendingSections[k] = (publicStatsPendingSections[k] || 0) + v;
+        });
+      } finally {
+        isPublicStatsFlushing = false;
+      }
+    }
+
     function applyRoute() {
       try {
         const hash = (window.location.hash || "").toLowerCase().replace("#", "").trim();
@@ -7230,6 +7359,8 @@ _Shared via Campus Saathi_`;
         } else if (activeTab === "mess") {
           fetchMessMenu(getUserMess() || selectedMessId, selectedMessDateStr);
         }
+        trackPublicAppSession();
+        schedulePublicStatsFlush(600);
       } else {
         if (activeTab === "teacher") renderTeacherFinder();
         else if (activeTab === "papers") renderPapersUI();
@@ -7248,6 +7379,7 @@ _Shared via Campus Saathi_`;
         }
         applyRoute();
         initTabSwipeNavigation();
+        trackPublicAppSession();
       } catch (e) {
         console.warn("Fast UI mount notice:", e);
       }
@@ -7259,6 +7391,11 @@ _Shared via Campus Saathi_`;
       window.addEventListener("hashchange", applyRoute);
       window.addEventListener("online", updateOnlineOfflineStatus);
       window.addEventListener("offline", updateOnlineOfflineStatus);
+      if (typeof document !== "undefined") {
+        document.addEventListener("visibilitychange", () => {
+          if (document.visibilityState === "hidden") flushPublicUsageStats();
+        });
+      }
     }
 
     window.onload = function () {
