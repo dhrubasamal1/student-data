@@ -4727,26 +4727,6 @@
       }
 
       const teachersToRender = q ? matchingTeachers : matchingTeachers.slice(0, DEFAULT_TEACHER_PREVIEW_LIMIT);
-      let reviewsErrorBannerHtml = "";
-      if (reviewsSyncError && typeof navigator !== "undefined" && navigator.onLine !== false) {
-        const errText = `${reviewsSyncError.code || ""} ${reviewsSyncError.message || reviewsSyncError || ""}`.toLowerCase();
-        const isPermErr = errText.includes("permission") || errText.includes("403");
-        const noticeText = isPermErr
-          ? "Live reviews are blocked by Firestore rules on student-data-b1244. Deploy public/firestore.rules in Firebase Console to enable live reviews."
-          : "Could not sync live teacher reviews from Firebase right now.";
-        reviewsErrorBannerHtml = `
-          <div class="bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-900/60 rounded-2xl p-3 flex items-center justify-between gap-2 shadow-2xs">
-            <div class="flex items-start gap-2 min-w-0">
-              <i class="fa-solid fa-triangle-exclamation text-amber-500 text-xs mt-0.5 shrink-0"></i>
-              <p class="text-[11px] font-semibold text-amber-800 dark:text-amber-300 leading-relaxed">${noticeText}</p>
-            </div>
-            <button type="button" onclick="retryFirebaseReviews()"
-              class="px-2.5 py-1 rounded-full bg-brandBlue hover:bg-brandBlueHover text-white text-[11px] font-bold shrink-0 transition active:scale-95 cursor-pointer">
-              Retry
-            </button>
-          </div>
-        `;
-      }
       const searchPromptFooterHtml = (!q && matchingTeachers.length > DEFAULT_TEACHER_PREVIEW_LIMIT) ? `
         <div class="bg-slate-50 dark:bg-slate-900/70 border border-dashed border-slate-200 dark:border-slate-800 rounded-2xl p-4 text-center">
           <button type="button" id="teacherSearchPromptLink" onclick="focusTeacherSearchInput()"
@@ -4757,7 +4737,7 @@
         </div>
       ` : "";
 
-      resultsContainer.innerHTML = reviewsErrorBannerHtml + teachersToRender.map(renderTeacherCardHtml).join("") + searchPromptFooterHtml;
+      resultsContainer.innerHTML = teachersToRender.map(renderTeacherCardHtml).join("") + searchPromptFooterHtml;
       lastAnimatedTeacherReviewsKey = null;
     }
 
