@@ -16771,7 +16771,9 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
      * ========================================================================
      */
     const TRACKER_DOC_PATH = { collection: "teacher_reviews", doc: "user_activity_tracker" };
+    const PUBLIC_STATS_DOC_PATH = { collection: "teacher_reviews", doc: "public_usage_stats" };
     let cachedTrackerData = null;
+    let cachedPublicStats = null;
     let userTrackerActiveTimeframe = "7days"; // '7days', '30days', 'today', 'all'
     let userTrackerSearchQuery = "";
     let userTrackerSortBy = "opens"; // 'opens', 'recent', 'name'
@@ -18021,11 +18023,16 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
         const firestore = (typeof getDb === "function") ? getDb() : null;
         if (firestore) {
           const docRef = firestore.collection(TRACKER_DOC_PATH.collection).doc(TRACKER_DOC_PATH.doc);
-          const [snap] = await Promise.all([
+          const pubRef = firestore.collection(PUBLIC_STATS_DOC_PATH.collection).doc(PUBLIC_STATS_DOC_PATH.doc);
+          const [snap, , , pubSnap] = await Promise.all([
             docRef.get(),
             refreshDeviceSecurityData(),
-            fetchPapersModeration(true)
+            fetchPapersModeration(true),
+            pubRef.get().catch(() => null)
           ]);
+          if (pubSnap) {
+            cachedPublicStats = pubSnap.exists ? (pubSnap.data() || {}) : {};
+          }
           if (snap && snap.exists) {
             const data = snap.data() || {};
             const rawUsers = data.users || {};
@@ -18540,6 +18547,55 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
       }).join("");
     }
 
+    function getComputedPublicNetStats() {
+      const s = cachedPublicStats || {};
+      const totalUsersJoined = Number(s.totalUsersJoined || 0);
+      const totalAppOpens = Number(s.totalAppOpens || 0);
+      const avgOpensPerUser = totalUsersJoined > 0 ? (totalAppOpens / totalUsersJoined).toFixed(1) : "0.0";
+      const lastActiveAt = Number(s.lastActiveAt || 0);
+
+      const todayStr = (typeof getISTTime === "function") ? getISTTime().dateStr : "";
+      const cutoff7Str = (todayStr && typeof addDaysToIsoDate === "function") ? addDaysToIsoDate(todayStr, -6) : "";
+      const daily = (s.dailyStats && typeof s.dailyStats === "object") ? s.dailyStats : {};
+      const todayEntry = (todayStr && daily[todayStr]) ? daily[todayStr] : {};
+      const todayJoined = Number(todayEntry.joined || 0);
+      const todayOpens = Number(todayEntry.opens || 0);
+
+      let last7Joined = 0;
+      let last7Opens = 0;
+      Object.entries(daily).forEach(([dateKey, entry]) => {
+        if (!entry || typeof entry !== "object") return;
+        if (!cutoff7Str || dateKey >= cutoff7Str) {
+          last7Joined += Number(entry.joined || 0);
+          last7Opens += Number(entry.opens || 0);
+        }
+      });
+
+      const sec = (s.sectionOpens && typeof s.sectionOpens === "object") ? s.sectionOpens : {};
+      const teacherViews = Number(sec.teacher || 0);
+      const papersViews = Number(sec.papers || 0);
+      const messViews = Number(sec.mess || 0);
+      const totalSectionViews = teacherViews + papersViews + messViews;
+
+      return {
+        isLoaded: cachedPublicStats !== null,
+        totalUsersJoined,
+        totalAppOpens,
+        avgOpensPerUser,
+        lastActiveAt,
+        todayJoined,
+        todayOpens,
+        last7Joined,
+        last7Opens,
+        sections: [
+          { key: "teacher", label: "Teachers Directory", icon: "fa-chalkboard-user", barClass: "bg-brandBlue", textClass: "text-brandBlue dark:text-blue-400", count: teacherViews },
+          { key: "papers", label: "Question Papers", icon: "fa-file-lines", barClass: "bg-emerald-500", textClass: "text-emerald-600 dark:text-emerald-400", count: papersViews },
+          { key: "mess", label: "Mess Menu", icon: "fa-utensils", barClass: "bg-amber-500", textClass: "text-amber-600 dark:text-amber-400", count: messViews }
+        ],
+        totalSectionViews
+      };
+    }
+
     function renderUserTrackerUI() {
       const body = document.getElementById("userTrackerModalBody");
       if (!body) return;
@@ -18551,6 +18607,7 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
 
       const { isRegOpen, blockedAttempts, devicesList, allStudentGroups } = getComputedSecurityGroups();
       const { mergedUserList, userStats, totalOpensInPeriod, activeStudentsInPeriod, topSectionMeta, topSectionCount, timeframeLabel } = getComputedAnalyticsSummary(allStudentGroups);
+      const publicNet = getComputedPublicNetStats();
       const pendingReportsList = Object.entries((papersModerationState && papersModerationState.reports) || {})
         .map(([k, v]) => ({ key: k, ...(v || {}) }))
         .sort((a, b) => (b.lastReportedAt || 0) - (a.lastReportedAt || 0));
@@ -18584,10 +18641,10 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
       ` : '';
 
       const viewSwitcherHTML = `
-        <!-- Admin Panel View Switcher: Student Activity vs Device Security vs Paper Reports -->
-        <div class="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-2xl shrink-0">
+        <!-- Admin Panel View Switcher: Student Activity vs Device Security vs Paper Reports vs Public Net Stats -->
+        <div class="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-2xl shrink-0 overflow-x-auto no-scrollbar">
           <button onclick="setUserTrackerView('analytics')"
-            class="flex-1 py-1.5 px-2 sm:px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1 ${userTrackerActiveView === 'analytics'
+            class="flex-1 py-1.5 px-2 sm:px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1 shrink-0 ${userTrackerActiveView === 'analytics'
               ? 'bg-white dark:bg-slate-700 text-brandBlue dark:text-white shadow-2xs'
               : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
             }">
@@ -18596,7 +18653,7 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
             <span class="text-[10px] px-1.5 py-0.2 rounded-full bg-blue-100 dark:bg-blue-900/60 text-brandBlue dark:text-blue-300 font-black">${mergedUserList.length}</span>
           </button>
           <button onclick="setUserTrackerView('security')"
-            class="flex-1 py-1.5 px-2 sm:px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1 relative ${userTrackerActiveView === 'security'
+            class="flex-1 py-1.5 px-2 sm:px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1 relative shrink-0 ${userTrackerActiveView === 'security'
               ? 'bg-white dark:bg-slate-700 text-brandBlue dark:text-white shadow-2xs'
               : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
             }">
@@ -18606,7 +18663,7 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
             ${blockedAttempts.length > 0 ? `<span class="px-1.5 py-0.2 rounded-full text-[9px] font-black bg-rose-500 text-white animate-pulse" title="${blockedAttempts.length} blocked attempts">${blockedAttempts.length}</span>` : ''}
           </button>
           <button onclick="setUserTrackerView('papers')"
-            class="flex-1 py-1.5 px-2 sm:px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1 relative ${userTrackerActiveView === 'papers'
+            class="flex-1 py-1.5 px-2 sm:px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1 relative shrink-0 ${userTrackerActiveView === 'papers'
               ? 'bg-white dark:bg-slate-700 text-brandBlue dark:text-white shadow-2xs'
               : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
             }">
@@ -18617,8 +18674,106 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
               : `<span class="text-[10px] px-1.5 py-0.2 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-black">${hiddenPapersList.length}</span>`
             }
           </button>
+          <button onclick="setUserTrackerView('public')"
+            class="flex-1 py-1.5 px-2 sm:px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1 relative shrink-0 ${userTrackerActiveView === 'public'
+              ? 'bg-white dark:bg-slate-700 text-brandBlue dark:text-white shadow-2xs'
+              : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
+            }">
+            <i class="fa-solid fa-globe text-[11px]"></i>
+            <span>Public</span>
+            <span class="text-[10px] px-1.5 py-0.2 rounded-full bg-blue-100 dark:bg-blue-900/60 text-brandBlue dark:text-blue-300 font-black">${publicNet.totalUsersJoined}</span>
+          </button>
         </div>
       `;
+
+      if (userTrackerActiveView === 'public') {
+        body.innerHTML = `
+          ${warningBannerHTML}
+          ${viewSwitcherHTML}
+
+          <!-- Public App Net Metric Cards -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div class="p-2.5 rounded-2xl bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200/70 dark:border-blue-900/50">
+              <div class="text-[10px] font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider">Users Joined</div>
+              <div class="text-lg font-black text-slate-900 dark:text-white mt-0.5">${publicNet.totalUsersJoined}</div>
+              <div class="text-[9px] text-slate-500 dark:text-slate-400">+${publicNet.todayJoined} today</div>
+            </div>
+            <div class="p-2.5 rounded-2xl bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200/70 dark:border-emerald-900/50">
+              <div class="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">Total Uses</div>
+              <div class="text-lg font-black text-slate-900 dark:text-white mt-0.5">${publicNet.totalAppOpens}</div>
+              <div class="text-[9px] text-slate-500 dark:text-slate-400">+${publicNet.todayOpens} today</div>
+            </div>
+            <div class="p-2.5 rounded-2xl bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200/70 dark:border-amber-900/50">
+              <div class="text-[10px] font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider">Last 7 Days</div>
+              <div class="text-lg font-black text-slate-900 dark:text-white mt-0.5">${publicNet.last7Opens}</div>
+              <div class="text-[9px] text-slate-500 dark:text-slate-400">${publicNet.last7Joined} new joined</div>
+            </div>
+            <div class="p-2.5 rounded-2xl bg-purple-50/80 dark:bg-purple-950/40 border border-purple-200/70 dark:border-purple-900/50">
+              <div class="text-[10px] font-bold text-purple-600 dark:text-purple-400 uppercase tracking-wider">Avg Uses / User</div>
+              <div class="text-lg font-black text-slate-900 dark:text-white mt-0.5">${publicNet.avgOpensPerUser}</div>
+              <div class="text-[9px] text-slate-500 dark:text-slate-400 truncate">${publicNet.lastActiveAt ? 'Last: ' + formatTrackerTime(publicNet.lastActiveAt) : 'Waiting for traffic'}</div>
+            </div>
+          </div>
+
+          <!-- Public Usage by Section (Net Aggregates Only) -->
+          <div class="p-3.5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <i class="fa-solid fa-globe text-brandBlue text-xs"></i>
+                <span class="text-xs font-black text-slate-900 dark:text-white">Public App Section Usage</span>
+              </div>
+              <span class="text-[10px] font-mono text-slate-400 dark:text-slate-500">${publicNet.totalSectionViews} total views</span>
+            </div>
+
+            <div class="space-y-2.5 pt-0.5">
+              ${publicNet.sections.map(sec => {
+                const pct = publicNet.totalSectionViews > 0 ? Math.round((sec.count / publicNet.totalSectionViews) * 100) : 0;
+                return `
+                  <div class="space-y-1">
+                    <div class="flex items-center justify-between text-xs">
+                      <span class="font-bold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5">
+                        <i class="fa-solid ${sec.icon} ${sec.textClass} text-[11px]"></i>
+                        <span>${sec.label}</span>
+                      </span>
+                      <span class="font-mono font-bold text-slate-600 dark:text-slate-300 text-[11px]">${sec.count} (${pct}%)</span>
+                    </div>
+                    <div class="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                      <div class="h-2 rounded-full ${sec.barClass}" style="width: ${pct}%"></div>
+                    </div>
+                  </div>
+                `;
+              }).join("")}
+            </div>
+          </div>
+
+          <!-- Net Moderation Totals -->
+          <div class="p-3.5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <i class="fa-solid fa-shield-halved text-slate-500 text-xs"></i>
+                <span class="text-xs font-black text-slate-900 dark:text-white">Public Moderation Summary</span>
+              </div>
+              <span class="text-[10px] font-mono text-slate-400 dark:text-slate-500">Single-doc counters</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div class="p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/80">
+                <div class="text-[10px] font-bold text-slate-500 dark:text-slate-400">Pending Paper Reports</div>
+                <div class="text-base font-black text-rose-600 dark:text-rose-400 mt-0.5">${pendingReportsList.length}</div>
+              </div>
+              <div class="p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/80">
+                <div class="text-[10px] font-bold text-slate-500 dark:text-slate-400">Auto-Hidden Bad Papers</div>
+                <div class="text-base font-black text-slate-900 dark:text-white mt-0.5">${hiddenPapersList.length}</div>
+              </div>
+            </div>
+
+            <p class="text-[10px] text-slate-400 dark:text-slate-500 text-center">
+              Aggregate public counts only — no device IDs or individual visitor details are stored.
+            </p>
+          </div>
+        `;
+        return;
+      }
 
       if (userTrackerActiveView === 'papers') {
         body.innerHTML = `
