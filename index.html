@@ -426,6 +426,10 @@
           class="tab-btn px-3.5 py-1.5 rounded-full text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 shrink-0">
           Teachers
         </button>
+        <button onclick="switchTab('papers')" id="tabBtn-papers" role="tab" aria-selected="false"
+          class="tab-btn px-3.5 py-1.5 rounded-full text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 shrink-0">
+          Papers
+        </button>
         <button onclick="switchTab('mess')" id="tabBtn-mess" role="tab" aria-selected="false"
           class="tab-btn px-3.5 py-1.5 rounded-full text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 shrink-0">
           Mess Menu
@@ -616,6 +620,59 @@
     <!-- =================================================================== -->
     <main id="tabPanel-mess" class="hidden space-y-4 flex-1">
       <!-- Injected dynamically by renderMessMenuUI() -->
+    </main>
+
+    <!-- =================================================================== -->
+    <!-- TAB 7: QUESTION PAPERS (PASSVITIAN PYQ ARCHIVE)                     -->
+    <!-- =================================================================== -->
+    <main id="tabPanel-papers" class="hidden space-y-3.5 flex-1">
+      <div class="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-xs space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <i class="fa-solid fa-file-lines text-brandBlue text-sm shrink-0"></i>
+            <h2 class="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+              Question Papers
+            </h2>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <span id="papersCountBadge"
+              class="text-[10px] font-mono font-bold text-brandBlue bg-blue-50 dark:bg-blue-950/60 border border-blue-100 dark:border-blue-900/60 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1.5">
+              Loading...
+            </span>
+            <button type="button" id="papersRefreshBtn" onclick="initPapersTab(true)" title="Sync latest papers from PassVitian"
+              class="w-7 h-7 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center transition cursor-pointer">
+              <i id="papersRefreshIcon" class="fa-solid fa-rotate text-[11px]"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Search Bar (kept static so typing never loses focus) -->
+        <div class="relative">
+          <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-brandBlue dark:text-blue-400">
+            <i class="fa-solid fa-magnifying-glass text-sm"></i>
+          </div>
+          <input type="text" id="papersSearchInput"
+            placeholder="Search course code (e.g. MAT1003), subject, or TEE/MTE..."
+            oninput="handlePapersSearchInput(this.value)"
+            class="w-full h-11 pl-10 pr-9 rounded-xl bg-slate-50 hover:bg-slate-100/70 focus:bg-white dark:bg-slate-800 dark:hover:bg-slate-800/90 dark:focus:bg-slate-800 border-2 border-slate-200 dark:border-slate-700 focus:border-brandBlue dark:focus:border-blue-500 text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 text-xs sm:text-sm font-semibold focus:outline-none transition shadow-2xs focus:shadow-xs"
+            autocomplete="off" />
+          <button type="button" id="clearPapersSearchBtn" onclick="clearPapersSearch()"
+            class="hidden absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+            title="Clear search">
+            <i class="fa-solid fa-circle-xmark text-sm"></i>
+          </button>
+        </div>
+
+        <!-- My Courses Toggle & Exam Type Filter Pills -->
+        <div id="papersFilterBar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-0.5">
+          <!-- Populated by renderPapersFilters() -->
+        </div>
+      </div>
+
+      <!-- Dynamic Papers Results List -->
+      <div id="papersListContainer" class="space-y-3">
+        <!-- Populated by renderPapersList() -->
+      </div>
     </main>
 
     </div><!-- /#swipeTabViewport -->
@@ -1471,6 +1528,65 @@
           <p class="text-[11px] text-slate-400 dark:text-slate-500">
             You can switch your mess anytime using the "Switch" button on the Mess tab.
           </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- PAPER PREVIEW MODAL                                                   -->
+    <!-- ===================================================================== -->
+    <div id="paperPreviewModal" onclick="handlePaperModalBackdropClick(event)"
+      class="hidden fixed inset-0 z-50 bg-slate-900/75 flex items-center justify-center p-3 sm:p-4 fluid-modal-backdrop"
+      role="dialog" aria-modal="true" aria-labelledby="paperPreviewTitle">
+      <div
+        class="fluid-modal-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl w-full max-w-xl shadow-2xl overflow-hidden flex flex-col"
+        style="max-height: 90vh;">
+        <!-- Header -->
+        <div class="flex items-start justify-between gap-3 p-4 border-b border-slate-100 dark:border-slate-800 shrink-0">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span id="paperPreviewCodeBadge"
+                class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/60 text-brandBlue dark:text-blue-400 border border-blue-100 dark:border-blue-900/60">
+                CODE
+              </span>
+              <span id="paperPreviewTypeBadge"
+                class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                TYPE
+              </span>
+              <span id="paperPreviewDateLabel" class="text-[10px] font-medium text-slate-400 dark:text-slate-500"></span>
+            </div>
+            <h3 id="paperPreviewTitle" class="text-sm sm:text-base font-bold text-slate-900 dark:text-white mt-1 truncate">
+              Question Paper
+            </h3>
+          </div>
+          <button type="button" onclick="closePaperPreviewModal()" aria-label="Close Preview"
+            class="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0">
+            <i class="fa-solid fa-xmark text-sm"></i>
+          </button>
+        </div>
+
+        <!-- Body -->
+        <div id="paperPreviewBody" class="flex-1 overflow-auto bg-slate-50 dark:bg-slate-950 p-3 flex items-center justify-center" style="min-height: 260px;">
+          <!-- Injected by openPaperPreviewModal() -->
+        </div>
+
+        <!-- Footer Actions -->
+        <div class="flex items-center justify-between gap-2 p-3.5 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 shrink-0">
+          <span class="text-[10px] text-slate-400 dark:text-slate-500 truncate">
+            Source: <a href="https://passvitian.in/papers" target="_blank" rel="noopener noreferrer" class="underline hover:text-brandBlue">PassVitian</a>
+          </span>
+          <div class="flex items-center gap-2 shrink-0">
+            <a id="paperPreviewOpenLink" href="#" target="_blank" rel="noopener noreferrer"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition">
+              <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+              <span>Open</span>
+            </a>
+            <a id="paperPreviewDownloadLink" href="#" target="_blank" rel="noopener noreferrer" download
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-brandBlue hover:bg-brandBlueHover text-white text-xs font-bold transition shadow-xs">
+              <i class="fa-solid fa-download text-[10px]"></i>
+              <span>Download</span>
+            </a>
+          </div>
         </div>
       </div>
     </div>
@@ -7449,7 +7565,7 @@
      * 6. NAVIGATION & TABS
      * ========================================================================
      */
-    const MAIN_TAB_ORDER = ["master", "calendar", "teacher", "mess", "paylater", "parcel"];
+    const MAIN_TAB_ORDER = ["master", "calendar", "teacher", "papers", "mess", "paylater", "parcel"];
     let hasInitializedTabAnimation = false;
     let navTabListScrollAnimId = null;
 
@@ -7636,6 +7752,7 @@
           const hashMapping = {
             parcel: "#delivery",
             teacher: "#teacher-review",
+            papers: "#papers",
             master: "#squad",
             calendar: "#calendar",
             paylater: "#pay-later",
@@ -7671,6 +7788,8 @@
         renderPayLaterUI();
       } else if (tabId === "mess") {
         fetchMessMenu(getUserMess() || selectedMessId);
+      } else if (tabId === "papers") {
+        initPapersTab();
       }
     }
 
@@ -15880,6 +15999,693 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
   `;
 }
 
+    /**
+     * ========================================================================
+     * 11.7. TAB 7: QUESTION PAPERS MODULE (PASSVITIAN PYQ ARCHIVE)
+     * ========================================================================
+     */
+    const PAPERS_LOCAL_CACHE_KEY = "vitb_papers_index_v1";
+    const PAPERS_LIVE_SOURCE_URL = "https://passvitian.in/api/list-papers";
+    const PAPERS_LIVE_CACHE_TTL_MS = 10 * 60 * 1000;
+    const PAPERS_PROXY_TIMEOUT_MS = 8500;
+    const PAPERS_INITIAL_GROUP_LIMIT = 40;
+
+    // Primary custom Cloudflare Worker proxy + free public CORS proxy fallbacks
+    const PAPERS_CORS_PROXIES = [
+      {
+        name: "Primary Proxy",
+        buildUrl: (target) => `https://cors-proxy.dhrubasamal40.workers.dev/?key=gudduappdeveloper&url=${encodeURIComponent(target)}`,
+        mode: "json"
+      },
+      {
+        name: "CorsProxy.io",
+        buildUrl: (target) => `https://corsproxy.io/?url=${encodeURIComponent(target)}`,
+        mode: "json"
+      },
+      {
+        name: "AllOrigins Raw",
+        buildUrl: (target) => `https://api.allorigins.win/raw?url=${encodeURIComponent(target)}`,
+        mode: "json"
+      },
+      {
+        name: "AllOrigins JSON",
+        buildUrl: (target) => `https://api.allorigins.win/get?url=${encodeURIComponent(target)}`,
+        mode: "allorigins_get"
+      },
+      {
+        name: "CodeTabs",
+        buildUrl: (target) => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(target)}`,
+        mode: "json"
+      },
+      {
+        name: "CORS.lol",
+        buildUrl: (target) => `https://api.cors.lol/?url=${encodeURIComponent(target)}`,
+        mode: "json"
+      },
+      {
+        name: "ThingProxy",
+        buildUrl: (target) => `https://thingproxy.freeboard.io/fetch/${target}`,
+        mode: "json"
+      }
+    ];
+
+    let papersCatalog = null;
+    let papersMetaInfo = { updatedAt: null, source: "https://passvitian.in/papers", syncMode: "snapshot", proxyUsed: null };
+    let isPapersLoading = false;
+    let isPapersLiveSyncing = false;
+    let papersLoadError = null;
+    let papersSearchQuery = "";
+    let papersExamTypeFilter = "all";
+    let papersOnlyMyCourses = false;
+    let papersShowAllGroups = false;
+
+    function inferPaperFormat(item) {
+      if (item && item.format) return String(item.format).toLowerCase();
+      const url = String((item && (item.url || item.secure_url)) || "");
+      const match = url.match(/\.([a-z0-9]+)(?:\?|#|$)/i);
+      if (match) return match[1].toLowerCase();
+      return (item && (item.resourceType === "raw" || item.resource_type === "raw")) ? "pdf" : "image";
+    }
+
+    function normalizePaperRecord(item) {
+      if (!item) return null;
+      const url = String(item.url || item.secure_url || "").trim();
+      if (!url) return null;
+      const format = inferPaperFormat(item);
+      const resourceType = String(item.resourceType || item.resource_type || (format === "pdf" ? "raw" : "image")).trim();
+      return {
+        id: String(item.id || url).trim(),
+        url,
+        format,
+        resourceType,
+        subjectCode: String(item.subjectCode || "").trim().toUpperCase(),
+        subjectName: String(item.subjectName || "").trim(),
+        paperType: String(item.paperType || "").trim().toUpperCase(),
+        paperName: String(item.paperName || "").trim()
+      };
+    }
+
+    function normalizeAndSortPapers(rawList) {
+      const seen = new Set();
+      const out = [];
+      (Array.isArray(rawList) ? rawList : []).forEach(item => {
+        const norm = normalizePaperRecord(item);
+        if (!norm) return;
+        const key = `${norm.id}|${norm.url}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        out.push(norm);
+      });
+      out.sort((a, b) => {
+        const codeCmp = a.subjectCode.localeCompare(b.subjectCode);
+        if (codeCmp !== 0) return codeCmp;
+        const typeCmp = a.paperType.localeCompare(b.paperType);
+        if (typeCmp !== 0) return typeCmp;
+        return b.paperName.localeCompare(a.paperName);
+      });
+      return out;
+    }
+
+    function savePapersToLocalCache(papers, meta) {
+      try {
+        localStorage.setItem(PAPERS_LOCAL_CACHE_KEY, JSON.stringify({
+          updatedAt: meta.updatedAt || new Date().toISOString(),
+          source: meta.source || "https://passvitian.in/papers",
+          syncMode: meta.syncMode || "live",
+          proxyUsed: meta.proxyUsed || null,
+          papers
+        }));
+      } catch (e) { }
+    }
+
+    async function fetchLivePapersViaProxies() {
+      for (const proxy of PAPERS_CORS_PROXIES) {
+        let timerId = null;
+        try {
+          const controller = (typeof AbortController !== "undefined") ? new AbortController() : null;
+          if (controller) {
+            timerId = setTimeout(() => controller.abort(), PAPERS_PROXY_TIMEOUT_MS);
+          }
+          const res = await fetch(proxy.buildUrl(PAPERS_LIVE_SOURCE_URL), {
+            cache: "no-store",
+            signal: controller ? controller.signal : undefined
+          });
+          if (!res.ok) continue;
+
+          const payload = await res.json();
+          const inner = (proxy.mode === "allorigins_get" && payload && typeof payload.contents === "string")
+            ? JSON.parse(payload.contents)
+            : payload;
+
+          const rawList = (inner && Array.isArray(inner.papers)) ? inner.papers : null;
+          if (rawList && rawList.length > 0) {
+            return {
+              papers: normalizeAndSortPapers(rawList),
+              proxyName: proxy.name
+            };
+          }
+        } catch (e) {
+          // Try next fallback proxy
+        } finally {
+          if (timerId) clearTimeout(timerId);
+        }
+      }
+      throw new Error("All CORS proxies failed");
+    }
+
+    function setPapersRefreshButtonSpin(spinning) {
+      const icon = document.getElementById("papersRefreshIcon");
+      if (!icon) return;
+      icon.className = spinning
+        ? "fa-solid fa-rotate fa-spin text-[11px] text-brandBlue"
+        : "fa-solid fa-rotate text-[11px]";
+    }
+
+    function getCurrentStudentCourseCodeSet() {
+      const codes = new Set();
+      try {
+        const student = (typeof resolveWeeklyScheduleStudent === "function") ? resolveWeeklyScheduleStudent() : null;
+        if (student && Array.isArray(student.courses)) {
+          student.courses.forEach(c => {
+            if (c && c.code) codes.add(String(c.code).trim().toUpperCase());
+          });
+        }
+      } catch (e) { }
+      return codes;
+    }
+
+    async function initPapersTab(forceReload = false) {
+      if (papersCatalog && !forceReload) {
+        renderPapersUI();
+        const ageMs = papersMetaInfo.updatedAt ? (Date.now() - Date.parse(papersMetaInfo.updatedAt)) : Infinity;
+        if (papersMetaInfo.syncMode === "live" && ageMs < PAPERS_LIVE_CACHE_TTL_MS) {
+          return;
+        }
+      }
+
+      if (!papersCatalog) {
+        try {
+          const cached = localStorage.getItem(PAPERS_LOCAL_CACHE_KEY);
+          if (cached) {
+            const parsed = JSON.parse(cached);
+            if (parsed && Array.isArray(parsed.papers) && parsed.papers.length > 0) {
+              papersCatalog = normalizeAndSortPapers(parsed.papers);
+              papersMetaInfo = {
+                updatedAt: parsed.updatedAt || null,
+                source: parsed.source || "https://passvitian.in/papers",
+                syncMode: parsed.syncMode || "cache",
+                proxyUsed: parsed.proxyUsed || null
+              };
+            }
+          }
+        } catch (e) { }
+      }
+
+      isPapersLoading = !papersCatalog;
+      papersLoadError = null;
+      renderPapersUI();
+
+      // Load local bundled snapshot if we still don't have cached papers
+      if (!papersCatalog) {
+        try {
+          const res = await fetch("./papers.json", { cache: "default" });
+          if (res.ok) {
+            const data = await res.json();
+            if (data && Array.isArray(data.papers) && data.papers.length > 0) {
+              papersCatalog = normalizeAndSortPapers(data.papers);
+              papersMetaInfo = {
+                updatedAt: data.updatedAt || null,
+                source: data.source || "https://passvitian.in/papers",
+                syncMode: "snapshot",
+                proxyUsed: null
+              };
+              isPapersLoading = false;
+              renderPapersUI();
+            }
+          }
+        } catch (e) { }
+      }
+
+      const isOffline = (typeof navigator !== "undefined" && navigator.onLine === false);
+      if (isOffline) {
+        isPapersLoading = false;
+        if (!papersCatalog) {
+          papersLoadError = "You're offline and no cached question papers were found.";
+        }
+        renderPapersUI();
+        return;
+      }
+
+      const cachedAgeMs = papersMetaInfo.updatedAt ? (Date.now() - Date.parse(papersMetaInfo.updatedAt)) : Infinity;
+      if (!forceReload && papersCatalog && papersMetaInfo.syncMode === "live" && cachedAgeMs < PAPERS_LIVE_CACHE_TTL_MS) {
+        isPapersLoading = false;
+        renderPapersUI();
+        return;
+      }
+
+      if (isPapersLiveSyncing) return;
+      isPapersLiveSyncing = true;
+      setPapersRefreshButtonSpin(true);
+
+      try {
+        const liveResult = await fetchLivePapersViaProxies();
+        if (liveResult && liveResult.papers && liveResult.papers.length > 0) {
+          papersCatalog = liveResult.papers;
+          papersMetaInfo = {
+            updatedAt: new Date().toISOString(),
+            source: "https://passvitian.in/papers",
+            syncMode: "live",
+            proxyUsed: liveResult.proxyName
+          };
+          papersLoadError = null;
+          savePapersToLocalCache(papersCatalog, papersMetaInfo);
+          if (forceReload && typeof showReviewToast === "function") {
+            showReviewToast(`Synced ${papersCatalog.length} live papers via ${liveResult.proxyName}`);
+          }
+        }
+      } catch (err) {
+        if (!papersCatalog) {
+          papersLoadError = "Unable to load question papers right now.";
+        } else if (forceReload && typeof showReviewToast === "function") {
+          showReviewToast("Could not reach live proxies; showing saved papers.");
+        }
+      } finally {
+        isPapersLiveSyncing = false;
+        isPapersLoading = false;
+        setPapersRefreshButtonSpin(false);
+        renderPapersUI();
+      }
+    }
+
+    function handlePapersSearchInput(val) {
+      papersSearchQuery = String(val || "");
+      papersShowAllGroups = false;
+      const clearBtn = document.getElementById("clearPapersSearchBtn");
+      if (clearBtn) {
+        if (papersSearchQuery.trim()) clearBtn.classList.remove("hidden");
+        else clearBtn.classList.add("hidden");
+      }
+      renderPapersList();
+    }
+
+    function clearPapersSearch() {
+      papersSearchQuery = "";
+      papersShowAllGroups = false;
+      const input = document.getElementById("papersSearchInput");
+      if (input) {
+        input.value = "";
+        input.focus();
+      }
+      const clearBtn = document.getElementById("clearPapersSearchBtn");
+      if (clearBtn) clearBtn.classList.add("hidden");
+      renderPapersList();
+    }
+
+    function setPapersExamFilter(typeId) {
+      papersExamTypeFilter = typeId || "all";
+      papersShowAllGroups = false;
+      renderPapersUI();
+    }
+
+    function togglePapersMyCourses() {
+      papersOnlyMyCourses = !papersOnlyMyCourses;
+      papersShowAllGroups = false;
+      renderPapersUI();
+    }
+
+    function showAllPaperGroups() {
+      papersShowAllGroups = true;
+      renderPapersList();
+    }
+
+    function getPaperTypeStyle(paperType) {
+      const t = String(paperType || "").toUpperCase();
+      if (t === "TEE") {
+        return "bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/60";
+      }
+      if (t === "MTE") {
+        return "bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60";
+      }
+      if (t === "CAT 1" || t === "CAT 2") {
+        return "bg-blue-50 dark:bg-blue-950/60 text-brandBlue dark:text-blue-400 border border-blue-200 dark:border-blue-900/60";
+      }
+      return "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700";
+    }
+
+    function renderPapersUI() {
+      renderPapersFilters();
+      renderPapersList();
+    }
+
+    function renderPapersFilters() {
+      const bar = document.getElementById("papersFilterBar");
+      const badge = document.getElementById("papersCountBadge");
+      const list = Array.isArray(papersCatalog) ? papersCatalog : [];
+      const myCourseCodes = getCurrentStudentCourseCodeSet();
+
+      if (badge) {
+        badge.textContent = isPapersLoading ? "Loading..." : `${list.length} Papers`;
+      }
+      if (!bar) return;
+
+      const counts = { all: list.length, MTE: 0, TEE: 0, "CAT 1": 0, "CAT 2": 0 };
+      let myCourseMatches = 0;
+      list.forEach(p => {
+        const pt = String(p.paperType || "").toUpperCase();
+        if (counts[pt] !== undefined) counts[pt] += 1;
+        if (myCourseCodes.has(String(p.subjectCode || "").toUpperCase())) myCourseMatches += 1;
+      });
+
+      const examChips = [
+        { id: "all", label: "All", count: counts.all },
+        { id: "CAT 1", label: "CAT 1", count: counts["CAT 1"] },
+        { id: "CAT 2", label: "CAT 2", count: counts["CAT 2"] },
+        { id: "MTE", label: "MTE", count: counts.MTE },
+        { id: "TEE", label: "TEE", count: counts.TEE }
+      ];
+
+      let html = "";
+      if (myCourseCodes.size > 0) {
+        html += `
+          <button type="button" onclick="togglePapersMyCourses()"
+            class="px-2.5 py-1 rounded-lg text-xs font-bold transition shrink-0 flex items-center gap-1.5 ${papersOnlyMyCourses
+              ? "bg-emerald-600 text-white shadow-xs"
+              : "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100"
+            }">
+            <i class="fa-solid fa-graduation-cap text-[10px]"></i>
+            <span>My Courses (${myCourseMatches})</span>
+          </button>
+        `;
+      }
+
+      html += examChips.map(c => `
+        <button type="button" onclick="setPapersExamFilter('${c.id}')"
+          class="px-2.5 py-1 rounded-lg text-xs font-semibold transition shrink-0 flex items-center gap-1 ${papersExamTypeFilter === c.id
+            ? "bg-brandBlue text-white shadow-xs font-bold"
+            : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
+          }">
+          <span>${c.label}</span>
+          <span class="text-[10px] opacity-75">${c.count}</span>
+        </button>
+      `).join("");
+
+      bar.innerHTML = html;
+    }
+
+    function renderPapersList() {
+      const container = document.getElementById("papersListContainer");
+      if (!container) return;
+
+      if (isPapersLoading) {
+        container.innerHTML = `
+          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-8 text-center space-y-2.5">
+            <i class="fa-solid fa-spinner fa-spin text-2xl text-brandBlue"></i>
+            <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">Loading question papers archive...</p>
+          </div>
+        `;
+        return;
+      }
+
+      if (papersLoadError && (!papersCatalog || papersCatalog.length === 0)) {
+        container.innerHTML = `
+          <div class="bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-900/60 rounded-2xl p-6 text-center space-y-2.5">
+            <div class="w-10 h-10 rounded-full bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto">
+              <i class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+            <p class="text-xs font-bold text-slate-800 dark:text-slate-100">${escapeWeeklyHtml(papersLoadError)}</p>
+            <button type="button" onclick="initPapersTab(true)"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-brandBlue text-white text-xs font-bold hover:bg-brandBlueHover transition">
+              <i class="fa-solid fa-rotate text-[10px]"></i>
+              <span>Retry</span>
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      const list = Array.isArray(papersCatalog) ? papersCatalog : [];
+      const myCourseCodes = getCurrentStudentCourseCodeSet();
+      const q = papersSearchQuery.trim().toLowerCase();
+
+      const filtered = list.filter(p => {
+        const code = String(p.subjectCode || "").toUpperCase();
+        const type = String(p.paperType || "").toUpperCase();
+        if (papersOnlyMyCourses && !myCourseCodes.has(code)) return false;
+        if (papersExamTypeFilter !== "all" && type !== papersExamTypeFilter) return false;
+        if (q) {
+          const hay = `${p.subjectCode || ""} ${p.subjectName || ""} ${p.paperType || ""} ${p.paperName || ""} ${p.format || ""}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-8 text-center space-y-2">
+            <div class="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto text-slate-400">
+              <i class="fa-solid fa-file-lines text-base"></i>
+            </div>
+            <h4 class="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100">No matching papers found</h4>
+            <p class="text-xs text-slate-500 dark:text-slate-400 max-w-xs mx-auto">
+              ${papersOnlyMyCourses ? "None of the selected filters matched your registered courses. Try turning off My Courses or clearing the search." : "Try searching by another course code (e.g. CSE2001) or switching exam type."}
+            </p>
+            <div class="flex items-center justify-center gap-2 pt-1">
+              ${papersSearchQuery ? `<button type="button" onclick="clearPapersSearch()" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold text-brandBlue hover:underline">Clear Search</button>` : ""}
+              ${papersOnlyMyCourses ? `<button type="button" onclick="togglePapersMyCourses()" class="px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-xs font-bold text-emerald-700 dark:text-emerald-400">Show All Courses</button>` : ""}
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      // Group papers by subjectCode (and fallback subjectName)
+      const groupMap = new Map();
+      filtered.forEach(p => {
+        const code = String(p.subjectCode || "OTHER").toUpperCase();
+        if (!groupMap.has(code)) {
+          groupMap.set(code, {
+            code,
+            name: p.subjectName || code,
+            isMyCourse: myCourseCodes.has(code),
+            items: []
+          });
+        }
+        const g = groupMap.get(code);
+        if ((!g.name || g.name === g.code) && p.subjectName) {
+          g.name = p.subjectName;
+        }
+        g.items.push(p);
+      });
+
+      const groups = Array.from(groupMap.values()).sort((a, b) => {
+        if (a.isMyCourse !== b.isMyCourse) return a.isMyCourse ? -1 : 1;
+        return a.code.localeCompare(b.code);
+      });
+
+      const visibleGroups = papersShowAllGroups ? groups : groups.slice(0, PAPERS_INITIAL_GROUP_LIMIT);
+      const hiddenGroupCount = groups.length - visibleGroups.length;
+
+      let html = "";
+
+      html += visibleGroups.map(group => {
+        const itemsHtml = group.items.map(p => {
+          const isPdf = p.format === "pdf" || p.resourceType === "raw";
+          const fmtLabel = String(p.format || (isPdf ? "pdf" : "img")).toUpperCase();
+          const safeId = escapeWeeklyHtml(p.id);
+          const dateText = p.paperName ? escapeWeeklyHtml(p.paperName) : "Past Paper";
+          const typeClass = getPaperTypeStyle(p.paperType);
+          return `
+            <div class="flex items-center justify-between gap-2.5 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-8 h-8 rounded-lg ${isPdf ? "bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400" : "bg-blue-50 dark:bg-blue-950/60 text-brandBlue dark:text-blue-400"} flex items-center justify-center shrink-0">
+                  <i class="fa-solid ${isPdf ? "fa-file-pdf" : "fa-file-image"} text-xs"></i>
+                </div>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md ${typeClass}">
+                      ${escapeWeeklyHtml(p.paperType || "PYQ")}
+                    </span>
+                    <span class="text-[10px] font-mono font-semibold text-slate-400 dark:text-slate-500">
+                      ${escapeWeeklyHtml(fmtLabel)}
+                    </span>
+                  </div>
+                  <p class="text-xs font-semibold text-slate-700 dark:text-slate-200 truncate mt-0.5">
+                    ${dateText}
+                  </p>
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" onclick="openPaperPreviewById('${safeId}')"
+                  class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-brandBlue hover:bg-brandBlueHover text-white text-[11px] font-bold transition shadow-2xs cursor-pointer">
+                  <i class="fa-solid fa-eye text-[10px]"></i>
+                  <span>View</span>
+                </button>
+                <a href="${escapeWeeklyHtml(p.url)}" target="_blank" rel="noopener noreferrer" title="Open in new tab"
+                  class="w-7 h-7 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-brandBlue flex items-center justify-center transition">
+                  <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+                </a>
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        return `
+          <div class="bg-white dark:bg-slate-900 border ${group.isMyCourse ? "border-emerald-300 dark:border-emerald-800/80" : "border-slate-200/90 dark:border-slate-800"} rounded-2xl p-3.5 shadow-xs space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100">
+                    ${escapeWeeklyHtml(group.code)}
+                  </span>
+                  ${group.isMyCourse ? `
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 inline-flex items-center gap-1">
+                      <i class="fa-solid fa-check text-[9px]"></i> Your Course
+                    </span>
+                  ` : ""}
+                </div>
+                <h3 class="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 mt-1 leading-snug">
+                  ${escapeWeeklyHtml(group.name)}
+                </h3>
+              </div>
+              <span class="text-[10px] font-mono font-bold text-slate-400 dark:text-slate-500 shrink-0 pt-0.5">
+                ${group.items.length} ${group.items.length === 1 ? "file" : "files"}
+              </span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              ${itemsHtml}
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      if (hiddenGroupCount > 0) {
+        html += `
+          <div class="text-center pt-1">
+            <button type="button" onclick="showAllPaperGroups()"
+              class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-bold text-brandBlue dark:text-blue-400 hover:bg-slate-50 dark:hover:bg-slate-800 shadow-xs transition cursor-pointer">
+              <i class="fa-solid fa-angles-down text-[10px]"></i>
+              <span>Show ${hiddenGroupCount} more subjects</span>
+            </button>
+          </div>
+        `;
+      }
+
+      const syncDateLabel = papersMetaInfo.updatedAt
+        ? new Date(papersMetaInfo.updatedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })
+        : "";
+      const syncSourceLabel = papersMetaInfo.syncMode === "live" && papersMetaInfo.proxyUsed
+        ? `Live via ${escapeWeeklyHtml(papersMetaInfo.proxyUsed)}`
+        : "Offline snapshot";
+      html += `
+        <div class="text-center text-[10px] text-slate-400 dark:text-slate-500 pt-1 pb-2">
+          Papers archive from <a href="https://passvitian.in/papers" target="_blank" rel="noopener noreferrer" class="underline hover:text-brandBlue">PassVitian</a> · ${syncSourceLabel}${syncDateLabel ? ` (${escapeWeeklyHtml(syncDateLabel)})` : ""}
+        </div>
+      `;
+
+      container.innerHTML = html;
+    }
+
+    function openPaperPreviewById(paperId) {
+      if (!Array.isArray(papersCatalog)) return;
+      const paper = papersCatalog.find(p => String(p.id) === String(paperId));
+      if (!paper) return;
+      openPaperPreviewModal(paper);
+    }
+
+    function openPaperPreviewModal(paper) {
+      const modal = document.getElementById("paperPreviewModal");
+      if (!modal || !paper) return;
+
+      const codeEl = document.getElementById("paperPreviewCodeBadge");
+      const typeEl = document.getElementById("paperPreviewTypeBadge");
+      const dateEl = document.getElementById("paperPreviewDateLabel");
+      const titleEl = document.getElementById("paperPreviewTitle");
+      const bodyEl = document.getElementById("paperPreviewBody");
+      const openLink = document.getElementById("paperPreviewOpenLink");
+      const downloadLink = document.getElementById("paperPreviewDownloadLink");
+
+      if (codeEl) codeEl.textContent = paper.subjectCode || "PYQ";
+      if (typeEl) {
+        typeEl.textContent = paper.paperType || "PAPER";
+        typeEl.className = `text-[10px] font-bold px-2 py-0.5 rounded-full ${getPaperTypeStyle(paper.paperType)}`;
+      }
+      if (dateEl) dateEl.textContent = paper.paperName || "";
+      if (titleEl) titleEl.textContent = paper.subjectName || paper.subjectCode || "Question Paper";
+
+      const safeUrl = paper.url || "#";
+      if (openLink) openLink.href = safeUrl;
+      if (downloadLink) {
+        const downloadUrl = safeUrl.includes("/upload/")
+          ? safeUrl.replace("/upload/", "/upload/fl_attachment/")
+          : safeUrl;
+        downloadLink.href = downloadUrl;
+      }
+
+      if (bodyEl) {
+        const fmt = String(paper.format || "").toLowerCase();
+        const isPdf = fmt === "pdf" || paper.resourceType === "raw";
+        const isHeic = fmt === "heic";
+        const isOffline = (typeof navigator !== "undefined" && navigator.onLine === false);
+
+        if (isOffline) {
+          bodyEl.innerHTML = `
+            <div class="text-center p-6 space-y-2">
+              <i class="fa-solid fa-wifi text-2xl text-slate-400"></i>
+              <p class="text-xs font-bold text-slate-700 dark:text-slate-200">You're offline</p>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">Connect to the internet to load or download this file.</p>
+            </div>
+          `;
+        } else if (isHeic) {
+          bodyEl.innerHTML = `
+            <div class="text-center p-6 space-y-3">
+              <div class="w-12 h-12 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-brandBlue flex items-center justify-center mx-auto">
+                <i class="fa-solid fa-file-image text-xl"></i>
+              </div>
+              <p class="text-xs font-bold text-slate-800 dark:text-slate-100">HEIC image format</p>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400 max-w-xs mx-auto">
+                Most browsers don't preview .heic files inline. Use Open or Download below to view it.
+              </p>
+            </div>
+          `;
+        } else if (isPdf) {
+          bodyEl.innerHTML = `
+            <div class="w-full space-y-2">
+              <iframe src="${escapeWeeklyHtml(safeUrl)}" title="Question Paper PDF"
+                class="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-white"
+                style="height: 62vh; min-height: 320px;"></iframe>
+              <p class="text-[10px] text-center text-slate-400 dark:text-slate-500">
+                If the PDF preview doesn't render on your mobile browser, tap <strong>Open</strong> or <strong>Download</strong> below.
+              </p>
+            </div>
+          `;
+        } else {
+          bodyEl.innerHTML = `
+            <img src="${escapeWeeklyHtml(safeUrl)}" alt="${escapeWeeklyHtml(paper.subjectName || "Question Paper")}"
+              class="rounded-xl shadow-xs mx-auto"
+              style="max-height: 65vh; max-width: 100%; object-fit: contain;" />
+          `;
+        }
+      }
+
+      modal.classList.remove("hidden");
+      document.body.classList.add("overflow-hidden");
+    }
+
+    function closePaperPreviewModal() {
+      const modal = document.getElementById("paperPreviewModal");
+      if (!modal) return;
+      modal.classList.add("hidden");
+      document.body.classList.remove("overflow-hidden");
+      const bodyEl = document.getElementById("paperPreviewBody");
+      if (bodyEl) bodyEl.innerHTML = "";
+    }
+
+    function handlePaperModalBackdropClick(event) {
+      if (event && event.target && event.target.id === "paperPreviewModal") {
+        closePaperPreviewModal();
+      }
+    }
+
 
     function updateThemeToggleIcon() {
       const isDark = document.documentElement.classList.contains("dark");
@@ -18528,6 +19334,8 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
           switchTab("calendar");
         } else if (hash === "teacher-review" || hash === "teacher_review" || hash === "teachers" || hash === "teacher" || requestedTab === "teacher") {
           switchTab("teacher");
+        } else if (hash === "papers" || hash === "paper" || hash === "pyq" || hash === "pyqs" || requestedTab === "papers") {
+          switchTab("papers");
         } else if (hash === "individual" || requestedTab === "individual") {
           switchTab("individual");
         } else if (hash === "squad" || requestedTab === "master") {
@@ -18568,12 +19376,15 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
         } else if (activeTab === "teacher") {
           initFirebaseReviews();
           renderTeacherFinder();
+        } else if (activeTab === "papers") {
+          initPapersTab();
         }
       } else {
         if (activeTab === "mess") renderMessMenuUI();
         else if (activeTab === "paylater") renderPayLaterUI();
         else if (activeTab === "parcel") renderParcelHelper();
         else if (activeTab === "teacher") renderTeacherFinder();
+        else if (activeTab === "papers") renderPapersUI();
       }
       const trackerModal = document.getElementById("userTrackerModal");
       if (trackerModal && !trackerModal.classList.contains("hidden") && typeof renderUserTrackerUI === "function") {

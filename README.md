@@ -246,7 +246,8 @@ A layered security system prevents unauthorised access to private squad data.
 
 ```text
 .
-├── index.html                 # Main application (all 6 tabs, modals, and inline JS)
+├── index.html                 # Main application (all tabs, modals, and inline JS)
+├── papers.json                # Synced PassVitian PYQ archive index (via scripts/sync-papers.js)
 ├── manifest.json              # PWA manifest (light theme)
 ├── manifest-dark.json         # PWA manifest (dark theme)
 ├── sw.js                      # Service worker: caching, push, notification click
@@ -261,7 +262,8 @@ A layered security system prevents unauthorised access to private squad data.
 │   ├── teacher_review.js      # Review submission and display logic
 │   └── README.md              # Teacher review module documentation
 ├── scripts/
-│   └── delete-anonymous-users.js  # Firebase Admin utility
+│   ├── delete-anonymous-users.js  # Firebase Admin utility
+│   └── sync-papers.js         # Syncs PassVitian question papers index into papers.json
 ├── vendor/
 │   ├── tailwind.css           # Pre-compiled Tailwind build
 │   ├── firebase/              # Vendored Firebase compat SDKs
