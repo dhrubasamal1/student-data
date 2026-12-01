@@ -299,9 +299,6 @@
             <h1 class="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white truncate leading-none">
               Campus Saathi
             </h1>
-            <p class="text-[10px] font-semibold text-slate-400 dark:text-slate-500 mt-0.5 truncate">
-              VIT Bhopal · Teachers, PYQs &amp; Mess
-            </p>
           </div>
           <span id="offlineStatusPill"
             class="hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/70 shrink-0">
@@ -6062,7 +6059,7 @@ _Shared via Campus Saathi_`;
     const PAPERS_MODERATION_CACHE_KEY = "vitb_papers_moderation_v1";
     const PAPERS_REPORTED_LOCAL_KEY = "vitb_public_reported_papers_v1";
     const PAPERS_MODERATION_DOC_PATH = { collection: "teacher_reviews", doc: "papers_moderation" };
-    const PAPERS_MODERATION_TTL_MS = 10 * 60 * 1000;
+    const PAPERS_MODERATION_TTL_MS = 60 * 1000;
     const PAPERS_LIVE_SOURCE_URL = "https://passvitian.in/api/list-papers";
     const PAPERS_SIGN_UPLOAD_URL = "https://passvitian.in/api/sign-upload";
     const PAPERS_LIVE_CACHE_TTL_MS = 10 * 60 * 1000;
@@ -6112,6 +6109,7 @@ _Shared via Campus Saathi_`;
     let papersModerationState = { hidden: {}, reports: {}, lastUpdated: 0, fetchedAt: 0 };
     let hiddenPaperLookupSet = new Set();
     let locallyReportedPaperKeys = new Set();
+    let hasSyncedPapersModerationRemote = false;
     let isPapersModerationFetching = false;
     let currentPreviewPaper = null;
     let isPapersLoading = false;
@@ -6187,6 +6185,25 @@ _Shared via Campus Saathi_`;
       } catch (e) { }
     }
 
+    function saveLocallyReportedPaperKeys() {
+      try {
+        localStorage.setItem(PAPERS_REPORTED_LOCAL_KEY, JSON.stringify(Array.from(locallyReportedPaperKeys).slice(-200)));
+      } catch (e) { }
+    }
+
+    function reconcileLocallyReportedKeys() {
+      if (!hasSyncedPapersModerationRemote) return;
+      const reportsMap = (papersModerationState && papersModerationState.reports) ? papersModerationState.reports : {};
+      let changed = false;
+      Array.from(locallyReportedPaperKeys).forEach((k) => {
+        if (!Object.prototype.hasOwnProperty.call(reportsMap, k)) {
+          locallyReportedPaperKeys.delete(k);
+          changed = true;
+        }
+      });
+      if (changed) saveLocallyReportedPaperKeys();
+    }
+
     loadModerationFromLocalCache();
 
     async function fetchPapersModeration(force = false) {
@@ -6199,26 +6216,41 @@ _Shared via Campus Saathi_`;
 
       if (typeof navigator !== "undefined" && navigator.onLine === false) return papersModerationState;
       const firestore = getDb();
-      if (!firestore) return papersModerationState;
 
       isPapersModerationFetching = true;
       try {
-        await ensureAnonymousAuth();
-        const docSnap = await firestore
-          .collection(PAPERS_MODERATION_DOC_PATH.collection)
-          .doc(PAPERS_MODERATION_DOC_PATH.doc)
-          .get();
+        let data = null;
+        if (firestore) {
+          try {
+            await ensureAnonymousAuth();
+            const docSnap = await firestore
+              .collection(PAPERS_MODERATION_DOC_PATH.collection)
+              .doc(PAPERS_MODERATION_DOC_PATH.doc)
+              .get({ source: force ? "server" : "default" });
+            data = (docSnap && docSnap.exists && docSnap.data()) ? docSnap.data() : {};
+          } catch (sdkErr) {
+            const restDoc = await fetchTeacherReviewsDocRest(PAPERS_MODERATION_DOC_PATH.doc);
+            data = restDoc.exists ? (restDoc.data || {}) : {};
+          }
+        } else {
+          const restDoc = await fetchTeacherReviewsDocRest(PAPERS_MODERATION_DOC_PATH.doc);
+          data = restDoc.exists ? (restDoc.data || {}) : {};
+        }
 
-        const data = (docSnap && docSnap.exists && docSnap.data()) ? docSnap.data() : {};
-        papersModerationState = {
-          hidden: (data.hidden && typeof data.hidden === "object") ? data.hidden : {},
-          reports: (data.reports && typeof data.reports === "object") ? data.reports : {},
-          lastUpdated: Number(data.lastUpdated || 0),
-          fetchedAt: Date.now()
-        };
-        rebuildHiddenPaperLookupSet();
-        saveModerationToLocalCache();
-        if (activeTab === "papers") renderPapersUI();
+        if (data && typeof data === "object") {
+          papersModerationState = {
+            hidden: (data.hidden && typeof data.hidden === "object") ? data.hidden : {},
+            reports: (data.reports && typeof data.reports === "object") ? data.reports : {},
+            lastUpdated: Number(data.lastUpdated || 0),
+            fetchedAt: Date.now()
+          };
+          hasSyncedPapersModerationRemote = true;
+          rebuildHiddenPaperLookupSet();
+          reconcileLocallyReportedKeys();
+          saveModerationToLocalCache();
+          if (activeTab === "papers") renderPapersUI();
+          if (currentPreviewPaper) updatePaperPreviewReportControl(currentPreviewPaper);
+        }
       } catch (e) {
         console.warn("Papers moderation read notice:", e);
       } finally {
@@ -6756,6 +6788,9 @@ _Shared via Campus Saathi_`;
       updatePaperPreviewReportControl(paper);
       modal.classList.remove("hidden");
       document.body.classList.add("overflow-hidden");
+      if (typeof navigator === "undefined" || navigator.onLine !== false) {
+        fetchPapersModeration(true).catch(() => {});
+      }
     }
 
     function closePaperPreviewModal() {
@@ -6775,7 +6810,14 @@ _Shared via Campus Saathi_`;
     function hasCurrentUserReportedPaper(paper) {
       if (!paper) return false;
       const key = getPaperModerationKey(paper);
-      return locallyReportedPaperKeys.has(key);
+      if (!locallyReportedPaperKeys.has(key)) return false;
+      const reportsMap = (papersModerationState && papersModerationState.reports) ? papersModerationState.reports : {};
+      if (hasSyncedPapersModerationRemote && !Object.prototype.hasOwnProperty.call(reportsMap, key)) {
+        locallyReportedPaperKeys.delete(key);
+        saveLocallyReportedPaperKeys();
+        return false;
+      }
+      return true;
     }
 
     function updatePaperPreviewReportControl(paper) {
@@ -6862,10 +6904,19 @@ _Shared via Campus Saathi_`;
           }, { merge: true });
         }
 
+        papersModerationState.reports = papersModerationState.reports || {};
+        const prevEntry = papersModerationState.reports[key] || {};
+        const prevReporters = Array.isArray(prevEntry.reportedBy) ? prevEntry.reportedBy : [];
+        papersModerationState.reports[key] = {
+          ...baseMeta,
+          reportCount: Number(prevEntry.reportCount || 0) + 1,
+          reportedBy: prevReporters.includes(reporterLabel) ? prevReporters : [...prevReporters, reporterLabel]
+        };
+        papersModerationState.lastUpdated = now;
+        saveModerationToLocalCache();
+
         locallyReportedPaperKeys.add(key);
-        try {
-          localStorage.setItem(PAPERS_REPORTED_LOCAL_KEY, JSON.stringify(Array.from(locallyReportedPaperKeys).slice(-200)));
-        } catch (e) { }
+        saveLocallyReportedPaperKeys();
 
         updatePaperPreviewReportControl(paper);
         showReviewToast("🚩 Paper reported for review.");
