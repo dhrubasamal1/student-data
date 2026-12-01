@@ -15424,23 +15424,6 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
         `;
       }
 
-      const syncDateLabel = papersMetaInfo.updatedAt
-        ? (() => {
-            const d = new Date(papersMetaInfo.updatedAt);
-            const dd = String(d.getDate()).padStart(2, "0");
-            const mm = PAPER_MONTH_SHORT[d.getMonth()] || "";
-            return `${dd} ${mm} ${d.getFullYear()}`;
-          })()
-        : "";
-      const syncSourceLabel = papersMetaInfo.syncMode === "live" && papersMetaInfo.proxyUsed
-        ? `Live via ${escapeWeeklyHtml(papersMetaInfo.proxyUsed)}`
-        : "Offline snapshot";
-      html += `
-        <div class="text-center text-[10px] text-slate-400 dark:text-slate-500 pt-1 pb-2">
-          Papers archive from <a href="https://passvitian.in/papers" target="_blank" rel="noopener noreferrer" class="underline hover:text-brandBlue">PassVitian</a> · ${syncSourceLabel}${syncDateLabel ? ` (${escapeWeeklyHtml(syncDateLabel)})` : ""}
-        </div>
-      `;
-
       container.innerHTML = html;
     }
 
