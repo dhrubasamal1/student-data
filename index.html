@@ -322,23 +322,23 @@
       </div>
     </header>
 
-    <!-- 2. MAIN NAVIGATION TABS (TEACHERS, PAPERS & MESS) -->
+    <!-- 2. MAIN NAVIGATION TABS (MESS MENU, PAPERS & TEACHER REVIEWS) -->
     <div class="flex justify-center mb-4">
       <div id="navTabList"
         class="relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-full p-1 shadow-sm inline-flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full"
         role="tablist">
         <span id="navTabActivePill" aria-hidden="true" class="hidden"></span>
-        <button onclick="switchTab('teacher')" id="tabBtn-teacher" role="tab" aria-selected="true"
+        <button onclick="switchTab('mess')" id="tabBtn-mess" role="tab" aria-selected="true"
           class="tab-btn tab-btn-active px-4 py-1.5 rounded-full text-xs font-semibold text-white shrink-0">
-          Teachers
+          Mess Menu
         </button>
         <button onclick="switchTab('papers')" id="tabBtn-papers" role="tab" aria-selected="false"
           class="tab-btn px-4 py-1.5 rounded-full text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 shrink-0">
           Papers
         </button>
-        <button onclick="switchTab('mess')" id="tabBtn-mess" role="tab" aria-selected="false"
+        <button onclick="switchTab('teacher')" id="tabBtn-teacher" role="tab" aria-selected="false"
           class="tab-btn px-4 py-1.5 rounded-full text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 shrink-0">
-          Mess Menu
+          Teacher Reviews
         </button>
       </div>
     </div>
@@ -347,63 +347,10 @@
     <div id="swipeTabViewport" class="swipe-tabs-viewport flex-1 flex flex-col -mx-2 px-2">
 
       <!-- =================================================================== -->
-      <!-- TAB 1: TEACHER FINDER & ANONYMOUS REVIEWS                           -->
+      <!-- TAB 1: MESS MENU (CAMPUS HOSTEL DINING COMPANION)                   -->
       <!-- =================================================================== -->
-      <main id="tabPanel-teacher" class="space-y-3.5 flex-1">
-        <div class="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-xs space-y-2.5">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center gap-2">
-              <i class="fa-solid fa-chalkboard-user text-brandBlue text-sm"></i>
-              <h2 class="text-sm font-bold text-slate-900 dark:text-slate-100">
-                Teachers Directory
-              </h2>
-            </div>
-            <span id="teacherCountBadge"
-              class="text-[10px] font-mono font-bold text-brandBlue bg-blue-50 dark:bg-blue-950/60 border border-blue-100 dark:border-blue-900/60 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1.5">
-              Loading...
-            </span>
-          </div>
-
-          <div class="relative">
-            <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-brandBlue dark:text-blue-400">
-              <i class="fa-solid fa-magnifying-glass text-sm"></i>
-            </div>
-            <input type="text" id="teacherSearchInput"
-              placeholder="Search teacher, cabin (e.g. A-401), course, or phone..."
-              oninput="handleTeacherSearchInput(this.value)"
-              class="w-full h-11 pl-10 pr-9 rounded-xl bg-slate-50 hover:bg-slate-100/70 focus:bg-white dark:bg-slate-800 dark:hover:bg-slate-800/90 dark:focus:bg-slate-800 border-2 border-slate-200 dark:border-slate-700 focus:border-brandBlue dark:focus:border-blue-500 text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 text-xs sm:text-sm font-semibold focus:outline-none transition shadow-2xs focus:shadow-xs"
-              autocomplete="off" />
-            <button type="button" id="clearTeacherSearchBtn" onclick="clearTeacherSearch()"
-              class="hidden absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-              title="Clear search">
-              <i class="fa-solid fa-circle-xmark text-sm"></i>
-            </button>
-          </div>
-
-          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-0.5 text-[11px]">
-            <span class="text-slate-400 dark:text-slate-500 font-medium shrink-0">Try:</span>
-            <button type="button" onclick="quickFillTeacherSearch('Kannan')"
-              class="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-blue-50 dark:bg-slate-800 dark:hover:bg-blue-950/40 text-slate-600 dark:text-slate-300 hover:text-brandBlue border border-slate-200/80 dark:border-slate-700 font-medium transition shrink-0 active:scale-95">
-              Kannan
-            </button>
-            <button type="button" onclick="quickFillTeacherSearch('Vinod')"
-              class="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-blue-50 dark:bg-slate-800 dark:hover:bg-blue-950/40 text-slate-600 dark:text-slate-300 hover:text-brandBlue border border-slate-200/80 dark:border-slate-700 font-medium transition shrink-0 active:scale-95">
-              Vinod
-            </button>
-            <button type="button" onclick="quickFillTeacherSearch('Arindam')"
-              class="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-blue-50 dark:bg-slate-800 dark:hover:bg-blue-950/40 text-slate-600 dark:text-slate-300 hover:text-brandBlue border border-slate-200/80 dark:border-slate-700 font-medium transition shrink-0 active:scale-95">
-              Arindam
-            </button>
-            <button type="button" onclick="quickFillTeacherSearch('A-401')"
-              class="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-blue-50 dark:bg-slate-800 dark:hover:bg-blue-950/40 text-slate-600 dark:text-slate-300 hover:text-brandBlue border border-slate-200/80 dark:border-slate-700 font-medium transition shrink-0 active:scale-95">
-              Cabin A-401
-            </button>
-          </div>
-        </div>
-
-        <div id="teacherSearchResults" class="space-y-3">
-          <!-- Populated dynamically by renderTeacherFinder() -->
-        </div>
+      <main id="tabPanel-mess" class="space-y-4 flex-1">
+        <!-- Injected dynamically by renderMessMenuUI() -->
       </main>
 
       <!-- =================================================================== -->
@@ -462,10 +409,63 @@
       </main>
 
       <!-- =================================================================== -->
-      <!-- TAB 3: MESS MENU (CAMPUS HOSTEL DINING COMPANION)                   -->
+      <!-- TAB 3: TEACHER FINDER & ANONYMOUS REVIEWS                           -->
       <!-- =================================================================== -->
-      <main id="tabPanel-mess" class="hidden space-y-4 flex-1">
-        <!-- Injected dynamically by renderMessMenuUI() -->
+      <main id="tabPanel-teacher" class="hidden space-y-3.5 flex-1">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-xs space-y-2.5">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <i class="fa-solid fa-chalkboard-user text-brandBlue text-sm"></i>
+              <h2 class="text-sm font-bold text-slate-900 dark:text-slate-100">
+                Teachers Directory
+              </h2>
+            </div>
+            <span id="teacherCountBadge"
+              class="text-[10px] font-mono font-bold text-brandBlue bg-blue-50 dark:bg-blue-950/60 border border-blue-100 dark:border-blue-900/60 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1.5">
+              Loading...
+            </span>
+          </div>
+
+          <div class="relative">
+            <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-brandBlue dark:text-blue-400">
+              <i class="fa-solid fa-magnifying-glass text-sm"></i>
+            </div>
+            <input type="text" id="teacherSearchInput"
+              placeholder="Search teacher, cabin (e.g. A-401), course, or phone..."
+              oninput="handleTeacherSearchInput(this.value)"
+              class="w-full h-11 pl-10 pr-9 rounded-xl bg-slate-50 hover:bg-slate-100/70 focus:bg-white dark:bg-slate-800 dark:hover:bg-slate-800/90 dark:focus:bg-slate-800 border-2 border-slate-200 dark:border-slate-700 focus:border-brandBlue dark:focus:border-blue-500 text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 text-xs sm:text-sm font-semibold focus:outline-none transition shadow-2xs focus:shadow-xs"
+              autocomplete="off" />
+            <button type="button" id="clearTeacherSearchBtn" onclick="clearTeacherSearch()"
+              class="hidden absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+              title="Clear search">
+              <i class="fa-solid fa-circle-xmark text-sm"></i>
+            </button>
+          </div>
+
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-0.5 text-[11px]">
+            <span class="text-slate-400 dark:text-slate-500 font-medium shrink-0">Try:</span>
+            <button type="button" onclick="quickFillTeacherSearch('Kannan')"
+              class="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-blue-50 dark:bg-slate-800 dark:hover:bg-blue-950/40 text-slate-600 dark:text-slate-300 hover:text-brandBlue border border-slate-200/80 dark:border-slate-700 font-medium transition shrink-0 active:scale-95">
+              Kannan
+            </button>
+            <button type="button" onclick="quickFillTeacherSearch('Vinod')"
+              class="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-blue-50 dark:bg-slate-800 dark:hover:bg-blue-950/40 text-slate-600 dark:text-slate-300 hover:text-brandBlue border border-slate-200/80 dark:border-slate-700 font-medium transition shrink-0 active:scale-95">
+              Vinod
+            </button>
+            <button type="button" onclick="quickFillTeacherSearch('Arindam')"
+              class="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-blue-50 dark:bg-slate-800 dark:hover:bg-blue-950/40 text-slate-600 dark:text-slate-300 hover:text-brandBlue border border-slate-200/80 dark:border-slate-700 font-medium transition shrink-0 active:scale-95">
+              Arindam
+            </button>
+            <button type="button" onclick="quickFillTeacherSearch('A-401')"
+              class="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-blue-50 dark:bg-slate-800 dark:hover:bg-blue-950/40 text-slate-600 dark:text-slate-300 hover:text-brandBlue border border-slate-200/80 dark:border-slate-700 font-medium transition shrink-0 active:scale-95">
+              Cabin A-401
+            </button>
+          </div>
+        </div>
+
+        <div id="teacherSearchResults" class="space-y-3">
+          <!-- Populated dynamically by renderTeacherFinder() -->
+        </div>
       </main>
 
     </div><!-- /#swipeTabViewport -->
@@ -1042,9 +1042,6 @@
 
       return authReadyPromise;
     }
-
-    getDb();
-    ensureAnonymousAuth().catch(() => {});
 
     /**
      * ========================================================================
@@ -4054,8 +4051,8 @@
      * NAVIGATION, TABS & SWIPE GESTURES
      * ========================================================================
      */
-    const MAIN_TAB_ORDER = ["teacher", "papers", "mess"];
-    let activeTab = "teacher";
+    const MAIN_TAB_ORDER = ["mess", "papers", "teacher"];
+    let activeTab = "mess";
     let hasInitializedTabAnimation = false;
     let navTabListScrollAnimId = null;
 
@@ -4115,7 +4112,7 @@
     }
 
     function switchTab(tabId, options) {
-      if (!MAIN_TAB_ORDER.includes(tabId)) tabId = "teacher";
+      if (!MAIN_TAB_ORDER.includes(tabId)) tabId = "mess";
       const fromSwipe = Boolean(options && options.fromSwipe);
       const wasInitialized = hasInitializedTabAnimation;
       activeTab = tabId;
@@ -6198,26 +6195,22 @@ _Shared via Campus Saathi_`;
       }
 
       if (typeof navigator !== "undefined" && navigator.onLine === false) return papersModerationState;
-      const firestore = getDb();
 
       isPapersModerationFetching = true;
       try {
         let data = null;
-        if (firestore) {
-          try {
-            await ensureAnonymousAuth();
-            const docSnap = await firestore
-              .collection(PAPERS_MODERATION_DOC_PATH.collection)
-              .doc(PAPERS_MODERATION_DOC_PATH.doc)
-              .get({ source: force ? "server" : "default" });
-            data = (docSnap && docSnap.exists && docSnap.data()) ? docSnap.data() : {};
-          } catch (sdkErr) {
-            const restDoc = await fetchTeacherReviewsDocRest(PAPERS_MODERATION_DOC_PATH.doc);
-            data = restDoc.exists ? (restDoc.data || {}) : {};
-          }
-        } else {
+        try {
           const restDoc = await fetchTeacherReviewsDocRest(PAPERS_MODERATION_DOC_PATH.doc);
           data = restDoc.exists ? (restDoc.data || {}) : {};
+        } catch (restErr) {
+          const firestore = getDb();
+          if (!firestore) throw restErr;
+          await ensureAnonymousAuth();
+          const docSnap = await firestore
+            .collection(PAPERS_MODERATION_DOC_PATH.collection)
+            .doc(PAPERS_MODERATION_DOC_PATH.doc)
+            .get({ source: force ? "server" : "default" });
+          data = (docSnap && docSnap.exists && docSnap.data()) ? docSnap.data() : {};
         }
 
         if (data && typeof data === "object") {
@@ -7333,13 +7326,13 @@ _Shared via Campus Saathi_`;
         const requestedTab = (urlParams.get("tab") || "").toLowerCase().trim();
         if (hash === "papers" || hash === "paper" || hash === "pyq" || hash === "pyqs" || requestedTab === "papers") {
           switchTab("papers");
-        } else if (hash === "mess" || hash === "mess-menu" || requestedTab === "mess") {
-          switchTab("mess");
-        } else {
+        } else if (hash === "teacher" || hash === "teachers" || hash === "teacher-review" || hash === "teacher_review" || requestedTab === "teacher" || requestedTab === "teachers") {
           switchTab("teacher");
+        } else {
+          switchTab("mess");
         }
       } catch (e) {
-        switchTab("teacher");
+        switchTab("mess");
       }
     }
 

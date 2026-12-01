@@ -49,10 +49,10 @@
   ],
   "shortcuts": [
     {
-      "name": "Teachers Directory",
-      "short_name": "Teachers",
-      "description": "Search faculty details and anonymous student reviews",
-      "url": "./?tab=teacher",
+      "name": "Hostel Mess Menu",
+      "short_name": "Mess Menu",
+      "description": "Check today's breakfast, lunch, snacks, and dinner schedule",
+      "url": "./?tab=mess",
       "icons": [
         {
           "src": "icons/icon-192.png",
@@ -73,10 +73,10 @@
       ]
     },
     {
-      "name": "Hostel Mess Menu",
-      "short_name": "Mess Menu",
-      "description": "Check today's breakfast, lunch, snacks, and dinner schedule",
-      "url": "./?tab=mess",
+      "name": "Teacher Reviews",
+      "short_name": "Teacher Reviews",
+      "description": "Search faculty details and anonymous student reviews",
+      "url": "./?tab=teacher",
       "icons": [
         {
           "src": "icons/icon-192.png",
