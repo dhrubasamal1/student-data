@@ -45,13 +45,14 @@ service cloud.firestore {
 
     // 4. Shared Public Teacher Reviews Chunks (all_reviews, all_reviews_1, ...)
     match /teacher_reviews/all_reviews {
-      allow read, write: if request.auth != null;
+      allow read: if true;
+      allow write: if request.auth != null;
     }
 
     // 5. Shared Paper Moderation Document (single doc)
-    // Public authenticated users can read and report bad papers; only authorized squad admins can modify 'hidden'.
+    // Anyone can read moderation state; authenticated users can report bad papers; only authorized squad admins can modify 'hidden'.
     match /teacher_reviews/papers_moderation {
-      allow read: if request.auth != null;
+      allow read: if true;
       allow create: if isAuthorizedStudent() || (
         request.auth != null && !('hidden' in request.resource.data)
       );
@@ -63,9 +64,10 @@ service cloud.firestore {
     }
 
     // 6. All other /teacher_reviews docs:
-    // Allow public reads/writes on sharded review chunks (all_reviews_N), keep private squad docs locked!
+    // Allow public reads & authenticated writes on sharded review chunks (all_reviews_N), keep private squad docs locked!
     match /teacher_reviews/{docId} {
-      allow read, write: if isAuthorizedStudent() || (
+      allow read: if isAuthorizedStudent() || docId.matches('^all_reviews_[0-9]+$');
+      allow write: if isAuthorizedStudent() || (
         request.auth != null && docId.matches('^all_reviews_[0-9]+$')
       );
     }

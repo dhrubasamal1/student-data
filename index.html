@@ -5,8 +5,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport"
     content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Campus Saathi — Teachers &amp; Papers | VIT Bhopal</title>
-  <meta name="description" content="VIT Bhopal Teacher Directory, anonymous faculty reviews, and previous semester question papers (CAT 1, CAT 2, MTE, TEE)." />
+  <title>Campus Saathi — Teachers, Papers &amp; Mess | VIT Bhopal</title>
+  <meta name="description" content="VIT Bhopal Teacher Directory, anonymous faculty reviews, previous semester question papers (CAT 1, CAT 2, MTE, TEE), and daily hostel mess menu." />
 
   <!-- PWA & Mobile Web App Meta -->
   <link rel="manifest" href="manifest.json" />
@@ -300,7 +300,7 @@
               Campus Saathi
             </h1>
             <p class="text-[10px] font-semibold text-slate-400 dark:text-slate-500 mt-0.5 truncate">
-              VIT Bhopal · Teachers &amp; PYQs
+              VIT Bhopal · Teachers, PYQs &amp; Mess
             </p>
           </div>
           <span id="offlineStatusPill"
@@ -325,7 +325,7 @@
       </div>
     </header>
 
-    <!-- 2. MAIN NAVIGATION TABS (TEACHERS & PAPERS) -->
+    <!-- 2. MAIN NAVIGATION TABS (TEACHERS, PAPERS & MESS) -->
     <div class="flex justify-center mb-4">
       <div id="navTabList"
         class="relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-full p-1 shadow-sm inline-flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full"
@@ -338,6 +338,10 @@
         <button onclick="switchTab('papers')" id="tabBtn-papers" role="tab" aria-selected="false"
           class="tab-btn px-4 py-1.5 rounded-full text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 shrink-0">
           Papers
+        </button>
+        <button onclick="switchTab('mess')" id="tabBtn-mess" role="tab" aria-selected="false"
+          class="tab-btn px-4 py-1.5 rounded-full text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 shrink-0">
+          Mess Menu
         </button>
       </div>
     </div>
@@ -460,12 +464,19 @@
         </div>
       </main>
 
+      <!-- =================================================================== -->
+      <!-- TAB 3: MESS MENU (CAMPUS HOSTEL DINING COMPANION)                   -->
+      <!-- =================================================================== -->
+      <main id="tabPanel-mess" class="hidden space-y-4 flex-1">
+        <!-- Injected dynamically by renderMessMenuUI() -->
+      </main>
+
     </div><!-- /#swipeTabViewport -->
 
     <!-- Footer -->
     <footer class="mt-8 text-center text-[11px] text-slate-400 dark:text-slate-500 space-y-1.5 pb-6">
       <div class="flex items-center justify-center gap-2">
-        <span>VIT Bhopal Public Directory &amp; PYQs</span>
+        <span>VIT Bhopal Public Directory, PYQs &amp; Mess</span>
         <span>•</span>
         <button id="footerInstallBtn" onclick="handleInstallAppClick()"
           class="inline-flex items-center gap-1 text-brandBlue dark:text-blue-400 font-semibold hover:underline">
@@ -858,6 +869,45 @@
             </button>
           </div>
         </form>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MESS SELECTION MODAL                                                  -->
+    <!-- ===================================================================== -->
+    <div id="messSelectorModal"
+      class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 fluid-modal-backdrop">
+      <div
+        class="fluid-modal-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl w-full max-w-md p-5 shadow-2xl space-y-4">
+
+        <!-- Modal Header -->
+        <div class="flex items-start justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
+          <div class="flex items-center gap-3">
+            <div
+              class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-amber-500 to-orange-600 text-white flex items-center justify-center text-lg font-bold shadow-xs shrink-0">
+              <i class="fa-solid fa-utensils"></i>
+            </div>
+            <div>
+              <h3 class="text-base font-black text-slate-900 dark:text-white">Choose Your Mess</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Select your hostel mess caterer to see today's menu</p>
+            </div>
+          </div>
+          <button onclick="closeMessSelectorModal()" aria-label="Close Modal"
+            class="w-7 h-7 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+            <i class="fa-solid fa-xmark text-xs"></i>
+          </button>
+        </div>
+
+        <!-- Mess List Grid -->
+        <div id="messSelectorGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-72 overflow-y-auto no-scrollbar py-0.5">
+          <!-- Populated dynamically by renderMessSelectorList() -->
+        </div>
+
+        <div class="pt-2 border-t border-slate-100 dark:border-slate-800 text-center">
+          <p class="text-[11px] text-slate-400 dark:text-slate-500">
+            You can switch your mess anytime using the "Switch" button on the Mess tab.
+          </p>
+        </div>
       </div>
     </div>
 
@@ -3931,12 +3981,78 @@
         .replace(/"/g, "&quot;");
     }
 
+    function getISTTime() {
+      const now = new Date();
+      try {
+        const istString = now.toLocaleString("en-US", { timeZone: "Asia/Kolkata" });
+        const istDate = new Date(istString);
+        const jsDay = istDate.getDay();
+        const hours = istDate.getHours();
+        const minutes = istDate.getMinutes();
+        const dateStr = `${istDate.getFullYear()}-${String(istDate.getMonth() + 1).padStart(2, "0")}-${String(istDate.getDate()).padStart(2, "0")}`;
+        return { jsDay, hours, minutes, currentMins: hours * 60 + minutes, dateStr };
+      } catch (e) {
+        const utcMs = now.getTime() + (now.getTimezoneOffset() * 60000);
+        const istDate = new Date(utcMs + (5.5 * 3600000));
+        const jsDay = istDate.getDay();
+        const hours = istDate.getHours();
+        const minutes = istDate.getMinutes();
+        const dateStr = `${istDate.getFullYear()}-${String(istDate.getMonth() + 1).padStart(2, "0")}-${String(istDate.getDate()).padStart(2, "0")}`;
+        return { jsDay, hours, minutes, currentMins: hours * 60 + minutes, dateStr };
+      }
+    }
+
     function getTodayDateStr() {
-      const d = new Date();
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, "0");
-      const da = String(d.getDate()).padStart(2, "0");
-      return `${y}-${m}-${da}`;
+      return getISTTime().dateStr;
+    }
+
+    function buildPreviousSlotsToggleHtml(opts) {
+      const completedCount = Number(opts.completedCount || 0);
+      if (!opts.isActive || completedCount <= 0) {
+        return { barHtml: "", emptyHtml: "" };
+      }
+
+      const isExpanded = Boolean(opts.isExpanded);
+      const remainingCount = Number(opts.remainingCount || 0);
+      const itemLabel = opts.itemLabel || "slot";
+      const countText = completedCount === 1 ? `1 ${itemLabel}` : `${completedCount} ${itemLabel}s`;
+
+      if (remainingCount === 0 && !isExpanded) {
+        return {
+          barHtml: "",
+          emptyHtml: `
+            <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-6 text-center space-y-2.5 shadow-2xs">
+              <div class="w-10 h-10 rounded-2xl bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-base mx-auto">
+                <i class="fa-solid fa-circle-check"></i>
+              </div>
+              <div class="space-y-0.5">
+                <p class="text-xs font-bold text-slate-900 dark:text-slate-100">${opts.emptyTitle || 'All completed for today!'}</p>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400">${countText} already completed today.</p>
+              </div>
+              <button type="button" onclick="${opts.toggleFnName}()"
+                class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 text-xs font-bold transition shadow-2xs active:scale-95 cursor-pointer">
+                <i class="fa-solid fa-clock-rotate-left text-[11px] text-brandBlue"></i>
+                <span>Show Previous</span>
+                <span class="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700">${completedCount}</span>
+              </button>
+            </div>
+          `
+        };
+      }
+
+      return {
+        barHtml: `
+          <div class="flex items-center px-0.5">
+            <button type="button" onclick="${opts.toggleFnName}()"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/90 dark:border-slate-800 text-xs font-bold transition shadow-2xs active:scale-95 cursor-pointer">
+              <i class="fa-solid ${isExpanded ? 'fa-chevron-up text-slate-400' : 'fa-clock-rotate-left text-brandBlue'} text-[11px]"></i>
+              <span>${isExpanded ? 'Hide Previous' : 'Show Previous'}</span>
+              <span class="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold ${isExpanded ? 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300' : 'bg-blue-50 dark:bg-blue-950/60 text-brandBlue dark:text-blue-400 border border-blue-200/70 dark:border-blue-800/60'}">${completedCount}</span>
+            </button>
+          </div>
+        `,
+        emptyHtml: ""
+      };
     }
 
     /**
@@ -3944,7 +4060,7 @@
      * NAVIGATION, TABS & SWIPE GESTURES
      * ========================================================================
      */
-    const MAIN_TAB_ORDER = ["teacher", "papers"];
+    const MAIN_TAB_ORDER = ["teacher", "papers", "mess"];
     let activeTab = "teacher";
     let hasInitializedTabAnimation = false;
     let navTabListScrollAnimId = null;
@@ -4040,7 +4156,7 @@
       }
 
       try {
-        const hashMapping = { teacher: "#teachers", papers: "#papers" };
+        const hashMapping = { teacher: "#teachers", papers: "#papers", mess: "#mess" };
         if (hashMapping[tabId] && window.location.hash !== hashMapping[tabId]) {
           if (window.history && window.history.replaceState) {
             window.history.replaceState(null, "", hashMapping[tabId]);
@@ -4053,6 +4169,9 @@
         renderTeacherFinder();
       } else if (tabId === "papers") {
         initPapersTab();
+      } else if (tabId === "mess") {
+        fetchMessMenu(getUserMess() || selectedMessId, selectedMessDateStr);
+        checkMessOnboardingPrompt();
       }
     }
 
@@ -4614,6 +4733,26 @@
       }
 
       const teachersToRender = q ? matchingTeachers : matchingTeachers.slice(0, DEFAULT_TEACHER_PREVIEW_LIMIT);
+      let reviewsErrorBannerHtml = "";
+      if (reviewsSyncError && typeof navigator !== "undefined" && navigator.onLine !== false) {
+        const errText = `${reviewsSyncError.code || ""} ${reviewsSyncError.message || reviewsSyncError || ""}`.toLowerCase();
+        const isPermErr = errText.includes("permission") || errText.includes("403");
+        const noticeText = isPermErr
+          ? "Live reviews are blocked by Firestore rules on student-data-b1244. Deploy public/firestore.rules in Firebase Console to enable live reviews."
+          : "Could not sync live teacher reviews from Firebase right now.";
+        reviewsErrorBannerHtml = `
+          <div class="bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-900/60 rounded-2xl p-3 flex items-center justify-between gap-2 shadow-2xs">
+            <div class="flex items-start gap-2 min-w-0">
+              <i class="fa-solid fa-triangle-exclamation text-amber-500 text-xs mt-0.5 shrink-0"></i>
+              <p class="text-[11px] font-semibold text-amber-800 dark:text-amber-300 leading-relaxed">${noticeText}</p>
+            </div>
+            <button type="button" onclick="retryFirebaseReviews()"
+              class="px-2.5 py-1 rounded-full bg-brandBlue hover:bg-brandBlueHover text-white text-[11px] font-bold shrink-0 transition active:scale-95 cursor-pointer">
+              Retry
+            </button>
+          </div>
+        `;
+      }
       const searchPromptFooterHtml = (!q && matchingTeachers.length > DEFAULT_TEACHER_PREVIEW_LIMIT) ? `
         <div class="bg-slate-50 dark:bg-slate-900/70 border border-dashed border-slate-200 dark:border-slate-800 rounded-2xl p-4 text-center">
           <button type="button" id="teacherSearchPromptLink" onclick="focusTeacherSearchInput()"
@@ -4624,7 +4763,7 @@
         </div>
       ` : "";
 
-      resultsContainer.innerHTML = teachersToRender.map(renderTeacherCardHtml).join("") + searchPromptFooterHtml;
+      resultsContainer.innerHTML = reviewsErrorBannerHtml + teachersToRender.map(renderTeacherCardHtml).join("") + searchPromptFooterHtml;
       lastAnimatedTeacherReviewsKey = null;
     }
 
@@ -4712,14 +4851,104 @@
       if (activeTab === "teacher") renderTeacherFinder();
     }
 
+    let teacherReviewsUnsubscribe = null;
+
+    function parseFirestoreRestValue(val) {
+      if (!val || typeof val !== "object") return null;
+      if (Object.prototype.hasOwnProperty.call(val, "stringValue")) return val.stringValue;
+      if (Object.prototype.hasOwnProperty.call(val, "integerValue")) return Number(val.integerValue);
+      if (Object.prototype.hasOwnProperty.call(val, "doubleValue")) return Number(val.doubleValue);
+      if (Object.prototype.hasOwnProperty.call(val, "booleanValue")) return Boolean(val.booleanValue);
+      if (Object.prototype.hasOwnProperty.call(val, "timestampValue")) return val.timestampValue;
+      if (Object.prototype.hasOwnProperty.call(val, "nullValue")) return null;
+      if (val.arrayValue && Array.isArray(val.arrayValue.values)) {
+        return val.arrayValue.values.map(parseFirestoreRestValue);
+      }
+      if (val.mapValue) {
+        const obj = {};
+        const fields = val.mapValue.fields || {};
+        Object.keys(fields).forEach((k) => {
+          obj[k] = parseFirestoreRestValue(fields[k]);
+        });
+        return obj;
+      }
+      return null;
+    }
+
+    function parseFirestoreRestDoc(docJson) {
+      const out = {};
+      const fields = (docJson && docJson.fields) ? docJson.fields : {};
+      Object.keys(fields).forEach((k) => {
+        out[k] = parseFirestoreRestValue(fields[k]);
+      });
+      return out;
+    }
+
+    async function fetchTeacherReviewsDocRest(docId) {
+      const projectId = (firebaseConfig && firebaseConfig.projectId) ? firebaseConfig.projectId : "student-data-b1244";
+      const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents/teacher_reviews/${encodeURIComponent(docId)}`;
+      const res = await fetch(url, { cache: "no-store" });
+      if (res.status === 404) return { exists: false, data: {} };
+      if (!res.ok) {
+        let message = `HTTP ${res.status}`;
+        try {
+          const errJson = await res.json();
+          if (errJson && errJson.error && errJson.error.message) {
+            message = errJson.error.message;
+          }
+        } catch (e) { }
+        const err = new Error(message);
+        err.code = (res.status === 403 || res.status === 401) ? "permission-denied" : `http-${res.status}`;
+        throw err;
+      }
+      const json = await res.json();
+      return { exists: true, data: parseFirestoreRestDoc(json) };
+    }
+
+    async function fetchTeacherReviewsViaRest() {
+      const rootDoc = await fetchTeacherReviewsDocRest("all_reviews");
+      const rootData = rootDoc.exists ? rootDoc.data : {};
+      const rootBytes = getFirestoreDocEstimatedBytes(rootData);
+      loadedReviewChunks.set("all_reviews", {
+        chunkIndex: 0,
+        bytes: rootBytes,
+        reviews: Array.isArray(rootData.reviews) ? rootData.reviews : []
+      });
+      rebuildTeacherReviewsFromChunks();
+
+      if (rootBytes >= FIRESTORE_DOC_THRESHOLD_BYTES * 0.9) {
+        for (let idx = 1; idx <= 20; idx++) {
+          const docId = "all_reviews_" + idx;
+          try {
+            const chunkDoc = await fetchTeacherReviewsDocRest(docId);
+            if (!chunkDoc.exists) break;
+            const cData = chunkDoc.data || {};
+            loadedReviewChunks.set(docId, {
+              chunkIndex: idx,
+              bytes: getFirestoreDocEstimatedBytes(cData),
+              reviews: Array.isArray(cData.reviews) ? cData.reviews : []
+            });
+            rebuildTeacherReviewsFromChunks();
+          } catch (e) {
+            break;
+          }
+        }
+      }
+    }
+
     async function loadAdditionalReviewChunks(firestore) {
       for (let idx = 1; idx <= 20; idx++) {
         const docId = "all_reviews_" + idx;
         if (loadedReviewChunks.has(docId)) continue;
         try {
-          const snap = await firestore.collection("teacher_reviews").doc(docId).get();
-          if (!snap || !snap.exists) break;
-          const data = snap.data() || {};
+          let exists = false;
+          let data = {};
+          if (firestore) {
+            const snap = await firestore.collection("teacher_reviews").doc(docId).get();
+            exists = Boolean(snap && snap.exists);
+            data = exists ? (snap.data() || {}) : {};
+          }
+          if (!exists) break;
           loadedReviewChunks.set(docId, {
             chunkIndex: idx,
             bytes: getFirestoreDocEstimatedBytes(data),
@@ -4727,29 +4956,64 @@
           });
           rebuildTeacherReviewsFromChunks();
         } catch (e) {
-          break;
+          try {
+            const restDoc = await fetchTeacherReviewsDocRest(docId);
+            if (!restDoc.exists) break;
+            const data = restDoc.data || {};
+            loadedReviewChunks.set(docId, {
+              chunkIndex: idx,
+              bytes: getFirestoreDocEstimatedBytes(data),
+              reviews: Array.isArray(data.reviews) ? data.reviews : []
+            });
+            rebuildTeacherReviewsFromChunks();
+          } catch (restErr) {
+            break;
+          }
         }
       }
     }
 
+    function retryFirebaseReviews() {
+      if (typeof teacherReviewsUnsubscribe === "function") {
+        try { teacherReviewsUnsubscribe(); } catch (e) { }
+        teacherReviewsUnsubscribe = null;
+      }
+      isFirebaseReviewsListenerActive = false;
+      reviewsSyncError = null;
+      initFirebaseReviews();
+    }
+
     async function initFirebaseReviews() {
       if (isFirebaseReviewsListenerActive) return;
-      const firestore = getDb();
-      if (!firestore) return;
 
       if (typeof navigator !== "undefined" && navigator.onLine === false) {
         isReviewsLoading = false;
         return;
       }
 
+      const firestore = getDb();
       isFirebaseReviewsListenerActive = true;
       isReviewsLoading = true;
       reviewsSyncError = null;
       if (activeTab === "teacher") renderTeacherFinder();
 
+      if (!firestore) {
+        try {
+          await fetchTeacherReviewsViaRest();
+          isReviewsLoading = false;
+          reviewsSyncError = null;
+        } catch (restErr) {
+          isFirebaseReviewsListenerActive = false;
+          isReviewsLoading = false;
+          reviewsSyncError = restErr;
+        }
+        if (activeTab === "teacher") renderTeacherFinder();
+        return;
+      }
+
       try {
         await ensureAnonymousAuth();
-        firestore.collection("teacher_reviews").doc("all_reviews").onSnapshot((docSnap) => {
+        teacherReviewsUnsubscribe = firestore.collection("teacher_reviews").doc("all_reviews").onSnapshot((docSnap) => {
           isReviewsLoading = false;
           reviewsSyncError = null;
           const data = (docSnap && docSnap.exists && typeof docSnap.data === "function") ? (docSnap.data() || {}) : {};
@@ -4763,17 +5027,33 @@
           if (bytes >= FIRESTORE_DOC_THRESHOLD_BYTES * 0.9) {
             loadAdditionalReviewChunks(firestore);
           }
-        }, (error) => {
-          isReviewsLoading = false;
-          reviewsSyncError = error;
+        }, async (error) => {
           console.error("Firestore reviews sync error:", error);
+          isFirebaseReviewsListenerActive = false;
+          teacherReviewsUnsubscribe = null;
+          try {
+            await fetchTeacherReviewsViaRest();
+            isReviewsLoading = false;
+            reviewsSyncError = null;
+          } catch (restErr) {
+            isReviewsLoading = false;
+            reviewsSyncError = restErr || error;
+          }
           if (activeTab === "teacher") renderTeacherFinder();
         });
       } catch (err) {
-        isReviewsLoading = false;
-        isFirebaseReviewsListenerActive = false;
-        reviewsSyncError = err;
         console.error("Firestore real-time listener error:", err);
+        isFirebaseReviewsListenerActive = false;
+        teacherReviewsUnsubscribe = null;
+        try {
+          await fetchTeacherReviewsViaRest();
+          isReviewsLoading = false;
+          reviewsSyncError = null;
+        } catch (restErr) {
+          isReviewsLoading = false;
+          reviewsSyncError = restErr || err;
+        }
+        if (activeTab === "teacher") renderTeacherFinder();
       }
     }
 
@@ -5093,6 +5373,687 @@
       const days = Math.floor(hours / 24);
       if (days < 30) return `${days}d ago`;
       return new Date(timestamp).toLocaleDateString("en-IN", { month: "short", day: "numeric" });
+    }
+
+    /**
+     * ========================================================================
+     * MESS MENU MODULE (CAMPUS HOSTEL DINING COMPANION)
+     * ========================================================================
+     */
+    const CAMPUS_MESSES = [
+      { id: "mayuri_boys", name: "Mayuri", subtitle: "Boys Hostel", icon: "fa-utensils", color: "from-blue-500 to-indigo-600" },
+      { id: "mayuri_girls", name: "Mayuri", subtitle: "Girls Hostel", icon: "fa-utensils", color: "from-pink-500 to-rose-600" },
+      { id: "ab_catering", name: "AB Catering", subtitle: "Boys & Girls", icon: "fa-bowl-food", color: "from-amber-500 to-orange-600" },
+      { id: "jmb", name: "JMB Mess", subtitle: "Boys Hostel", icon: "fa-kitchen-set", color: "from-emerald-500 to-teal-600" },
+      { id: "crcl", name: "CRCL Mess", subtitle: "Boys & Girls", icon: "fa-plate-wheat", color: "from-purple-500 to-violet-600" },
+      { id: "food_sutra", name: "Food Sutra", subtitle: "Boys Hostel", icon: "fa-burger", color: "from-red-500 to-orange-500" },
+      { id: "safal", name: "Safal Mess", subtitle: "Boys Hostel", icon: "fa-seedling", color: "from-green-500 to-emerald-600" },
+      { id: "anchor", name: "Anchor Mess", subtitle: "Boys & Girls", icon: "fa-anchor", color: "from-cyan-500 to-blue-600" }
+    ];
+
+    let selectedMessId = (function () {
+      try {
+        return localStorage.getItem("vitb_user_mess") || "mayuri_boys";
+      } catch (e) {
+        return "mayuri_boys";
+      }
+    })();
+    let selectedMessDateStr = "";
+    let isMessMenuLoading = false;
+    let messMenuError = null;
+    let showPreviousMessMeals = false;
+    const MESS_MENU_DATA_CACHE = {};
+
+    function togglePreviousMessMeals() {
+      showPreviousMessMeals = !showPreviousMessMeals;
+      renderMessMenuUI();
+      animateFluidEnter("messMealCardsStack");
+    }
+
+    function getUserMess() {
+      try {
+        return localStorage.getItem("vitb_user_mess") || "";
+      } catch (e) {
+        return "";
+      }
+    }
+
+    function setUserMess(messId) {
+      if (!messId) return;
+      try { localStorage.setItem("vitb_user_mess", messId); } catch (e) { }
+      selectedMessId = messId;
+      closeMessSelectorModal();
+      showReviewToast("🍽️ Mess set to " + getMessDisplayName(messId) + "!");
+      if (activeTab === "mess") {
+        fetchMessMenu(messId, selectedMessDateStr);
+      }
+    }
+
+    function getMessDisplayName(messId) {
+      const m = CAMPUS_MESSES.find(x => x.id === messId);
+      return m ? (m.name + (m.subtitle ? (" (" + m.subtitle + ")") : "")) : (messId || "Mess");
+    }
+
+    function checkMessOnboardingPrompt() {
+      try {
+        const userMess = getUserMess();
+        const promptShown = localStorage.getItem("vitb_mess_prompt_shown");
+        if (!userMess && !promptShown) {
+          localStorage.setItem("vitb_mess_prompt_shown", "true");
+          setTimeout(() => {
+            openMessSelectorModal();
+          }, 400);
+        }
+      } catch (e) { }
+    }
+
+    function openMessSelectorModal() {
+      const modal = document.getElementById("messSelectorModal");
+      if (!modal) return;
+      renderMessSelectorList();
+      modal.classList.remove("hidden");
+    }
+
+    function closeMessSelectorModal() {
+      const modal = document.getElementById("messSelectorModal");
+      if (modal) modal.classList.add("hidden");
+    }
+
+    function renderMessSelectorList() {
+      const grid = document.getElementById("messSelectorGrid");
+      if (!grid) return;
+      const current = getUserMess() || selectedMessId;
+
+      grid.innerHTML = CAMPUS_MESSES.map(m => {
+        const isSelected = m.id === current;
+        return `
+          <div onclick="setUserMess('${m.id}')"
+            class="p-3 rounded-2xl border transition cursor-pointer flex items-center justify-between gap-3 ${isSelected
+              ? 'bg-blue-50/90 dark:bg-blue-950/40 border-brandBlue dark:border-blue-500 shadow-xs ring-1 ring-brandBlue'
+              : 'bg-white dark:bg-slate-800/80 border-slate-200 dark:border-slate-700/80 hover:bg-slate-50 dark:hover:bg-slate-800'
+            }">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-9 h-9 rounded-xl bg-gradient-to-tr ${m.color} text-white flex items-center justify-center text-sm shadow-xs shrink-0">
+                <i class="fa-solid ${m.icon}"></i>
+              </div>
+              <div class="min-w-0">
+                <div class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate">
+                  ${m.name}
+                </div>
+                <div class="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                  ${m.subtitle}
+                </div>
+              </div>
+            </div>
+            <div class="shrink-0">
+              ${isSelected
+                ? '<i class="fa-solid fa-circle-check text-brandBlue text-base"></i>'
+                : '<div class="w-4 h-4 rounded-full border border-slate-300 dark:border-slate-600"></div>'
+              }
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function parseFirestoreMealField(rawField) {
+      if (!rawField) return [];
+      if (rawField.arrayValue && rawField.arrayValue.values) {
+        return rawMealValues(rawField.arrayValue.values);
+      } else if (rawField.stringValue) {
+        return rawField.stringValue.split(",").map(s => ({ name: s.trim() })).filter(x => x.name);
+      }
+      return [];
+    }
+
+    function rawMealValues(values) {
+      return values.map(val => {
+        if (val.mapValue && val.mapValue.fields) {
+          const f = val.mapValue.fields;
+          return {
+            name: f.name ? (f.name.stringValue || "") : "",
+            servingSize: f.servingSize ? (f.servingSize.stringValue || "") : "",
+            specialTag: f.specialTag ? (f.specialTag.stringValue || "") : "",
+            regionalTag: f.regionalTag ? (f.regionalTag.stringValue || "") : "",
+            description: f.description ? (f.description.stringValue || "") : "",
+            calories: f.calories ? (f.calories.doubleValue || f.calories.integerValue || (f.calories.stringValue ? parseFloat(f.calories.stringValue) : null)) : null,
+            protein: f.protein ? (f.protein.doubleValue || f.protein.integerValue || null) : null,
+            carbs: f.carbs ? (f.carbs.doubleValue || f.carbs.integerValue || null) : null,
+            fat: f.fat ? (f.fat.doubleValue || f.fat.integerValue || null) : null,
+            fiber: f.fiber ? (f.fiber.doubleValue || f.fiber.integerValue || null) : null
+          };
+        } else if (val.stringValue) {
+          return { name: val.stringValue };
+        }
+        return null;
+      }).filter(item => item && item.name);
+    }
+
+    const MESS_MEAL_SLOTS = [
+      { key: "breakfast", name: "Breakfast", label: "Breakfast Serving Now", icon: "fa-mug-saucer", start: 7 * 60 + 30, end: 9 * 60 + 30, time: "07:30 AM – 09:30 AM" },
+      { key: "lunch", name: "Lunch", label: "Lunch Serving Now", icon: "fa-bowl-rice", start: 12 * 60 + 30, end: 14 * 60 + 30, time: "12:30 PM – 02:30 PM" },
+      { key: "snacks", name: "Evening Snacks", label: "Evening Snacks Serving Now", icon: "fa-cookie-bite", start: 17 * 60, end: 18 * 60 + 15, time: "05:00 PM – 06:15 PM" },
+      { key: "dinner", name: "Dinner", label: "Dinner Serving Now", icon: "fa-utensils", start: 19 * 60 + 30, end: 21 * 60 + 30, time: "07:30 PM – 09:30 PM" }
+    ];
+
+    function getCurrentMealSlotInfo() {
+      const { currentMins: mins } = getISTTime();
+      const slots = MESS_MEAL_SLOTS;
+
+      function formatDiff(diffMins) {
+        const hrs = Math.floor(diffMins / 60);
+        const rm = diffMins % 60;
+        if (hrs > 0 && rm > 0) return `${hrs}h ${rm}m`;
+        if (hrs > 0) return `${hrs}h`;
+        if (rm > 0) return `${rm}m`;
+        return "< 1m";
+      }
+
+      for (const slot of slots) {
+        if (mins >= slot.start && mins < slot.end) {
+          const left = slot.end - mins;
+          const formatted = formatDiff(left);
+          return {
+            isOpen: true,
+            current: slot.key,
+            name: slot.name,
+            label: slot.label,
+            icon: slot.icon,
+            time: slot.time,
+            status: "Serving Now",
+            timerType: "closes",
+            diffMinutes: left,
+            diffFormatted: formatted,
+            timerText: `Closes in ${formatted}`
+          };
+        }
+      }
+
+      let nextSlot = null;
+      let diff = 0;
+      for (const slot of slots) {
+        if (mins < slot.start) {
+          nextSlot = slot;
+          diff = slot.start - mins;
+          break;
+        }
+      }
+      if (!nextSlot) {
+        nextSlot = slots[0];
+        diff = (24 * 60 - mins) + nextSlot.start;
+      }
+
+      const formatted = formatDiff(diff);
+      return {
+        isOpen: false,
+        current: null,
+        next: nextSlot.key,
+        name: nextSlot.name,
+        nextName: nextSlot.name,
+        label: `Next: ${nextSlot.name}`,
+        icon: nextSlot.icon,
+        time: nextSlot.time,
+        status: "Closed",
+        timerType: "opens",
+        diffMinutes: diff,
+        diffFormatted: formatted,
+        timerText: `Opens in ${formatted}`
+      };
+    }
+
+    function getMessDayOfWeek(dateStr) {
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr || "").trim());
+      if (m) {
+        return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getDay();
+      }
+      const targetDate = new Date(dateStr);
+      return isNaN(targetDate.getDay()) ? new Date().getDay() : targetDate.getDay();
+    }
+
+    function getMessWeeklyFallback(messId, dateStr) {
+      try {
+        const dayOfWeek = getMessDayOfWeek(dateStr);
+        const raw = localStorage.getItem(`vitb_mess_weekly_${messId}_day_${dayOfWeek}`);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        return {
+          ...parsed,
+          messId: messId,
+          date: dateStr,
+          source: "weekly"
+        };
+      } catch (e) {
+        return null;
+      }
+    }
+
+    async function fetchMessMenu(messId, dateStr) {
+      const prevMessId = selectedMessId;
+      const prevDateStr = selectedMessDateStr;
+      if (!messId) messId = getUserMess() || "mayuri_boys";
+      if (!dateStr) dateStr = getTodayDateStr();
+
+      const isUserSelectionChange = Boolean(prevDateStr && (messId !== prevMessId || dateStr !== prevDateStr));
+      if (prevDateStr && dateStr !== prevDateStr) {
+        showPreviousMessMeals = false;
+      }
+
+      selectedMessId = messId;
+      selectedMessDateStr = dateStr;
+
+      const cacheKey = `vitb_mess_${messId}_${dateStr}`;
+      if (MESS_MENU_DATA_CACHE[cacheKey]) {
+        renderMessMenuUI();
+        if (isUserSelectionChange) animateFluidEnter("messMealCardsStack");
+        return;
+      }
+
+      try {
+        const local = localStorage.getItem(cacheKey);
+        if (local) {
+          MESS_MENU_DATA_CACHE[cacheKey] = JSON.parse(local);
+          renderMessMenuUI();
+        } else {
+          const weeklyFallback = getMessWeeklyFallback(messId, dateStr);
+          if (weeklyFallback) {
+            MESS_MENU_DATA_CACHE[cacheKey] = weeklyFallback;
+            renderMessMenuUI();
+          }
+        }
+      } catch (e) { }
+
+      const isOffline = (typeof navigator !== "undefined" && navigator.onLine === false);
+      if (isOffline) {
+        isMessMenuLoading = false;
+        messMenuError = MESS_MENU_DATA_CACHE[cacheKey]
+          ? null
+          : "You're offline. Open this mess once while online to cache menus.";
+        renderMessMenuUI();
+        if (isUserSelectionChange) animateFluidEnter("messMealCardsStack");
+        return;
+      }
+
+      isMessMenuLoading = !MESS_MENU_DATA_CACHE[cacheKey];
+      messMenuError = null;
+      renderMessMenuUI();
+
+      const dayOfWeek = getMessDayOfWeek(dateStr);
+
+      try {
+        const dailyUrl = `https://firestore.googleapis.com/v1/projects/messmenu-a387b/databases/(default)/documents/daily_menus/${messId}_${dateStr}`;
+        let res = await fetch(dailyUrl);
+        let isDaily = true;
+        let data = null;
+
+        if (res.ok) {
+          data = await res.json();
+        } else {
+          isDaily = false;
+          const weeklyUrl = `https://firestore.googleapis.com/v1/projects/messmenu-a387b/databases/(default)/documents/mess_menus/${messId}_day_${dayOfWeek}`;
+          res = await fetch(weeklyUrl);
+          if (res.ok) {
+            data = await res.json();
+          }
+        }
+
+        if (data && data.fields) {
+          const parsedMenu = {
+            messId: messId,
+            date: dateStr,
+            source: isDaily ? "daily" : "weekly",
+            breakfast: parseFirestoreMealField(data.fields.breakfast),
+            lunch: parseFirestoreMealField(data.fields.lunch),
+            snacks: parseFirestoreMealField(data.fields.snacks),
+            dinner: parseFirestoreMealField(data.fields.dinner),
+            fetchedAt: Date.now()
+          };
+
+          MESS_MENU_DATA_CACHE[cacheKey] = parsedMenu;
+          try {
+            localStorage.setItem(cacheKey, JSON.stringify(parsedMenu));
+            if (!isDaily || !localStorage.getItem(`vitb_mess_weekly_${messId}_day_${dayOfWeek}`)) {
+              localStorage.setItem(`vitb_mess_weekly_${messId}_day_${dayOfWeek}`, JSON.stringify(parsedMenu));
+            }
+          } catch (e) { }
+        } else {
+          if (!MESS_MENU_DATA_CACHE[cacheKey]) {
+            const weeklyFallback = getMessWeeklyFallback(messId, dateStr);
+            if (weeklyFallback) {
+              MESS_MENU_DATA_CACHE[cacheKey] = weeklyFallback;
+            } else {
+              messMenuError = "Menu not available for this date yet.";
+            }
+          }
+        }
+      } catch (err) {
+        console.warn("Mess menu fetch notice:", err);
+        if (!MESS_MENU_DATA_CACHE[cacheKey]) {
+          const weeklyFallback = getMessWeeklyFallback(messId, dateStr);
+          if (weeklyFallback) {
+            MESS_MENU_DATA_CACHE[cacheKey] = weeklyFallback;
+          } else {
+            messMenuError = "Unable to fetch live menu. Please check connection.";
+          }
+        }
+      } finally {
+        const wasLoading = isMessMenuLoading;
+        isMessMenuLoading = false;
+        renderMessMenuUI();
+        if (isUserSelectionChange || wasLoading) {
+          animateFluidEnter("messMealCardsStack");
+        }
+      }
+    }
+
+    function shareTodayMessMenu() {
+      const messId = selectedMessId || "mayuri_boys";
+      const dateStr = selectedMessDateStr || getTodayDateStr();
+      const cacheKey = `vitb_mess_${messId}_${dateStr}`;
+      const menu = MESS_MENU_DATA_CACHE[cacheKey];
+
+      if (!menu) {
+        alert("Please wait for menu to load before sharing.");
+        return;
+      }
+
+      const messName = getMessDisplayName(messId);
+      const text = `🍽️ *${messName} Menu* (${dateStr})
+
+🌅 *Breakfast:*
+${menu.breakfast.map(d => "• " + d.name).join("\n") || "No items"}
+
+☀️ *Lunch:*
+${menu.lunch.map(d => "• " + d.name).join("\n") || "No items"}
+
+☕ *Snacks:*
+${menu.snacks.map(d => "• " + d.name).join("\n") || "No items"}
+
+🌙 *Dinner:*
+${menu.dinner.map(d => "• " + d.name).join("\n") || "No items"}
+
+_Shared via Campus Saathi_`;
+
+      if (navigator.share) {
+        navigator.share({ title: `${messName} Menu`, text: text }).catch(() => { });
+      } else {
+        navigator.clipboard.writeText(text).then(() => {
+          showReviewToast("📋 Menu copied to clipboard!");
+        }).catch(() => {
+          window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank");
+        });
+      }
+    }
+
+    function renderMessMenuUI() {
+      const container = document.getElementById("tabPanel-mess");
+      if (!container) return;
+
+      const currentMess = getUserMess() || selectedMessId || "mayuri_boys";
+      selectedMessId = currentMess;
+
+      if (!selectedMessDateStr) {
+        selectedMessDateStr = getTodayDateStr();
+      }
+
+      const cacheKey = `vitb_mess_${currentMess}_${selectedMessDateStr}`;
+      const menu = MESS_MENU_DATA_CACHE[cacheKey] || (() => {
+        try {
+          const saved = localStorage.getItem(cacheKey);
+          return saved ? JSON.parse(saved) : getMessWeeklyFallback(currentMess, selectedMessDateStr);
+        } catch (e) {
+          return null;
+        }
+      })();
+
+      const messObj = CAMPUS_MESSES.find(m => m.id === currentMess) || CAMPUS_MESSES[0];
+      const liveSlot = getCurrentMealSlotInfo();
+      const todayStr = getTodayDateStr();
+      const isViewingToday = selectedMessDateStr === todayStr;
+
+      const now = new Date();
+      const daysCapsule = [];
+      for (let i = -1; i <= 5; i++) {
+        const d = new Date(now.getTime() + (i * 24 * 60 * 60 * 1000));
+        const yr = d.getFullYear();
+        const mo = String(d.getMonth() + 1).padStart(2, "0");
+        const da = String(d.getDate()).padStart(2, "0");
+        const dStr = `${yr}-${mo}-${da}`;
+        const dayName = d.toLocaleDateString("en-IN", { weekday: "short" });
+        const isToday = (dStr === todayStr);
+        daysCapsule.push({
+          dateStr: dStr,
+          label: isToday ? "Today" : dayName,
+          dateNum: d.getDate(),
+          isToday: isToday,
+          isSelected: (dStr === selectedMessDateStr)
+        });
+      }
+
+      container.innerHTML = `
+        <!-- Top Header Card -->
+        <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-xs">
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr ${messObj.color} text-white flex items-center justify-center font-bold text-base shadow-xs shrink-0">
+                <i class="fa-solid ${messObj.icon}"></i>
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <h2 class="text-sm sm:text-base font-black text-slate-900 dark:text-slate-100 tracking-tight truncate">
+                    ${messObj.name} Mess
+                  </h2>
+                  ${isMessMenuLoading
+                    ? '<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 animate-pulse"><i class="fa-solid fa-rotate fa-spin text-[8px]"></i> Fetching</span>'
+                    : isAppOffline()
+                      ? `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> ${menu ? 'Offline Cache' : 'Offline'}</span>`
+                      : menu && menu.source === 'daily'
+                        ? '<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Live Daily</span>'
+                        : '<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300">Weekly Schedule</span>'
+                  }
+                </div>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                  ${messObj.subtitle} • HAC VIT Bhopal
+                </p>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button onclick="openMessSelectorModal()"
+                class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition flex items-center gap-1.5 shadow-2xs active:scale-95">
+                <i class="fa-solid fa-repeat text-[10px] text-brandBlue"></i>
+                <span>Switch</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Date Capsule Selector -->
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+          ${daysCapsule.map(d => `
+            <button onclick="fetchMessMenu('${currentMess}', '${d.dateStr}')"
+              class="shrink-0 px-3 py-1.5 rounded-xl text-center transition flex flex-col items-center justify-center min-w-[54px] ${d.isSelected
+                ? 'bg-brandBlue text-white shadow-xs'
+                : d.isToday
+                  ? 'bg-blue-50 dark:bg-blue-950/50 text-brandBlue dark:text-blue-400 border border-blue-200 dark:border-blue-800'
+                  : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border border-slate-200/80 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800'
+              }">
+              <span class="text-[10px] font-bold uppercase tracking-wider">${d.label}</span>
+              <span class="text-xs font-black">${d.dateNum}</span>
+            </button>
+          `).join("")}
+        </div>
+
+        <!-- Live Status & Countdown Hero Card (shown for today's date) -->
+        ${isViewingToday && liveSlot ? `
+          <div class="p-3 rounded-2xl ${
+            liveSlot.isOpen
+              ? 'bg-gradient-to-r from-emerald-500/10 via-teal-500/10 to-emerald-500/10 border-emerald-200 dark:border-emerald-900/60'
+              : 'bg-gradient-to-r from-amber-500/10 via-orange-500/10 to-amber-500/10 border-amber-200 dark:border-amber-900/60'
+          } border flex items-center justify-between gap-3 shadow-2xs">
+            <div class="flex items-center gap-2.5 min-w-0 flex-1">
+              <div class="w-8 h-8 rounded-xl ${liveSlot.isOpen ? 'bg-emerald-600' : 'bg-amber-600'} text-white flex items-center justify-center text-xs shrink-0 shadow-2xs">
+                <i class="fa-solid ${liveSlot.icon}"></i>
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="px-1.5 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider ${liveSlot.isOpen ? 'bg-emerald-600 text-white' : 'bg-amber-600 text-white'} shrink-0 shadow-2xs">
+                    ${liveSlot.status}
+                  </span>
+                  <span class="text-xs font-bold text-slate-900 dark:text-white leading-tight">
+                    ${liveSlot.label}
+                  </span>
+                </div>
+                <div class="text-[10px] font-medium text-slate-500 dark:text-slate-400 mt-0.5 leading-tight">
+                  ${liveSlot.isOpen ? `Dining hours: ${liveSlot.time}` : `Next meal: ${liveSlot.nextName} (${liveSlot.time})`}
+                </div>
+              </div>
+            </div>
+
+            <!-- Minimal Countdown Timer Pill -->
+            <div class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold ${
+              liveSlot.isOpen
+                ? 'bg-emerald-100/90 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-200 border border-emerald-300/80 dark:border-emerald-800'
+                : 'bg-amber-100/90 dark:bg-amber-950/80 text-amber-800 dark:text-amber-200 border border-amber-300/80 dark:border-amber-800'
+            } shrink-0 shadow-2xs">
+              <i class="fa-regular fa-clock text-[10px]"></i>
+              <span class="text-[11px] font-mono tracking-tight font-bold whitespace-nowrap">${liveSlot.timerText}</span>
+            </div>
+          </div>
+        ` : ''}
+
+        <!-- Meals List / Cards -->
+        ${renderMealCardsStack(menu, liveSlot, isViewingToday)}
+      `;
+    }
+
+    function renderMealCardsStack(menu, liveSlot, isViewingToday) {
+      if (!menu) {
+        if (isMessMenuLoading) {
+          return `
+            <div class="p-8 text-center bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 space-y-2">
+              <i class="fa-solid fa-utensils text-2xl text-brandBlue animate-pulse"></i>
+              <p class="text-xs font-bold text-slate-700 dark:text-slate-300">Loading today's mess menu...</p>
+              <p class="text-[11px] text-slate-400">Syncing live dishes from HAC VITB</p>
+            </div>
+          `;
+        }
+        return `
+          <div class="p-8 text-center bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 space-y-3">
+            <i class="fa-solid fa-circle-exclamation text-2xl text-amber-500"></i>
+            <p class="text-xs font-bold text-slate-700 dark:text-slate-300">${messMenuError || 'Menu not available'}</p>
+            <button onclick="fetchMessMenu(selectedMessId, selectedMessDateStr)"
+              class="px-3 py-1.5 rounded-xl bg-brandBlue text-white text-xs font-bold shadow-xs">
+              Try Again
+            </button>
+          </div>
+        `;
+      }
+
+      const { currentMins } = getISTTime();
+      const mealSections = MESS_MEAL_SLOTS.map(slot => ({
+        key: slot.key,
+        title: slot.name,
+        icon: slot.icon,
+        time: slot.time,
+        end: slot.end,
+        items: menu[slot.key] || [],
+        isCompleted: isViewingToday && currentMins >= slot.end
+      }));
+
+      const completedMealsCount = mealSections.filter(m => m.isCompleted).length;
+      const remainingMealsCount = mealSections.length - completedMealsCount;
+      const visibleMeals = (isViewingToday && !showPreviousMessMeals)
+        ? mealSections.filter(m => !m.isCompleted)
+        : mealSections;
+
+      const prevUi = buildPreviousSlotsToggleHtml({
+        isActive: isViewingToday,
+        isExpanded: showPreviousMessMeals,
+        completedCount: completedMealsCount,
+        remainingCount: remainingMealsCount,
+        itemLabel: "meal",
+        toggleFnName: "togglePreviousMessMeals",
+        emptyTitle: "All meals for today are completed!"
+      });
+
+      return `
+        <div id="messMealCardsStack" class="space-y-3">
+          ${prevUi.barHtml}
+          ${visibleMeals.length === 0 ? prevUi.emptyHtml : visibleMeals.map(meal => {
+            const isLive = isViewingToday && liveSlot && (liveSlot.current === meal.key);
+            const hasItems = meal.items.length > 0;
+
+            return `
+              <div class="bg-white dark:bg-slate-900 border rounded-2xl p-3.5 shadow-2xs space-y-2.5 transition ${isLive
+                ? 'border-emerald-500/80 dark:border-emerald-500/60 ring-1 ring-emerald-500/30'
+                : 'border-slate-200/80 dark:border-slate-800'
+              }">
+                <!-- Meal Header -->
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <div class="w-7 h-7 rounded-lg ${isLive ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'} flex items-center justify-center text-xs font-bold shrink-0">
+                      <i class="fa-solid ${meal.icon}"></i>
+                    </div>
+                    <div>
+                      <h3 class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+                        ${meal.title}
+                      </h3>
+                      <div class="text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                        ${meal.time}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    ${meal.isCompleted ? `
+                      <span class="text-[9px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200/80 dark:border-slate-700">
+                        Completed
+                      </span>
+                    ` : ''}
+                    <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                      ${meal.items.length} items
+                    </span>
+                  </div>
+                </div>
+
+                <!-- Dishes Grid / Pill List -->
+                ${hasItems ? `
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                    ${meal.items.map(dish => {
+                      return `
+                        <div class="p-2.5 rounded-xl bg-slate-50/90 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 flex items-start justify-between gap-2.5 hover:bg-slate-100/70 dark:hover:bg-slate-800/90 transition">
+                          <div class="min-w-0 flex-1">
+                            <div class="text-xs font-bold text-slate-900 dark:text-slate-100 leading-snug break-words whitespace-normal">
+                              ${escapeHtml(dish.name)}
+                            </div>
+                            ${dish.servingSize ? `
+                              <div class="text-[10px] font-medium text-slate-500 dark:text-slate-400 mt-0.5">
+                                Portion: ${escapeHtml(dish.servingSize)}
+                              </div>
+                            ` : ''}
+                          </div>
+
+                          ${dish.calories ? `
+                            <div class="text-right shrink-0 pt-0.5">
+                              <span class="text-[10px] font-mono font-bold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 px-1.5 py-0.5 rounded-md border border-slate-200 dark:border-slate-700 shadow-2xs">
+                                ${Math.round(dish.calories)} cal
+                              </span>
+                            </div>
+                          ` : ''}
+                        </div>
+                      `;
+                    }).join("")}
+                  </div>
+                ` : `
+                  <div class="py-2.5 text-center text-xs text-slate-500 dark:text-slate-400 italic">
+                    Menu details for this meal not posted yet.
+                  </div>
+                `}
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `;
     }
 
     /**
@@ -6212,9 +7173,11 @@
       try {
         const hash = (window.location.hash || "").toLowerCase().replace("#", "").trim();
         const urlParams = new URLSearchParams(window.location.search);
-        const requestedTab = urlParams.get("tab");
+        const requestedTab = (urlParams.get("tab") || "").toLowerCase().trim();
         if (hash === "papers" || hash === "paper" || hash === "pyq" || hash === "pyqs" || requestedTab === "papers") {
           switchTab("papers");
+        } else if (hash === "mess" || hash === "mess-menu" || requestedTab === "mess") {
+          switchTab("mess");
         } else {
           switchTab("teacher");
         }
@@ -6236,10 +7199,13 @@
           renderTeacherFinder();
         } else if (activeTab === "papers") {
           initPapersTab();
+        } else if (activeTab === "mess") {
+          fetchMessMenu(getUserMess() || selectedMessId, selectedMessDateStr);
         }
       } else {
         if (activeTab === "teacher") renderTeacherFinder();
         else if (activeTab === "papers") renderPapersUI();
+        else if (activeTab === "mess") renderMessMenuUI();
       }
     }
 
@@ -6269,6 +7235,9 @@
 
     window.onload = function () {
       checkInstallState();
+      setInterval(() => {
+        if (activeTab === "mess") renderMessMenuUI();
+      }, 30000);
     };
   </script>
 </body>

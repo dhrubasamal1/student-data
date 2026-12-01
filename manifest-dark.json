@@ -1,7 +1,7 @@
 {
-  "name": "Campus Saathi — Teachers & Papers",
+  "name": "Campus Saathi — Teachers, Papers & Mess",
   "short_name": "Campus Saathi",
-  "description": "Public VIT Bhopal Teachers Directory, anonymous faculty reviews, and previous semester question papers.",
+  "description": "Public VIT Bhopal Teachers Directory, anonymous faculty reviews, previous semester question papers, and daily hostel mess menu.",
   "start_url": "./",
   "scope": "./",
   "id": "vitb-public-teachers-papers",
@@ -65,6 +65,18 @@
       "short_name": "Papers",
       "description": "Browse CAT 1, CAT 2, MTE, and TEE previous year papers",
       "url": "./?tab=papers",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Hostel Mess Menu",
+      "short_name": "Mess Menu",
+      "description": "Check today's breakfast, lunch, snacks, and dinner schedule",
+      "url": "./?tab=mess",
       "icons": [
         {
           "src": "icons/icon-192.png",
