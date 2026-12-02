@@ -6992,6 +6992,31 @@
       return map;
     }
 
+    function normalizeCourseToken(val) {
+      return String(val || "").trim().replace(/\s+/g, " ").toLowerCase();
+    }
+
+    function isSameCourseClass(courseA, courseB) {
+      if (!courseA || !courseB) return false;
+      const codeA = (courseA.code || "").trim().toUpperCase();
+      const codeB = (courseB.code || "").trim().toUpperCase();
+      const facA = normalizeCourseToken(courseA.faculty);
+      const facB = normalizeCourseToken(courseB.faculty);
+      if (!codeA || !codeB || !facA || !facB) return false;
+      if (codeA !== codeB || facA !== facB) return false;
+
+      const slotsA = Array.isArray(courseA.slots)
+        ? courseA.slots.map(s => String(s || "").trim().toUpperCase()).filter(Boolean)
+        : [];
+      const slotsB = new Set(
+        Array.isArray(courseB.slots)
+          ? courseB.slots.map(s => String(s || "").trim().toUpperCase()).filter(Boolean)
+          : []
+      );
+      if (slotsA.length === 0 || slotsB.size === 0) return false;
+      return slotsA.some(s => slotsB.has(s));
+    }
+
     function timeStrToMinutes(timeStr) {
       if (!timeStr) return 0;
       const isPM = /pm/i.test(timeStr);
@@ -8389,10 +8414,7 @@
             const otherMap = getFriendSlotMap(other);
             const otherCourse = otherMap[slotCode];
             if (otherCourse) {
-              if (soleCourse && (
-                (otherCourse.code && soleCourse.code && otherCourse.code.toUpperCase() === soleCourse.code.toUpperCase()) ||
-                (otherCourse.faculty && soleCourse.faculty && otherCourse.faculty.trim().toLowerCase() === soleCourse.faculty.trim().toLowerCase())
-              )) {
+              if (soleCourse && isSameCourseClass(soleCourse, otherCourse)) {
                 sameClassFriends.push({ friend: other, course: otherCourse });
               } else {
                 sameSlotBusyFriends.push({ friend: other, course: otherCourse });
@@ -8746,14 +8768,7 @@
           cardsFeed.innerHTML = friend.courses.map((c, i) => {
             const sameClassmates = FRIENDS_DATA.filter(other => {
               if (other.id === friend.id) return false;
-              return other.courses.some(oc => {
-                if (c.classNo && oc.classNo) {
-                  return c.classNo.trim().toUpperCase() === oc.classNo.trim().toUpperCase();
-                }
-                const sameCode = (c.code || "").trim().toUpperCase() === (oc.code || "").trim().toUpperCase();
-                const sameFaculty = (c.faculty || "").trim().toLowerCase() === (oc.faculty || "").trim().toLowerCase();
-                return sameCode && sameFaculty;
-              });
+              return other.courses.some(oc => isSameCourseClass(c, oc));
             }).sort((a, b) => a.name.localeCompare(b.name));
 
             return `
