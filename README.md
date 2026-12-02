@@ -271,24 +271,6 @@ A layered security system prevents unauthorised access to private squad data.
 └── scratch/                   # Development and data-processing scripts
 ```
 
-## Firebase Configuration
-
-The main app initialises Firebase Firestore in `index.html` with anonymous authentication. Data lives in two top-level Firestore collections:
-
-| Collection | Purpose |
-|---|---|
-| `/teacher_reviews` | Faculty reviews (chunked documents), device registry, access config, pay-me-later dues, and activity tracker |
-| `/deliveries` | Parcel collection requests |
-
-> **Seamless Fallback** — If `/deliveries` is not yet configured in your Firestore rules, the parcel helper client automatically syncs via the authorised `/teacher_reviews` collection using `docType: "parcel_request"`, so real-time squad synchronisation works out of the box.
-
-For detailed document schemas and security rules, see:
-
-- [Teacher Reviews Module](teacher_review/README.md)
-- [Delivery & Parcel Helper Module](delivery/README.md)
-
-Then open `http://localhost:8000` in a browser. Notifications and service worker caching require HTTPS in production.
-
 ## Authors
 
 Made by **Dhruba**, **Ajay**, and **Suvayan**.
