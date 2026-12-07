@@ -1054,14 +1054,14 @@
             </button>
           </div>
 
-          <!-- Dhruba-Only Proxy Payer Selector (only visible to Dhruba in Others' Dues mode) -->
+          <!-- Admin Proxy Payer Selector (only visible to Admins in Others' Dues mode) -->
           <div id="payLaterProxyLenderBox" class="hidden p-2.5 rounded-xl bg-indigo-50/80 dark:bg-indigo-950/30 border border-indigo-200/80 dark:border-indigo-800/60 space-y-1.5">
             <div class="flex items-center justify-between gap-2">
               <label for="payLaterProxyLenderSelect" class="text-[11px] font-bold text-indigo-900 dark:text-indigo-200 flex items-center gap-1.5">
                 <i class="fa-solid fa-user-shield text-indigo-600 dark:text-indigo-400"></i>
                 <span>Paid by (Who Lent?) *</span>
               </label>
-              <span class="px-1.5 py-0.5 rounded-md text-[9px] font-black uppercase bg-indigo-600 text-white">Dhruba Only</span>
+              <span class="px-1.5 py-0.5 rounded-md text-[9px] font-black uppercase bg-indigo-600 text-white">Admin Only</span>
             </div>
             <select id="payLaterProxyLenderSelect" onchange="handlePayLaterProxyLenderChange()"
               class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-indigo-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs font-semibold focus:outline-none focus:border-emerald-500">
@@ -7876,7 +7876,7 @@
         renderTeacherFinder();
       } else if (tabId === "paylater") {
         hasUserManuallySelectedPayLaterFilter = false;
-        if (typeof isPayLaterStrictDhruba === "function" && !isPayLaterStrictDhruba()) {
+        if (typeof isPayLaterAdmin === "function" && !isPayLaterAdmin()) {
           payLaterWorkspaceMode = "personal";
         }
         initFirebasePayLaterRequests();
@@ -8138,21 +8138,15 @@
       const container = document.getElementById("masterDayPills");
       container.innerHTML = DAYS_ORDER.map(day => {
         const isSelected = day === selectedMasterDay;
-        const dayCtx = getEffectiveTimetableContext(day);
-        const onlineBadge = dayCtx.isOnline
-          ? `<span class="block text-[9px] leading-tight font-bold tracking-wide ${isSelected ? 'text-sky-100' : 'text-sky-600 dark:text-sky-400'}">ONLINE</span>`
-          : '';
         return `
           <button
             onclick="selectMasterDay('${day}')"
             class="flex-1 py-1.5 px-2 rounded-xl text-xs font-bold transition text-center ${isSelected
             ? 'bg-brandBlue text-white shadow-sm'
-            : (dayCtx.isOnline
-              ? 'bg-sky-50 dark:bg-sky-900/30 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800/60 hover:bg-sky-100 dark:hover:bg-sky-900/50'
-              : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700')
+            : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
           }"
           >
-            <span>${day}</span>${onlineBadge}
+            ${day}
           </button>
         `;
       }).join("");
@@ -11310,23 +11304,24 @@
     let payLaterActiveFilter = "owed_to_me"; // 'owed_to_me' or 'i_owe'
     let hasUserManuallySelectedPayLaterFilter = false;
     let payLaterSearchQuery = "";
-    let payLaterWorkspaceMode = "personal"; // 'personal' or 'proxy' (Dhruba-only separate mode)
+    let payLaterWorkspaceMode = "personal"; // 'personal' or 'proxy' (Admin-only separate mode)
     let payLaterProxyFilter = "all"; // 'all' or 'to_confirm'
     let payLaterProxyLenderFilter = "all"; // 'all' or lenderKey
     let isPayLaterModalProxyMode = false;
     let activePayNowRecord = null;
     let activePayNowMode = "full"; // 'full' or 'custom'
 
-    function isPayLaterStrictDhruba() {
+    function isPayLaterAdmin() {
       try {
         const identity = (typeof getUserIdentity === "function") ? getUserIdentity() : null;
         const id = ((identity && identity.id) || (typeof localStorage !== "undefined" ? localStorage.getItem("vitb_user_id") : "") || "").trim().toLowerCase();
         const name = ((identity && identity.name) || (typeof localStorage !== "undefined" ? localStorage.getItem("vitb_user_name") : "") || "").trim().toLowerCase();
-        return id === "dhruba" || name === "dhruba";
+        return id === "dhruba" || name === "dhruba" || id === "ajay" || name === "ajay";
       } catch (e) {
         return false;
       }
     }
+    const isPayLaterStrictDhruba = isPayLaterAdmin;
 
     const PAY_ME_LATER_DOC_PATH = { collection: "teacher_reviews", doc: "pay_me_later_records" };
 
@@ -11488,8 +11483,9 @@
 
           const title = "💸 Pay Me Later Reminder";
           const notePart = item.note ? ' for "' + item.note + '"' : "";
+          const proxyCreatorName = item.createdByName || "Admin";
           const body = item.addedByProxy
-            ? ("Dhruba added a reminder (paid by " + (item.lenderName || "a friend") + "): you owe ₹" + item.amount + notePart + ". Tap to view.")
+            ? (proxyCreatorName + " added a reminder (paid by " + (item.lenderName || "a friend") + "): you owe ₹" + item.amount + notePart + ". Tap to view.")
             : ((item.lenderName || "A friend") + " added a reminder: you owe ₹" + item.amount + notePart + ". Tap to view.");
 
           dispatchAppNotification(title, {
@@ -11498,7 +11494,7 @@
             data: { url: "./?tab=paylater", tab: "paylater" }
           });
 
-          const toastSender = item.addedByProxy ? ("Dhruba (for " + (item.lenderName || "Friend") + ")") : (item.lenderName || "Friend");
+          const toastSender = item.addedByProxy ? (proxyCreatorName + " (for " + (item.lenderName || "Friend") + ")") : (item.lenderName || "Friend");
           showReviewToast("🔔 " + toastSender + " added: You owe ₹" + item.amount + notePart);
         }
       });
@@ -11548,7 +11544,7 @@
       const identity = getUserIdentity();
       const myId = (identity && identity.id) ? identity.id.toLowerCase() : (localStorage.getItem("vitb_user_id") || "").toLowerCase();
       const myName = (identity && identity.name) ? identity.name : (localStorage.getItem("vitb_user_name") || "");
-      if (isPayLaterModalProxyMode && isPayLaterStrictDhruba()) {
+      if (isPayLaterModalProxyMode && isPayLaterAdmin()) {
         const selectEl = document.getElementById("payLaterProxyLenderSelect");
         const selectedId = selectEl && selectEl.value ? selectEl.value.trim() : "";
         if (!selectedId) {
@@ -11564,8 +11560,17 @@
 
     function populatePayLaterProxyLenderOptions(selectEl, selectedId = "") {
       if (!selectEl) return;
+      const identity = (typeof getUserIdentity === "function") ? getUserIdentity() : null;
+      const myId = ((identity && identity.id) || (typeof localStorage !== "undefined" ? localStorage.getItem("vitb_user_id") : "") || "").trim().toLowerCase();
+      const myName = ((identity && identity.name) || (typeof localStorage !== "undefined" ? localStorage.getItem("vitb_user_name") : "") || "").trim().toLowerCase();
       const sortedOthers = [...FRIENDS_DATA]
-        .filter(s => s.id.toLowerCase() !== "dhruba" && s.name.toLowerCase() !== "dhruba")
+        .filter(s => {
+          const sId = s.id.toLowerCase();
+          const sName = s.name.toLowerCase();
+          if (myId && sId === myId) return false;
+          if (myName && sName === myName) return false;
+          return true;
+        })
         .sort((a, b) => a.name.localeCompare(b.name));
       let html = '<option value="">-- Choose who paid --</option>' +
         sortedOthers.map(s => {
@@ -11962,8 +11967,8 @@
         return;
       }
       const wantProxy = Boolean(options && options.proxy);
-      if (wantProxy && !isPayLaterStrictDhruba()) {
-        alert("Only Dhruba can add dues for others.");
+      if (wantProxy && !isPayLaterAdmin()) {
+        alert("Only Dhruba or Ajay can add dues for others.");
         return;
       }
 
@@ -11971,7 +11976,7 @@
       if (!modal) return;
 
       editingPayLaterRecordId = null;
-      isPayLaterModalProxyMode = wantProxy && isPayLaterStrictDhruba();
+      isPayLaterModalProxyMode = wantProxy && isPayLaterAdmin();
       payLaterMultiSelectedFriends.clear();
 
       const identity = getUserIdentity();
@@ -11982,7 +11987,7 @@
       if (titleEl) titleEl.textContent = isPayLaterModalProxyMode ? "Add Due for Others" : "Pay Me Later";
       const subEl = document.getElementById("payLaterModalSubtitle");
       if (subEl) subEl.textContent = isPayLaterModalProxyMode
-        ? "Dhruba Mode: Record who paid & who owes (Single or Split)"
+        ? "Admin Mode: Record who paid & who owes (Single or Split)"
         : "Record money lent or split an expense";
       const headerIcon = document.getElementById("payLaterModalHeaderIcon");
       if (headerIcon) headerIcon.className = isPayLaterModalProxyMode ? "fa-solid fa-user-shield" : "fa-solid fa-hand-holding-dollar";
@@ -12058,7 +12063,7 @@
       const myKey = getPayLaterPersonKey(myId, myName);
       const lenderKey = getPayLaterPersonKey(record.lenderId, record.lenderName);
       const isLender = Boolean(myKey && myKey === lenderKey);
-      const isProxyEdit = !isLender && isPayLaterStrictDhruba();
+      const isProxyEdit = !isLender && isPayLaterAdmin();
 
       if (!isLender && !isProxyEdit) {
         alert("Only " + (record.lenderName || "the lender") + " can edit this payment request.");
@@ -12075,7 +12080,7 @@
       if (titleEl) titleEl.textContent = isProxyEdit ? "Edit Friend's Due" : "Edit Payment Request";
       const subEl = document.getElementById("payLaterModalSubtitle");
       if (subEl) subEl.textContent = isProxyEdit
-        ? "Dhruba Mode: Update payer, borrower, amount, note, or UPI ID"
+        ? "Admin Mode: Update payer, borrower, amount, note, or UPI ID"
         : "Update friend, amount, note, or UPI ID";
       const headerIcon = document.getElementById("payLaterModalHeaderIcon");
       if (headerIcon) headerIcon.className = "fa-solid fa-pen-to-square";
@@ -12168,8 +12173,8 @@
       const myKey = getPayLaterPersonKey(myId, myName);
       const lenderKey = getPayLaterPersonKey(target.lenderId, target.lenderName);
       const isLender = Boolean(myKey && myKey === lenderKey);
-      if (!isLender && !isPayLaterStrictDhruba()) {
-        alert("Only " + (target.lenderName || "the lender") + " or Dhruba can delete this payment request.");
+      if (!isLender && !isPayLaterAdmin()) {
+        alert("Only " + (target.lenderName || "the lender") + " or an admin (Dhruba / Ajay) can delete this payment request.");
         return;
       }
 
@@ -12240,7 +12245,7 @@
         const existing = PAY_ME_LATER_LIST[targetIndex];
         const existingLenderKey = getPayLaterPersonKey(existing.lenderId, existing.lenderName);
         const isLender = Boolean(myKey && myKey === existingLenderKey);
-        const isProxyEdit = !isLender && isPayLaterStrictDhruba() && isPayLaterModalProxyMode;
+        const isProxyEdit = !isLender && isPayLaterAdmin() && isPayLaterModalProxyMode;
 
         if (!isLender && !isProxyEdit) {
           alert("Only " + (existing.lenderName || "the lender") + " can edit this payment request.");
@@ -12344,8 +12349,8 @@
       }
 
       const isProxyCreate = Boolean(isPayLaterModalProxyMode);
-      if (isProxyCreate && !isPayLaterStrictDhruba()) {
-        alert("Only Dhruba can add dues for others.");
+      if (isProxyCreate && !isPayLaterAdmin()) {
+        alert("Only Dhruba or Ajay can add dues for others.");
         return;
       }
 
@@ -12689,10 +12694,10 @@
       const myName = (identity && identity.name) || localStorage.getItem("vitb_user_name") || "";
       const myKey = getPayLaterPersonKey(myId, myName);
       const isLender = Boolean(myKey && grp.lenderKey === myKey);
-      const isDhrubaProxy = !isLender && isPayLaterStrictDhruba();
+      const isAdminProxy = !isLender && isPayLaterAdmin();
 
-      if (!isLender && !isDhrubaProxy) {
-        alert("Only " + (grp.lenderName || "the lender") + " or Dhruba can mark this payment as received.");
+      if (!isLender && !isAdminProxy) {
+        alert("Only " + (grp.lenderName || "the lender") + " or an admin (Dhruba / Ajay) can mark this payment as received.");
         return;
       }
 
@@ -12703,10 +12708,10 @@
       const claimedAmount = isClaimed ? grp.claimedAmount : grp.amount;
 
       let promptMsg = "";
-      if (isDhrubaProxy) {
+      if (isAdminProxy) {
         promptMsg = isClaimed
-          ? "(Dhruba Mode) Confirm that " + lenderName + " received ₹" + claimedAmount + " from " + borrowerName + "?\n\nThis will verify payment and settle the claimed due(s)."
-          : "(Dhruba Mode) Mark ₹" + claimedAmount + " from " + borrowerName + " to " + lenderName + " as received?\n\nThis will permanently settle all dues for this pair.";
+          ? "(Admin Mode) Confirm that " + lenderName + " received ₹" + claimedAmount + " from " + borrowerName + "?\n\nThis will verify payment and settle the claimed due(s)."
+          : "(Admin Mode) Mark ₹" + claimedAmount + " from " + borrowerName + " to " + lenderName + " as received?\n\nThis will permanently settle all dues for this pair.";
       } else {
         promptMsg = isClaimed
           ? "Confirm that you received ₹" + claimedAmount + " from " + borrowerName + "?\n\nThis will verify payment and settle the claimed due(s)."
@@ -12744,7 +12749,7 @@
 
       if (remainingGroupTotal <= 0 && !hasPartialRemainder) {
         showReviewToast(
-          isDhrubaProxy
+          isAdminProxy
             ? ("🎉 Marked received! ₹" + claimedAmount + " (" + borrowerName + " → " + lenderName + ") settled.")
             : ("🎉 Payment confirmed! ₹" + claimedAmount + " received and due settled.")
         );
@@ -12765,10 +12770,10 @@
       const myKey = getPayLaterPersonKey(myId, myName);
       const lenderKey = getPayLaterPersonKey(record.lenderId, record.lenderName);
       const isLender = Boolean(myKey && myKey === lenderKey);
-      const isDhrubaProxy = !isLender && isPayLaterStrictDhruba();
+      const isAdminProxy = !isLender && isPayLaterAdmin();
 
-      if (!isLender && !isDhrubaProxy) {
-        alert("Only " + (record.lenderName || "the lender") + " or Dhruba can mark this due as received.");
+      if (!isLender && !isAdminProxy) {
+        alert("Only " + (record.lenderName || "the lender") + " or an admin (Dhruba / Ajay) can mark this due as received.");
         return;
       }
 
@@ -12776,15 +12781,15 @@
       const borrowerName = record.borrowerName || "Friend";
       const lenderName = record.lenderName || "Lender";
       const noteText = record.note ? (" (" + record.note + ")") : "";
-      const promptMsg = isDhrubaProxy
-        ? ("(Dhruba Mode) Mark ₹" + amt + noteText + " from " + borrowerName + " to " + lenderName + " as received?")
+      const promptMsg = isAdminProxy
+        ? ("(Admin Mode) Mark ₹" + amt + noteText + " from " + borrowerName + " to " + lenderName + " as received?")
         : ("Mark ₹" + amt + noteText + " from " + borrowerName + " as received?");
 
       if (!confirm(promptMsg)) return;
 
       const updatedList = PAY_ME_LATER_LIST.filter(item => item && item.id !== recordId);
       await syncPayLaterRecordsToFirebase(updatedList);
-      showReviewToast("✅ Marked ₹" + amt + " from " + borrowerName + (isDhrubaProxy ? (" to " + lenderName) : "") + " as received!");
+      showReviewToast("✅ Marked ₹" + amt + " from " + borrowerName + (isAdminProxy ? (" to " + lenderName) : "") + " as received!");
       renderPayLaterUI();
     }
 
@@ -12797,10 +12802,10 @@
       const myName = (identity && identity.name) || localStorage.getItem("vitb_user_name") || "";
       const myKey = getPayLaterPersonKey(myId, myName);
       const isLender = Boolean(myKey && grp.lenderKey === myKey);
-      const isDhrubaProxy = !isLender && isPayLaterStrictDhruba();
+      const isAdminProxy = !isLender && isPayLaterAdmin();
 
-      if (!isLender && !isDhrubaProxy) {
-        alert("Only " + (grp.lenderName || "the lender") + " or Dhruba can decline this claim.");
+      if (!isLender && !isAdminProxy) {
+        alert("Only " + (grp.lenderName || "the lender") + " or an admin (Dhruba / Ajay) can decline this claim.");
         return;
       }
 
@@ -12809,8 +12814,8 @@
       const claimedAmount = grp.claimedAmount;
 
       const confirmed = confirm(
-        (isDhrubaProxy
-          ? ("(Dhruba Mode) " + lenderName + " did NOT receive ₹" + claimedAmount + " from " + borrowerName + "?\n\n")
+        (isAdminProxy
+          ? ("(Admin Mode) " + lenderName + " did NOT receive ₹" + claimedAmount + " from " + borrowerName + "?\n\n")
           : ("You did NOT receive ₹" + claimedAmount + " from " + borrowerName + "?\n\n")) +
         "This will decline the payment claim and revert the due back to active unpaid."
       );
@@ -13459,9 +13464,9 @@
     }
 
     function setPayLaterWorkspaceMode(mode) {
-      if (mode === "proxy" && !isPayLaterStrictDhruba()) {
+      if (mode === "proxy" && !isPayLaterAdmin()) {
         payLaterWorkspaceMode = "personal";
-        alert("Only Dhruba can access the Others Dues mode.");
+        alert("Only Dhruba or Ajay can access the Others Dues mode.");
         renderPayLaterUI();
         return;
       }
@@ -13541,12 +13546,12 @@
     function renderPayLaterGroupCard(item, opts) {
       const myKey = (opts && opts.myKey) || "";
       const isProxyView = Boolean(opts && opts.isProxyView);
-      const isStrictDhruba = Boolean(opts && opts.isStrictDhruba);
+      const isAdminFlag = Boolean(opts && (opts.isPayLaterAdmin ?? opts.isStrictDhruba));
       const mutualBalancesMap = (opts && opts.mutualBalancesMap) || new Map();
 
       const isLender = Boolean(myKey && item.lenderKey === myKey);
       const isBorrower = Boolean(myKey && item.borrowerKey === myKey);
-      const canManageAsProxy = Boolean(isProxyView && isStrictDhruba && !isLender);
+      const canManageAsProxy = Boolean(isProxyView && isAdminFlag && !isLender);
       const canActAsReceiver = isLender || canManageAsProxy;
 
       const lenderSafe = escapePayLaterHtml(item.lenderName || "Friend");
@@ -13759,7 +13764,7 @@
             </div>
 
             <div class="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
-              <!-- Edit Button (For Lender or Dhruba Proxy on single-due card; multi-due cards have per-item Edit in Dues History) -->
+              <!-- Edit Button (For Lender or Admin Proxy on single-due card; multi-due cards have per-item Edit in Dues History) -->
               ${canActAsReceiver && !isPaid && singleRecord ? `
                 <button onclick="openEditPayLaterModal('${String(singleRecord.id || "").replace(/'/g, "\\'")}')"
                   class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-blue-950/40 text-slate-700 dark:text-slate-300 hover:text-brandBlue dark:hover:text-blue-400 text-[11px] font-bold transition flex items-center gap-1 shadow-2xs active:scale-95"
@@ -13779,7 +13784,7 @@
                 </button>
               ` : ''}
 
-              <!-- Direct Mark Received Button (For Lender or Dhruba Proxy when cash or direct settlement happened) -->
+              <!-- Direct Mark Received Button (For Lender or Admin Proxy when cash or direct settlement happened) -->
               ${canActAsReceiver && !isPaid && !isAwaitingConfirmation ? `
                 <button onclick="confirmPaymentReceived('${safePairKey}')"
                   class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-emerald-600 hover:text-white text-slate-700 dark:text-slate-300 text-[11px] font-bold transition flex items-center gap-1 shadow-2xs active:scale-95"
@@ -13831,12 +13836,12 @@
         const myName = (identity && identity.name) || localStorage.getItem("vitb_user_name") || "";
         const myId = (identity && identity.id) || localStorage.getItem("vitb_user_id") || "";
         const myUpi = localStorage.getItem("vitb_user_upi_id") || "";
-        const isDhruba = isPayLaterStrictDhruba();
+        const isAdmin = isPayLaterAdmin();
 
-        if (!isDhruba && payLaterWorkspaceMode !== "personal") {
+        if (!isAdmin && payLaterWorkspaceMode !== "personal") {
           payLaterWorkspaceMode = "personal";
         }
-        const isProxyView = isDhruba && payLaterWorkspaceMode === "proxy";
+        const isProxyView = isAdmin && payLaterWorkspaceMode === "proxy";
 
         // Load cached local records if PAY_ME_LATER_LIST is empty
         if (PAY_ME_LATER_LIST.length === 0) {
@@ -13874,8 +13879,8 @@
           }
         });
 
-        // Compute Dhruba-Only Others' Dues statistics (always isolated from personal balance)
-        const proxyBaseGroups = isDhruba
+        // Compute Admin-Only Others' Dues statistics (always isolated from personal balance)
+        const proxyBaseGroups = isAdmin
           ? groupedRecords.filter(grp => {
               if (!myKey || !grp || Number(grp.amount || 0) <= 0) return false;
               if (grp.lenderKey === myKey) return false;
@@ -13991,7 +13996,7 @@
                     }
                   </div>
                   <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                    ${isProxyView ? "Dhruba Proxy Mode • Manage others dues" : "Campus expense & debt tracker"}
+                    ${isProxyView ? "Admin Proxy Mode • Manage others dues" : "Campus expense & debt tracker"}
                   </p>
                 </div>
               </div>
@@ -14022,9 +14027,9 @@
             </div>
           ` : ''}
 
-          <!-- Dhruba-Only Separate Mode Toggle (Strictly rendered ONLY when logged in as Dhruba) -->
-          ${isDhruba ? `
-            <div id="payLaterDhrubaModeBar" class="p-1 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 grid grid-cols-2 gap-1">
+          <!-- Admin-Only Separate Mode Toggle (Strictly rendered ONLY when logged in as Dhruba or Ajay) -->
+          ${isAdmin ? `
+            <div id="payLaterAdminModeBar" class="p-1 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 grid grid-cols-2 gap-1">
               <button type="button" id="payLaterWorkspacePersonalBtn" onclick="setPayLaterWorkspaceMode('personal')"
                 class="py-2 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 ${!isProxyView ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}">
                 <i class="fa-solid fa-user text-[11px]"></i>
@@ -14034,7 +14039,7 @@
                 class="py-2 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 ${isProxyView ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}">
                 <i class="fa-solid fa-user-shield text-[11px]"></i>
                 <span>Others Dues</span>
-                <span class="px-1.5 py-0.5 rounded-md text-[9px] font-black uppercase ${isProxyView ? 'bg-white/20 text-white' : 'bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300'}">${countOthersPairs > 0 ? countOthersPairs : 'Dhruba'}</span>
+                <span class="px-1.5 py-0.5 rounded-md text-[9px] font-black uppercase ${isProxyView ? 'bg-white/20 text-white' : 'bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300'}">${countOthersPairs > 0 ? countOthersPairs : 'Admin'}</span>
               </button>
             </div>
           ` : ''}
@@ -14259,7 +14264,8 @@
             ` : displayList.map(item => renderPayLaterGroupCard(item, {
               myKey,
               isProxyView,
-              isStrictDhruba: isDhruba,
+              isPayLaterAdmin: isAdmin,
+              isStrictDhruba: isAdmin,
               mutualBalancesMap
             })).join("") + `
               <div class="pt-3 pb-6 flex items-center justify-center gap-2 flex-wrap">
