@@ -1,5 +1,5 @@
 // Service Worker for Campus Saathi (VIT Bhopal Timetable & Squad Sync PWA)
-const CACHE_NAME = 'vitb-timetable-v135';
+const CACHE_NAME = 'vitb-timetable-v136';
 
 const STATIC_ASSETS = [
   './',
@@ -130,9 +130,10 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
 
-  // Never intercept Firebase / Google APIs (Firestore, Auth, Mess REST API); still cache fonts.googleapis.com CSS
+  // Never intercept Firebase / Google APIs (Firestore, Auth, Mess REST API) or external Supabase REST API; still cache fonts.googleapis.com CSS
   if (
     (url.hostname.endsWith('.googleapis.com') && url.hostname !== 'fonts.googleapis.com') ||
+    url.hostname.endsWith('.supabase.co') ||
     url.hostname.includes('firebaseio.com') ||
     url.hostname.includes('firebaseapp.com')
   ) {

@@ -587,17 +587,25 @@
       <!-- Simple, Clear, Unmistakable Search Header -->
       <div class="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-xs space-y-2.5">
         <!-- Header row with title and badge -->
-        <div class="flex items-center justify-between">
+        <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2">
             <i class="fa-solid fa-chalkboard-user text-brandBlue text-sm"></i>
             <h2 class="text-sm font-bold text-slate-900 dark:text-slate-100">
               Teachers Directory
             </h2>
           </div>
-          <span id="teacherCountBadge"
-            class="text-[10px] font-mono font-bold text-brandBlue bg-blue-50 dark:bg-blue-950/60 border border-blue-100 dark:border-blue-900/60 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1.5">
-            21 Teachers
-          </span>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" id="externalPortalStatusBadge" onclick="fetchExternalPortalReviews(true)"
+              title="Sync community ratings from vitbpl-rate-teacher.vercel.app"
+              class="text-[10px] font-mono font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-900/60 px-2 py-0.5 rounded-full inline-flex items-center gap-1 active:scale-95 transition cursor-pointer">
+              <i class="fa-solid fa-globe text-[9px]"></i>
+              <span>Portal</span>
+            </button>
+            <span id="teacherCountBadge"
+              class="text-[10px] font-mono font-bold text-brandBlue bg-blue-50 dark:bg-blue-950/60 border border-blue-100 dark:border-blue-900/60 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1.5">
+              21 Teachers
+            </span>
+          </div>
         </div>
 
         <!-- Distinct, Prominent Search Bar (Clear 44px height, high-contrast border & icon) -->
@@ -7873,6 +7881,9 @@
       } else if (tabId === "teacher") {
         // Teacher reviews are lazy-loaded ONLY when Teacher Finder is opened
         initFirebaseReviews();
+        if (typeof fetchExternalPortalReviews === "function") {
+          fetchExternalPortalReviews();
+        }
         renderTeacherFinder();
       } else if (tabId === "paylater") {
         hasUserManuallySelectedPayLaterFilter = false;
@@ -9742,8 +9753,86 @@
       return bestScore >= 80 ? best : null;
     }
 
+    function escapeHtmlText(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function extractTeacherNameParts(nameOrRaw) {
+      const base = String(nameOrRaw || "").split(" - ")[0].trim();
+      const withoutTitles = base
+        .replace(/\b(dr|prof|mr|mrs|ms)\b\.?/gi, " ")
+        .replace(/[^a-z0-9]+/gi, " ")
+        .trim()
+        .toLowerCase();
+      const tokens = withoutTitles ? withoutTitles.split(/\s+/).filter(Boolean) : [];
+      const sigTokens = tokens.filter(t => t.length > 1);
+      const initTokens = tokens.filter(t => t.length === 1);
+      return {
+        tokens,
+        sigTokens,
+        initTokens,
+        compact: tokens.join(""),
+        sortedAll: [...tokens].sort().join("|"),
+        sigSorted: [...sigTokens].sort().join("|"),
+        initSorted: [...initTokens].sort().join("")
+      };
+    }
+
+    function areTeacherInitialsCompatible(initsA, initsB) {
+      if (!initsA.length || !initsB.length) return true;
+      const setA = new Set(initsA);
+      const setB = new Set(initsB);
+      const aInB = initsA.every(ch => setB.has(ch));
+      const bInA = initsB.every(ch => setA.has(ch));
+      return aInB || bInA;
+    }
+
+    function scoreExternalTeacherMatch(dirTeacher, portalTeacher, uniqueSigTokenCounts) {
+      if (!dirTeacher || !portalTeacher) return 0;
+      const d = dirTeacher._nameParts || (dirTeacher._nameParts = extractTeacherNameParts(dirTeacher.teacherName || dirTeacher.rawFaculty));
+      const p = portalTeacher._nameParts || (portalTeacher._nameParts = extractTeacherNameParts(portalTeacher.fullName));
+      if (!d.tokens.length || !p.tokens.length) return 0;
+
+      // Tier 1: Exact normalized alphanumeric match (handles punctuation/spacing differences like G.PRABU vs G. Prabu, K.R. vs KR)
+      if (d.compact && d.compact === p.compact) return 100;
+
+      // Tier 2: Exact multi-token match regardless of order (e.g. "KANNAN S" vs "S. Kannan")
+      if (d.tokens.length >= 2 && d.sortedAll === p.sortedAll) return 96;
+
+      // Tier 3: Identical multi-word significant name tokens with compatible initials (e.g. omitted middle initial)
+      if (d.sigTokens.length >= 2 && d.sigSorted === p.sigSorted && areTeacherInitialsCompatible(d.initTokens, p.initTokens)) {
+        return 92;
+      }
+
+      // Tier 4: Unique single significant surname/name token when one side omitted initials
+      if (
+        d.sigTokens.length === 1 &&
+        p.sigTokens.length === 1 &&
+        d.sigTokens[0] === p.sigTokens[0] &&
+        d.sigTokens[0].length >= 5
+      ) {
+        if (d.initTokens.length > 0 && p.initTokens.length > 0) {
+          return d.initSorted === p.initSorted ? 90 : 0;
+        }
+        const tok = d.sigTokens[0];
+        const dirUnique = uniqueSigTokenCounts && uniqueSigTokenCounts.dir[tok] === 1;
+        const portalUnique = uniqueSigTokenCounts && uniqueSigTokenCounts.portal[tok] === 1;
+        if (dirUnique && portalUnique) return 85;
+      }
+
+      return 0;
+    }
+
     let _cachedTeacherDirectory = null;
     function getTeacherDirectory() {
+      if (typeof hydrateExternalPortalCache === "function") {
+        hydrateExternalPortalCache();
+      }
       if (_cachedTeacherDirectory) return _cachedTeacherDirectory;
       const teacherMap = new Map();
       const claimedFaculty = new Set();
@@ -9779,6 +9868,8 @@
               email,
               studentRecords: {},
               isExtraFaculty: false,
+              isExternalPortalOnly: false,
+              portalData: null,
               subjects: []
             });
           }
@@ -9819,6 +9910,8 @@
               email,
               studentRecords: {},
               isExtraFaculty: true,
+              isExternalPortalOnly: false,
+              portalData: null,
               subjects: Array.isArray(extra.subjects) ? extra.subjects : (extra.subjects ? [extra.subjects] : [])
             });
           } else {
@@ -9855,6 +9948,8 @@
               email: f.email || "",
               studentRecords: {},
               isExtraFaculty: true,
+              isExternalPortalOnly: false,
+              portalData: null,
               subjects: []
             });
           } else {
@@ -9862,6 +9957,82 @@
             if (f.room && !existing.roomNumber) existing.roomNumber = f.room;
             if (f.phone && !existing.phoneNumber) existing.phoneNumber = f.phone;
             if (f.email && !existing.email) existing.email = f.email;
+          }
+        });
+      }
+
+      // 4. Match & integrate read-only community faculty ratings from vitbpl-rate-teacher.vercel.app (never uploaded to Firebase)
+      if (typeof EXTERNAL_PORTAL_TEACHERS !== "undefined" && Array.isArray(EXTERNAL_PORTAL_TEACHERS) && EXTERNAL_PORTAL_TEACHERS.length > 0) {
+        const baseEntries = Array.from(teacherMap.values());
+        const dirSigCounts = {};
+        const portalSigCounts = {};
+
+        baseEntries.forEach(entry => {
+          entry._nameParts = extractTeacherNameParts(entry.teacherName || entry.rawFaculty);
+          if (entry._nameParts.sigTokens.length === 1) {
+            const tok = entry._nameParts.sigTokens[0];
+            dirSigCounts[tok] = (dirSigCounts[tok] || 0) + 1;
+          }
+        });
+
+        EXTERNAL_PORTAL_TEACHERS.forEach(pt => {
+          if (!pt || !pt.fullName) return;
+          pt._nameParts = pt._nameParts || extractTeacherNameParts(pt.fullName);
+          if (pt._nameParts.sigTokens.length === 1) {
+            const tok = pt._nameParts.sigTokens[0];
+            portalSigCounts[tok] = (portalSigCounts[tok] || 0) + 1;
+          }
+        });
+
+        const uniqueSigTokenCounts = { dir: dirSigCounts, portal: portalSigCounts };
+        const claimedPortalIds = new Set();
+
+        baseEntries.forEach(entry => {
+          let bestPortal = null;
+          let bestScore = 0;
+
+          EXTERNAL_PORTAL_TEACHERS.forEach(pt => {
+            const sc = scoreExternalTeacherMatch(entry, pt, uniqueSigTokenCounts);
+            if (sc >= 85) {
+              if (
+                sc > bestScore ||
+                (sc === bestScore && bestPortal && (pt.count || 0) > (bestPortal.count || 0))
+              ) {
+                bestScore = sc;
+                bestPortal = pt;
+              }
+            }
+          });
+
+          if (bestPortal) {
+            entry.portalData = bestPortal;
+            claimedPortalIds.add(bestPortal.id);
+          }
+        });
+
+        EXTERNAL_PORTAL_TEACHERS.forEach(pt => {
+          if (!pt || !pt.fullName || claimedPortalIds.has(pt.id)) return;
+          if (isExcludedReviewFaculty(pt.fullName)) return;
+          const cleanName = pt.fullName.trim();
+          if (!cleanName) return;
+
+          if (!teacherMap.has(cleanName)) {
+            teacherMap.set(cleanName, {
+              rawFaculty: cleanName,
+              teacherName: cleanName,
+              school: "",
+              roomNumber: "",
+              phoneNumber: "",
+              email: "",
+              studentRecords: {},
+              isExtraFaculty: true,
+              isExternalPortalOnly: true,
+              portalData: pt,
+              subjects: []
+            });
+          } else {
+            const existing = teacherMap.get(cleanName);
+            if (!existing.portalData) existing.portalData = pt;
           }
         });
       }
@@ -9990,15 +10161,16 @@
 
       const name = teacher.teacherName || "";
       const raw = teacher.rawFaculty || "";
+      const portalName = (teacher.portalData && teacher.portalData.fullName) ? teacher.portalData.fullName : "";
       const room = teacher.roomNumber || "";
       const phone = teacher.phoneNumber || "";
       const email = teacher.email || "";
       const school = teacher.school || "";
 
       // 1. Direct Substring Match (Highest priority)
-      if (name.toLowerCase() === q) return { isMatch: true, score: 200 };
-      if (name.toLowerCase().startsWith(q)) return { isMatch: true, score: 180 };
-      if (name.toLowerCase().includes(q)) return { isMatch: true, score: 150 };
+      if (name.toLowerCase() === q || (portalName && portalName.toLowerCase() === q)) return { isMatch: true, score: 200 };
+      if (name.toLowerCase().startsWith(q) || (portalName && portalName.toLowerCase().startsWith(q))) return { isMatch: true, score: 180 };
+      if (name.toLowerCase().includes(q) || (portalName && portalName.toLowerCase().includes(q))) return { isMatch: true, score: 150 };
       if (raw.toLowerCase().includes(q)) return { isMatch: true, score: 140 };
 
       // 2. Compact Alphanumeric Match (e.g. "gprabhu" vs "g.prabhu" vs "g prabhu")
@@ -10135,6 +10307,27 @@
         countBadge.innerHTML = `<span class="inline-flex items-center">${countText}${dotHtml}</span>`;
       }
 
+      const portalBadge = document.getElementById("externalPortalStatusBadge");
+      if (portalBadge) {
+        if (isExternalPortalLoading) {
+          portalBadge.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-[9px]"></i><span>Syncing</span>`;
+          portalBadge.title = "Syncing community ratings from vitbpl-rate-teacher.vercel.app...";
+        } else if (EXTERNAL_PORTAL_TEACHERS.length > 0) {
+          const ratedCount = EXTERNAL_PORTAL_TEACHERS.filter(pt => pt.count > 0).length;
+          portalBadge.innerHTML = `<i class="fa-solid fa-globe text-[9px]"></i><span>Portal ${ratedCount}</span>`;
+          portalBadge.title = `Synced ${ratedCount} rated teachers from vitbpl-rate-teacher.vercel.app (tap to refresh)`;
+        } else if (externalPortalError) {
+          portalBadge.innerHTML = `<i class="fa-solid fa-rotate text-[9px]"></i><span>Portal Retry</span>`;
+          portalBadge.title = `Could not reach vitbpl-rate-teacher portal (${externalPortalError}). Tap to retry.`;
+        } else if (isAppOffline()) {
+          portalBadge.innerHTML = `<i class="fa-solid fa-globe text-[9px]"></i><span>Portal Offline</span>`;
+          portalBadge.title = "Offline — portal ratings load when connected";
+        } else {
+          portalBadge.innerHTML = `<i class="fa-solid fa-globe text-[9px]"></i><span>Portal</span>`;
+          portalBadge.title = "Sync community ratings from vitbpl-rate-teacher.vercel.app";
+        }
+      }
+
       // Render Search Results
       if (matchingTeachers.length === 0) {
         resultsContainer.innerHTML = `
@@ -10165,53 +10358,82 @@
 
         let matchBadgeHtml = "";
         if (isExtraOnly) {
-          matchBadgeHtml = `
-            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0">
-              <i class="fa-solid fa-chalkboard-user mr-1 text-slate-500"></i>Faculty Member
-            </span>
-          `;
+          if (t.isExternalPortalOnly) {
+            matchBadgeHtml = `
+              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-900/60 shrink-0">
+                <i class="fa-solid fa-globe mr-1 text-[9px]"></i>Portal Faculty
+              </span>
+            `;
+          } else {
+            matchBadgeHtml = `
+              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0">
+                <i class="fa-solid fa-chalkboard-user mr-1 text-slate-500"></i>Faculty Member
+              </span>
+            `;
+          }
         }
 
-        // Review & Rating Analytics for this teacher
+        // Review & Rating Analytics (Squad Firebase reviews + read-only vitbpl-rate-teacher.vercel.app ratings)
         const safeTeacherKey = getTeacherStorageKey(t.rawFaculty);
         const reviews = TEACHER_REVIEWS[safeTeacherKey] || [];
         const reviewsCount = reviews.length;
+        const portal = (t.portalData && t.portalData.count > 0) ? t.portalData : null;
+        const portalCount = portal ? portal.count : 0;
+        const totalCombinedCount = reviewsCount + portalCount;
 
-        let avgRating = 0;
+        let combinedAvgRating = 0;
         let topClassAvg = null;
         let behaviorGoodPercent = 100;
         let lateAllowedPercent = 100;
         const avgCounts = { low: 0, medium: 0, high: 0 };
-        let totalClassAvgVotes = 0;
+        const combinedAvgCounts = {
+          low: portal ? (portal.classAvgCounts.low || 0) : 0,
+          medium: portal ? (portal.classAvgCounts.medium || 0) : 0,
+          high: portal ? (portal.classAvgCounts.high || 0) : 0
+        };
         let goodCount = 0;
         let allowedCount = 0;
 
-        if (reviewsCount > 0) {
-          const totalRating = reviews.reduce((sum, r) => sum + (Number(r.rating) || 5), 0);
-          avgRating = totalRating / reviewsCount;
+        const localRatingSum = reviews.reduce((sum, r) => sum + (Number(r.rating) || 5), 0);
+        const portalRatingSum = portal ? (Number(portal.sumRating) || 0) : 0;
 
+        if (reviewsCount > 0) {
           reviews.forEach(r => {
             if (r.classAvg && avgCounts[r.classAvg] !== undefined) {
               avgCounts[r.classAvg]++;
-              totalClassAvgVotes++;
+              combinedAvgCounts[r.classAvg]++;
             }
             if (r.behavior === "good") goodCount++;
             if (r.lateEntry === "allowed") allowedCount++;
           });
 
-          if (totalClassAvgVotes > 0) {
-            if (avgCounts.high >= avgCounts.medium && avgCounts.high >= avgCounts.low) {
+          behaviorGoodPercent = Math.round((goodCount / reviewsCount) * 100);
+          lateAllowedPercent = Math.round((allowedCount / reviewsCount) * 100);
+        }
+
+        if (totalCombinedCount > 0) {
+          combinedAvgRating = (localRatingSum + portalRatingSum) / totalCombinedCount;
+          const totalCombinedClassAvgVotes = combinedAvgCounts.low + combinedAvgCounts.medium + combinedAvgCounts.high;
+          if (totalCombinedClassAvgVotes > 0) {
+            if (combinedAvgCounts.high >= combinedAvgCounts.medium && combinedAvgCounts.high >= combinedAvgCounts.low) {
               topClassAvg = "High";
-            } else if (avgCounts.low > avgCounts.medium && avgCounts.low > avgCounts.high) {
+            } else if (combinedAvgCounts.low > combinedAvgCounts.medium && combinedAvgCounts.low > combinedAvgCounts.high) {
               topClassAvg = "Low";
             } else {
               topClassAvg = "Medium";
             }
           }
-
-          behaviorGoodPercent = Math.round((goodCount / reviewsCount) * 100);
-          lateAllowedPercent = Math.round((allowedCount / reviewsCount) * 100);
         }
+
+        const portalScoreTier = portal ? portal.overallScore : "";
+        const portalTierBadgeCls = portalScoreTier === "GOOD"
+          ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900/50"
+          : (portalScoreTier === "AVERAGE"
+            ? "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-900/50"
+            : "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-900/50");
+        const ratingBreakdownTooltip = (reviewsCount > 0 && portalCount > 0)
+          ? `${reviewsCount} Squad + ${portalCount} Rate-Teacher Portal`
+          : (portalCount > 0 ? `${portalCount} Rate-Teacher Portal ratings` : `${reviewsCount} Squad reviews`);
 
         const isExpanded = expandedTeacherReviews.has(safeTeacherKey);
         const isStudentsExpanded = expandedTeacherStudents.has(safeTeacherKey);
@@ -10223,7 +10445,7 @@
               <div class="min-w-0">
                 <div class="flex items-center gap-1.5 flex-wrap">
                   <h3 class="text-sm font-black text-slate-900 dark:text-slate-100 tracking-tight">
-                    ${t.teacherName}
+                    ${escapeHtmlText(t.teacherName)}
                   </h3>
                   ${t.school ? `
                     <span class="text-[10px] font-bold font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
@@ -10268,7 +10490,7 @@
                   </div>
                 ` : ''}
                 <div class="text-[11px] text-slate-400 dark:text-slate-500">
-                  Not currently registered with any squad member. You can still rate & review this faculty below!
+                  ${t.isExternalPortalOnly ? 'From vitbpl-rate-teacher.vercel.app directory • Not registered with any squad member. You can still rate &amp; review below!' : 'Not currently registered with any squad member. You can still rate &amp; review this faculty below!'}
                 </div>
               </div>
             ` : `
@@ -10342,26 +10564,38 @@
               <!-- Summary Strip -->
               <div class="flex items-center justify-between gap-2 flex-wrap">
                 <div class="flex items-center gap-1.5 flex-wrap">
-                  ${reviewsCount > 0 ? `
-                    <div class="flex items-center gap-1 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/50 px-2 py-0.5 rounded-full text-xs font-bold text-amber-700 dark:text-amber-300">
+                  ${totalCombinedCount > 0 ? `
+                    <div class="flex items-center gap-1 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/50 px-2 py-0.5 rounded-full text-xs font-bold text-amber-700 dark:text-amber-300" title="${escapeHtmlText(ratingBreakdownTooltip)}">
                       <i class="fa-solid fa-star text-amber-500 text-[10px]"></i>
-                      <span>${avgRating.toFixed(1)}</span>
-                      <span class="text-[10px] text-amber-600/80 dark:text-amber-400/80 font-normal">(${reviewsCount})</span>
+                      <span>${combinedAvgRating.toFixed(1)}</span>
+                      <span class="text-[10px] text-amber-600/80 dark:text-amber-400/80 font-normal">(${totalCombinedCount})</span>
                     </div>
-                    <!-- 1. Class Avg Badge (Optional / only when reviews included it) -->
+                    <!-- 1. Class Avg Badge (Combined Squad + Portal) -->
                     ${topClassAvg ? `
-                      <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900/50" title="Class Average">
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900/50" title="Combined Class Average">
                         <i class="fa-solid fa-chart-simple text-[9px] mr-1"></i>Avg: ${topClassAvg}
                       </span>
                     ` : ''}
-                    <!-- 2. Behavior Badge -->
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${behaviorGoodPercent >= 50 ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900/50' : 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-900/50'} border" title="Faculty Behavior">
-                      ${behaviorGoodPercent >= 50 ? '<i class="fa-solid fa-face-smile mr-1 text-[9px]"></i>Good' : '<i class="fa-solid fa-face-frown mr-1 text-[9px]"></i>Bad'}
-                    </span>
-                    <!-- 3. Late Entry Badge -->
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${lateAllowedPercent >= 50 ? 'bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-900/50' : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-900/50'} border" title="Late Class Entry">
-                      <i class="fa-solid fa-door-open text-[9px] mr-1"></i>Late: ${lateAllowedPercent >= 50 ? 'Allowed' : 'Not Allowed'}
-                    </span>
+                    <!-- 2. Squad Behavior & Late Entry Badges (when Squad reviews exist) -->
+                    ${reviewsCount > 0 ? `
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${behaviorGoodPercent >= 50 ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900/50' : 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-900/50'} border" title="Squad Faculty Behavior">
+                        ${behaviorGoodPercent >= 50 ? '<i class="fa-solid fa-face-smile mr-1 text-[9px]"></i>Good' : '<i class="fa-solid fa-face-frown mr-1 text-[9px]"></i>Bad'}
+                      </span>
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${lateAllowedPercent >= 50 ? 'bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-900/50' : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-900/50'} border" title="Squad Late Class Entry">
+                        <i class="fa-solid fa-door-open text-[9px] mr-1"></i>Late: ${lateAllowedPercent >= 50 ? 'Allowed' : 'Not Allowed'}
+                      </span>
+                    ` : ''}
+                    <!-- 3. Rate-Teacher Portal Indicator -->
+                    ${portalCount > 0 ? `
+                      ${reviewsCount === 0 ? `
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${portalTierBadgeCls}" title="Rate-Teacher Portal Overall Tier">
+                          ${escapeHtmlText(portalScoreTier)}
+                        </span>
+                      ` : ''}
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-900/60" title="Community ratings from vitbpl-rate-teacher.vercel.app">
+                        <i class="fa-solid fa-globe text-[9px] mr-1"></i>Portal ${portal.avgRating.toFixed(1)} (${portalCount})
+                      </span>
+                    ` : ''}
                   ` : `
                     <div class="flex items-center gap-1 text-[11px] text-slate-400 dark:text-slate-500 font-medium">
                       <i class="fa-regular fa-star text-slate-300 dark:text-slate-600"></i>
@@ -10371,11 +10605,11 @@
                 </div>
 
                 <div class="flex items-center gap-1.5 ml-auto">
-                  ${reviewsCount > 0 ? `
+                  ${totalCombinedCount > 0 ? `
                     <button onclick="toggleTeacherReviews('${safeTeacherKey}')"
                       class="px-2.5 py-1 rounded-full text-[11px] font-bold transition border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1">
                       <i class="fa-regular fa-comments text-[10px]"></i>
-                      <span>${isExpanded ? 'Hide' : 'Reviews'} (${reviewsCount})</span>
+                      <span>${isExpanded ? 'Hide' : 'Reviews'} (${totalCombinedCount})</span>
                       <i class="fa-solid ${isExpanded ? 'fa-chevron-up' : 'fa-chevron-down'} text-[9px]"></i>
                     </button>
                   ` : ''}
@@ -10387,71 +10621,136 @@
                 </div>
               </div>
 
-              ${isExpanded && reviewsCount > 0 ? `
+              ${isExpanded && totalCombinedCount > 0 ? `
                 <!-- Expanded Reviews Tray -->
                 <div class="bg-slate-50 dark:bg-slate-800/50 rounded-2xl p-3 border border-slate-100 dark:border-slate-800 space-y-2.5 ${lastAnimatedTeacherReviewsKey === safeTeacherKey ? 'fluid-enter' : ''}">
-                  <!-- Stats Breakdown Row -->
-                  <div class="grid grid-cols-3 gap-1.5 text-center bg-white dark:bg-slate-900/80 p-2 rounded-xl border border-slate-200/60 dark:border-slate-700/60 text-[10px]">
-                    <div>
-                      <div class="text-slate-400 dark:text-slate-500">1. Class Avg</div>
-                      <div class="font-bold text-slate-800 dark:text-slate-200 mt-0.5">
-                        <span class="text-rose-500">${avgCounts.low}L</span> /
-                        <span class="text-blue-500">${avgCounts.medium}M</span> /
-                        <span class="text-emerald-500">${avgCounts.high}H</span>
-                      </div>
-                    </div>
-                    <div>
-                      <div class="text-slate-400 dark:text-slate-500">2. Behavior</div>
-                      <div class="font-bold ${behaviorGoodPercent >= 50 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'} mt-0.5">
-                        ${behaviorGoodPercent}% Good
-                      </div>
-                    </div>
-                    <div>
-                      <div class="text-slate-400 dark:text-slate-500">3. Late Entry</div>
-                      <div class="font-bold ${lateAllowedPercent >= 50 ? 'text-sky-600 dark:text-sky-400' : 'text-amber-600 dark:text-amber-400'} mt-0.5">
-                        ${lateAllowedPercent}% Allowed
-                      </div>
-                    </div>
-                  </div>
-
-                  <!-- Reviews Feed -->
-                  <div class="space-y-2 max-h-60 overflow-y-auto no-scrollbar">
-                    ${reviews.map(r => `
-                      <div class="bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-700/80 rounded-xl p-2.5 text-xs shadow-2xs space-y-1.5">
-                        <div class="flex items-center justify-between">
-                          <div class="flex items-center gap-1.5">
-                            <span class="font-bold text-slate-900 dark:text-slate-100 text-[11px]">${r.reviewerName || 'Student Review'}</span>
-                            <span class="text-[10px] text-slate-400 dark:text-slate-500">• ${formatReviewTime(r.timestamp)}</span>
-                          </div>
-                          <!-- Star Rating -->
-                          <div class="flex items-center text-amber-400 text-[10px]">
-                            ${Array.from({ length: 5 }, (_, i) => `<i class="${i < (r.rating || 5) ? 'fa-solid' : 'fa-regular'} fa-star"></i>`).join("")}
+                  ${reviewsCount > 0 ? `
+                    <div class="space-y-2">
+                      ${portalCount > 0 ? `
+                        <div class="flex items-center justify-between text-[10px] font-bold text-slate-600 dark:text-slate-300 px-0.5">
+                          <span class="inline-flex items-center gap-1">
+                            <i class="fa-solid fa-users text-brandBlue text-[9px]"></i>
+                            Squad Reviews (${reviewsCount})
+                          </span>
+                          <span class="text-[9px] font-semibold text-slate-400 dark:text-slate-500">Live Firebase</span>
+                        </div>
+                      ` : ''}
+                      <!-- Stats Breakdown Row -->
+                      <div class="grid grid-cols-3 gap-1.5 text-center bg-white dark:bg-slate-900/80 p-2 rounded-xl border border-slate-200/60 dark:border-slate-700/60 text-[10px]">
+                        <div>
+                          <div class="text-slate-400 dark:text-slate-500">1. Class Avg</div>
+                          <div class="font-bold text-slate-800 dark:text-slate-200 mt-0.5">
+                            <span class="text-rose-500">${avgCounts.low}L</span> /
+                            <span class="text-blue-500">${avgCounts.medium}M</span> /
+                            <span class="text-emerald-500">${avgCounts.high}H</span>
                           </div>
                         </div>
+                        <div>
+                          <div class="text-slate-400 dark:text-slate-500">2. Behavior</div>
+                          <div class="font-bold ${behaviorGoodPercent >= 50 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'} mt-0.5">
+                            ${behaviorGoodPercent}% Good
+                          </div>
+                        </div>
+                        <div>
+                          <div class="text-slate-400 dark:text-slate-500">3. Late Entry</div>
+                          <div class="font-bold ${lateAllowedPercent >= 50 ? 'text-sky-600 dark:text-sky-400' : 'text-amber-600 dark:text-amber-400'} mt-0.5">
+                            ${lateAllowedPercent}% Allowed
+                          </div>
+                        </div>
+                      </div>
 
-                        <!-- Criteria Badges -->
-                        <div class="flex items-center gap-1 flex-wrap text-[10px]">
-                          ${r.classAvg ? `
-                            <span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-medium">
-                              Avg: <strong class="capitalize">${r.classAvg}</strong>
-                            </span>
-                          ` : ''}
-                          <span class="px-1.5 py-0.5 rounded ${r.behavior === 'good' ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300' : 'bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300'} font-medium">
-                            Behavior: <strong class="capitalize">${r.behavior || 'good'}</strong>
+                      <!-- Reviews Feed -->
+                      <div class="space-y-2 max-h-60 overflow-y-auto no-scrollbar">
+                        ${reviews.map(r => `
+                          <div class="bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-700/80 rounded-xl p-2.5 text-xs shadow-2xs space-y-1.5">
+                            <div class="flex items-center justify-between">
+                              <div class="flex items-center gap-1.5">
+                                <span class="font-bold text-slate-900 dark:text-slate-100 text-[11px]">${escapeHtmlText(r.reviewerName || 'Student Review')}</span>
+                                <span class="text-[10px] text-slate-400 dark:text-slate-500">• ${formatReviewTime(r.timestamp)}</span>
+                              </div>
+                              <!-- Star Rating -->
+                              <div class="flex items-center text-amber-400 text-[10px]">
+                                ${Array.from({ length: 5 }, (_, i) => `<i class="${i < (r.rating || 5) ? 'fa-solid' : 'fa-regular'} fa-star"></i>`).join("")}
+                              </div>
+                            </div>
+
+                            <!-- Criteria Badges -->
+                            <div class="flex items-center gap-1 flex-wrap text-[10px]">
+                              ${r.classAvg ? `
+                                <span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-medium">
+                                  Avg: <strong class="capitalize">${escapeHtmlText(r.classAvg)}</strong>
+                                </span>
+                              ` : ''}
+                              <span class="px-1.5 py-0.5 rounded ${r.behavior === 'good' ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300' : 'bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300'} font-medium">
+                                Behavior: <strong class="capitalize">${escapeHtmlText(r.behavior || 'good')}</strong>
+                              </span>
+                              <span class="px-1.5 py-0.5 rounded ${r.lateEntry === 'allowed' ? 'bg-sky-100 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300' : 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300'} font-medium">
+                                Late: <strong class="capitalize">${r.lateEntry === 'allowed' ? 'Allowed' : 'Not Allowed'}</strong>
+                              </span>
+                            </div>
+
+                            ${r.comment ? `
+                              <p class="text-[11px] text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/40 p-2 rounded-lg font-medium">
+                                "${escapeHtmlText(r.comment)}"
+                              </p>
+                            ` : ''}
+                          </div>
+                        `).join("")}
+                      </div>
+                    </div>
+                  ` : ''}
+
+                  ${portalCount > 0 ? `
+                    <div class="bg-white dark:bg-slate-900/80 rounded-xl p-2.5 border border-indigo-200 dark:border-indigo-900/60 space-y-2">
+                      <div class="flex items-center justify-between gap-2 flex-wrap">
+                        <div class="flex items-center gap-1.5 flex-wrap text-[10px]">
+                          <span class="font-bold text-indigo-700 dark:text-indigo-300 inline-flex items-center gap-1">
+                            <i class="fa-solid fa-globe text-[9px]"></i>
+                            Rate-Teacher Portal
                           </span>
-                          <span class="px-1.5 py-0.5 rounded ${r.lateEntry === 'allowed' ? 'bg-sky-100 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300' : 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300'} font-medium">
-                            Late: <strong class="capitalize">${r.lateEntry === 'allowed' ? 'Allowed' : 'Not Allowed'}</strong>
+                          <span class="text-slate-500 dark:text-slate-400 font-semibold">(${portalCount} ${portalCount === 1 ? 'rating' : 'ratings'})</span>
+                          <span class="px-1.5 py-0.5 rounded-full text-[9px] font-bold border ${portalTierBadgeCls}">
+                            ${escapeHtmlText(portalScoreTier)} • ★ ${portal.avgRating.toFixed(1)}
                           </span>
                         </div>
-
-                        ${r.comment ? `
-                          <p class="text-[11px] text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/40 p-2 rounded-lg font-medium">
-                            "${r.comment}"
-                          </p>
-                        ` : ''}
+                        <a href="${EXTERNAL_PORTAL_SITE_URL}/teacher/${encodeURIComponent(portal.id)}" target="_blank" rel="noopener noreferrer"
+                          class="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline inline-flex items-center gap-1 shrink-0">
+                          <span>View on Portal</span>
+                          <i class="fa-solid fa-arrow-up-right-from-square text-[9px]"></i>
+                        </a>
                       </div>
-                    `).join("")}
-                  </div>
+
+                      <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-center text-[10px]">
+                        <div class="bg-slate-50 dark:bg-slate-800/60 rounded-lg p-1.5 border border-slate-100 dark:border-slate-700/60">
+                          <div class="text-slate-400 dark:text-slate-500">Teaching</div>
+                          <div class="font-bold text-slate-800 dark:text-slate-200 mt-0.5">${portal.teaching.toFixed(1)}/5</div>
+                        </div>
+                        <div class="bg-slate-50 dark:bg-slate-800/60 rounded-lg p-1.5 border border-slate-100 dark:border-slate-700/60">
+                          <div class="text-slate-400 dark:text-slate-500">Evaluation</div>
+                          <div class="font-bold text-slate-800 dark:text-slate-200 mt-0.5">${portal.evaluation.toFixed(1)}/5</div>
+                        </div>
+                        <div class="bg-slate-50 dark:bg-slate-800/60 rounded-lg p-1.5 border border-slate-100 dark:border-slate-700/60">
+                          <div class="text-slate-400 dark:text-slate-500">Behaviour</div>
+                          <div class="font-bold text-slate-800 dark:text-slate-200 mt-0.5">${portal.behaviour.toFixed(1)}/5</div>
+                        </div>
+                        <div class="bg-slate-50 dark:bg-slate-800/60 rounded-lg p-1.5 border border-slate-100 dark:border-slate-700/60">
+                          <div class="text-slate-400 dark:text-slate-500">Internals</div>
+                          <div class="font-bold text-slate-800 dark:text-slate-200 mt-0.5">${portal.internals.toFixed(1)}/5</div>
+                        </div>
+                      </div>
+
+                      <div class="flex items-center justify-between gap-2 flex-wrap text-[10px] pt-0.5">
+                        <div class="font-semibold text-slate-600 dark:text-slate-300">
+                          Class Avg:
+                          <span class="text-rose-500 font-bold">${portal.classAvgCounts.low}L</span> /
+                          <span class="text-blue-500 font-bold">${portal.classAvgCounts.medium}M</span> /
+                          <span class="text-emerald-500 font-bold">${portal.classAvgCounts.high}H</span>
+                          ${portal.topClassAvg ? `<span class="text-slate-400 dark:text-slate-500 ml-1">(${portal.topClassAvg})</span>` : ''}
+                        </div>
+                        <span class="text-[9px] text-slate-400 dark:text-slate-500">Read-only · Not stored in Firebase</span>
+                      </div>
+                    </div>
+                  ` : ''}
                 </div>
               ` : ''}
             </div>
@@ -10489,6 +10788,213 @@
     try {
       localStorage.removeItem("vitb_teacher_reviews");
     } catch (e) { }
+
+    /**
+     * Read-only community teacher ratings integration from vitbpl-rate-teacher.vercel.app
+     * Fetched directly from the portal's public Supabase REST API & cached locally — NEVER uploaded to Firebase.
+     */
+    const EXTERNAL_PORTAL_SUPABASE_URL = "https://xukhvkiambbuoedvtznf.supabase.co";
+    const EXTERNAL_PORTAL_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh1a2h2a2lhbWJidW9lZHZ0em5mIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTA1MjQxMTYsImV4cCI6MjA2NjEwMDExNn0.IWBMcUCeWCdYbT6p4q_H-KDJMekAUWYtY3MrSq6rpEs";
+    const EXTERNAL_PORTAL_SITE_URL = "https://vitbpl-rate-teacher.vercel.app";
+    const EXTERNAL_PORTAL_CACHE_KEY = "vitb_external_portal_reviews_v1";
+    const EXTERNAL_PORTAL_CACHE_TTL_MS = 30 * 60 * 1000;
+
+    let EXTERNAL_PORTAL_TEACHERS = [];
+    let isExternalPortalLoading = false;
+    let externalPortalError = null;
+    let externalPortalLoadedAt = 0;
+    let externalPortalFetchPromise = null;
+    let externalPortalCacheHydrated = false;
+
+    function aggregateExternalPortalData(teachersRows, ratingsRows) {
+      const statsMap = new Map();
+      (Array.isArray(ratingsRows) ? ratingsRows : []).forEach(r => {
+        if (!r || !r.teacher_id) return;
+        const tid = String(r.teacher_id);
+        let entry = statsMap.get(tid);
+        if (!entry) {
+          entry = {
+            count: 0,
+            sumRating: 0,
+            sumTeaching: 0,
+            sumEvaluation: 0,
+            sumBehaviour: 0,
+            sumInternals: 0,
+            classAvgCounts: { low: 0, medium: 0, high: 0 }
+          };
+          statsMap.set(tid, entry);
+        }
+
+        const teaching = Number(r.teaching) || 0;
+        const evaluation = Number(r.evaluation) || 0;
+        const behaviour = Number(r.behaviour) || 0;
+        const internals = Number(r.internals) || 0;
+        const rowAvg = (teaching + evaluation + behaviour + internals) / 4;
+
+        entry.count += 1;
+        entry.sumRating += rowAvg;
+        entry.sumTeaching += teaching;
+        entry.sumEvaluation += evaluation;
+        entry.sumBehaviour += behaviour;
+        entry.sumInternals += internals;
+
+        const ca = String(r.class_average || "").toLowerCase();
+        if (entry.classAvgCounts[ca] !== undefined) {
+          entry.classAvgCounts[ca] += 1;
+        }
+      });
+
+      return (Array.isArray(teachersRows) ? teachersRows : [])
+        .filter(pt => pt && pt.id && pt.full_name && !isExcludedReviewFaculty(pt.full_name))
+        .map(pt => {
+          const agg = statsMap.get(String(pt.id));
+          const count = agg ? agg.count : 0;
+          const sumRating = agg ? agg.sumRating : 0;
+          const avgRating = count > 0 ? (sumRating / count) : 0;
+          const teaching = count > 0 ? (agg.sumTeaching / count) : 0;
+          const evaluation = count > 0 ? (agg.sumEvaluation / count) : 0;
+          const behaviour = count > 0 ? (agg.sumBehaviour / count) : 0;
+          const internals = count > 0 ? (agg.sumInternals / count) : 0;
+          const classAvgCounts = agg ? agg.classAvgCounts : { low: 0, medium: 0, high: 0 };
+
+          let overallScore = "BAD";
+          if (avgRating >= 4) overallScore = "GOOD";
+          else if (avgRating >= 2.5) overallScore = "AVERAGE";
+
+          let topClassAvg = null;
+          const caTotal = classAvgCounts.low + classAvgCounts.medium + classAvgCounts.high;
+          if (caTotal > 0) {
+            if (classAvgCounts.high >= classAvgCounts.medium && classAvgCounts.high >= classAvgCounts.low) {
+              topClassAvg = "High";
+            } else if (classAvgCounts.low > classAvgCounts.medium && classAvgCounts.low > classAvgCounts.high) {
+              topClassAvg = "Low";
+            } else {
+              topClassAvg = "Medium";
+            }
+          }
+
+          return {
+            id: String(pt.id),
+            fullName: String(pt.full_name).trim(),
+            count,
+            avgRating,
+            sumRating,
+            overallScore,
+            teaching,
+            evaluation,
+            behaviour,
+            internals,
+            classAvgCounts,
+            topClassAvg
+          };
+        });
+    }
+
+    function hydrateExternalPortalCache() {
+      if (externalPortalCacheHydrated) return;
+      externalPortalCacheHydrated = true;
+      try {
+        const raw = localStorage.getItem(EXTERNAL_PORTAL_CACHE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.teachers)) {
+          EXTERNAL_PORTAL_TEACHERS = parsed.teachers.filter(pt => pt && pt.id && pt.fullName && !isExcludedReviewFaculty(pt.fullName));
+          externalPortalLoadedAt = Number(parsed.updatedAt) || 0;
+        }
+      } catch (e) { }
+    }
+
+    async function fetchSupabaseRestPaginated(queryPath) {
+      const pageSize = 1000;
+      const maxPages = 25;
+      const allRows = [];
+      const headers = {
+        "apikey": EXTERNAL_PORTAL_ANON_KEY,
+        "Authorization": `Bearer ${EXTERNAL_PORTAL_ANON_KEY}`,
+        "Accept-Profile": "public"
+      };
+
+      for (let page = 0; page < maxPages; page++) {
+        const offset = page * pageSize;
+        const separator = queryPath.includes("?") ? "&" : "?";
+        const url = `${EXTERNAL_PORTAL_SUPABASE_URL}/rest/v1/${queryPath}${separator}limit=${pageSize}&offset=${offset}`;
+        const res = await fetch(url, { headers });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        const batch = await res.json();
+        if (!Array.isArray(batch)) break;
+        allRows.push(...batch);
+        if (batch.length < pageSize) break;
+      }
+
+      return allRows;
+    }
+
+    async function fetchExternalPortalReviews(forceRefresh = false) {
+      hydrateExternalPortalCache();
+
+      const isCacheFresh = EXTERNAL_PORTAL_TEACHERS.length > 0 &&
+        externalPortalLoadedAt > 0 &&
+        (Date.now() - externalPortalLoadedAt) < EXTERNAL_PORTAL_CACHE_TTL_MS;
+
+      if (!forceRefresh && isCacheFresh) {
+        return EXTERNAL_PORTAL_TEACHERS;
+      }
+
+      if (isAppOffline()) {
+        if (activeTab === "teacher") renderTeacherFinder();
+        return EXTERNAL_PORTAL_TEACHERS;
+      }
+
+      if (externalPortalFetchPromise) {
+        return externalPortalFetchPromise;
+      }
+
+      isExternalPortalLoading = true;
+      externalPortalError = null;
+      if (activeTab === "teacher") renderTeacherFinder();
+
+      externalPortalFetchPromise = (async () => {
+        try {
+          const [teachersRows, ratingsRows] = await Promise.all([
+            fetchSupabaseRestPaginated("teachers?select=id,full_name&status=eq.verified&order=id.asc"),
+            fetchSupabaseRestPaginated("ratings?select=teacher_id,teaching,evaluation,behaviour,internals,class_average&order=id.asc")
+          ]);
+
+          const aggregated = aggregateExternalPortalData(teachersRows, ratingsRows);
+          EXTERNAL_PORTAL_TEACHERS = aggregated;
+          externalPortalLoadedAt = Date.now();
+          externalPortalError = null;
+          _cachedTeacherDirectory = null;
+
+          try {
+            localStorage.setItem(EXTERNAL_PORTAL_CACHE_KEY, JSON.stringify({
+              updatedAt: externalPortalLoadedAt,
+              teachers: aggregated
+            }));
+          } catch (e) { }
+
+          if (forceRefresh && typeof showReviewToast === "function") {
+            const ratedCount = aggregated.filter(pt => pt.count > 0).length;
+            showReviewToast(`Synced ${ratedCount} rated teachers from Rate-Teacher Portal!`);
+          }
+          return aggregated;
+        } catch (err) {
+          externalPortalError = (err && err.message) ? err.message : "Network error";
+          console.warn("External portal reviews fetch notice:", err);
+          return EXTERNAL_PORTAL_TEACHERS;
+        } finally {
+          isExternalPortalLoading = false;
+          externalPortalFetchPromise = null;
+          if (activeTab === "teacher") {
+            renderTeacherFinder();
+          }
+        }
+      })();
+
+      return externalPortalFetchPromise;
+    }
 
     let currentReview = {
       teacherKey: "",
@@ -17383,6 +17889,9 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
       }
       if (typeof initFirebaseReviews === "function" && activeTab === "teacher") {
         initFirebaseReviews();
+        if (typeof fetchExternalPortalReviews === "function") {
+          fetchExternalPortalReviews();
+        }
       }
       if (typeof fetchPapersModeration === "function" && activeTab === "papers") {
         fetchPapersModeration();
@@ -19407,6 +19916,9 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
           renderPayLaterUI();
         } else if (activeTab === "teacher") {
           initFirebaseReviews();
+          if (typeof fetchExternalPortalReviews === "function") {
+            fetchExternalPortalReviews();
+          }
           renderTeacherFinder();
         } else if (activeTab === "papers") {
           initPapersTab();
