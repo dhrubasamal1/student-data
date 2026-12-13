@@ -390,34 +390,55 @@
       background: rgba(51, 65, 85, 0.95);
     }
 
-    @keyframes mascotFloat {
+    @keyframes mascotRingSpin {
+      0% {
+        transform: rotate(0deg);
+      }
+      100% {
+        transform: rotate(360deg);
+      }
+    }
+
+    @keyframes mascotBounce {
       0%, 100% {
-        transform: translate3d(0, 0px, 0) rotate(-1deg);
+        transform: translate3d(0, 0px, 0) scale(1.03, 0.96);
+      }
+      42% {
+        transform: translate3d(0, -8px, 0) scale(0.98, 1.03);
+      }
+      72% {
+        transform: translate3d(0, -2px, 0) scale(1, 1);
+      }
+    }
+
+    @keyframes mascotHeadTilt {
+      0%, 100% {
+        transform: rotate(-2.4deg);
       }
       50% {
-        transform: translate3d(0, -5px, 0) rotate(1.2deg);
+        transform: rotate(2.6deg);
       }
     }
 
     @keyframes mascotShadowPulse {
       0%, 100% {
-        transform: scaleX(1);
+        transform: scaleX(1.04);
         opacity: 0.24;
       }
-      50% {
-        transform: scaleX(0.82);
-        opacity: 0.14;
+      42% {
+        transform: scaleX(0.76);
+        opacity: 0.12;
       }
     }
 
     @keyframes mascotHaloPulse {
       0%, 100% {
-        transform: scale(0.95);
-        opacity: 0.5;
+        transform: scale(0.94);
+        opacity: 0.55;
       }
       50% {
-        transform: scale(1.06);
-        opacity: 0.85;
+        transform: scale(1.08);
+        opacity: 0.92;
       }
     }
 
@@ -425,61 +446,105 @@
       0%, 100% {
         transform: rotate(0deg);
       }
-      25% {
-        transform: rotate(-16deg);
+      20% {
+        transform: rotate(-22deg);
       }
-      50% {
+      40% {
         transform: rotate(4deg);
       }
-      75% {
-        transform: rotate(-14deg);
+      60% {
+        transform: rotate(-18deg);
+      }
+      80% {
+        transform: rotate(2deg);
       }
     }
 
     @keyframes mascotPencilBob {
       0%, 100% {
-        transform: rotate(0deg);
+        transform: rotate(-3deg);
       }
       50% {
-        transform: rotate(6deg);
+        transform: rotate(8deg);
+      }
+    }
+
+    @keyframes mascotDrawArc {
+      0% {
+        stroke-dashoffset: 34;
+        opacity: 0.25;
+      }
+      50% {
+        stroke-dashoffset: 0;
+        opacity: 1;
+      }
+      100% {
+        stroke-dashoffset: -34;
+        opacity: 0.25;
       }
     }
 
     @keyframes mascotBlink {
-      0%, 44%, 48%, 92%, 96%, 100% {
+      0%, 42%, 47%, 90%, 95%, 100% {
         transform: scaleY(1);
       }
-      46%, 94% {
-        transform: scaleY(0.1);
+      44.5%, 92.5% {
+        transform: scaleY(0.08);
+      }
+    }
+
+    @keyframes mascotPupilGlance {
+      0%, 28%, 100% {
+        transform: translate3d(0, 0, 0);
+      }
+      38%, 54% {
+        transform: translate3d(1.6px, -0.6px, 0);
+      }
+      68%, 84% {
+        transform: translate3d(-1.5px, -0.4px, 0);
       }
     }
 
     @keyframes mascotTasselSwing {
       0%, 100% {
-        transform: rotate(-7deg);
+        transform: rotate(-10deg);
       }
       50% {
-        transform: rotate(9deg);
+        transform: rotate(12deg);
       }
     }
 
     @keyframes mascotSparkle {
       0%, 100% {
-        transform: scale(0.78) rotate(0deg);
-        opacity: 0.55;
+        transform: scale(0.72) rotate(0deg);
+        opacity: 0.5;
       }
       50% {
-        transform: scale(1.18) rotate(18deg);
+        transform: scale(1.24) rotate(22deg);
         opacity: 1;
+      }
+    }
+
+    @keyframes mascotMoteRise {
+      0% {
+        transform: translate3d(0, 4px, 0) scale(0.7);
+        opacity: 0;
+      }
+      35% {
+        opacity: 0.9;
+      }
+      100% {
+        transform: translate3d(0, -16px, 0) scale(1.1);
+        opacity: 0;
       }
     }
 
     @keyframes mascotBadgeFloat {
       0%, 100% {
-        transform: translate3d(0, 0, 0) rotate(-4deg);
+        transform: translate3d(0, 0, 0) rotate(-5deg);
       }
       50% {
-        transform: translate3d(0, -4px, 0) rotate(4deg);
+        transform: translate3d(0, -5px, 0) rotate(5deg);
       }
     }
 
@@ -487,88 +552,161 @@
       0% {
         transform: translate3d(0, 0, 0) scale(1);
       }
-      30% {
-        transform: translate3d(0, -10px, 0) scale(1.08, 0.95);
+      28% {
+        transform: translate3d(0, -12px, 0) scale(1.1, 0.94);
       }
-      60% {
-        transform: translate3d(0, 2px, 0) scale(0.97, 1.03);
+      58% {
+        transform: translate3d(0, 3px, 0) scale(0.95, 1.05);
+      }
+      80% {
+        transform: translate3d(0, -3px, 0) scale(1.02, 0.99);
       }
       100% {
         transform: translate3d(0, 0, 0) scale(1);
       }
     }
 
+    @keyframes mascotConfettiPop {
+      0% {
+        transform: scale(0.35);
+        opacity: 0;
+      }
+      20% {
+        opacity: 1;
+      }
+      100% {
+        transform: scale(1.28);
+        opacity: 0;
+      }
+    }
+
     .mascot-body-float,
+    .mascot-head-tilt,
     .mascot-shadow,
     .mascot-halo,
+    .mascot-ring-spin,
     .mascot-wing-right,
     .mascot-wing-left,
     .mascot-eyes,
+    .mascot-pupils,
     .mascot-tassel,
     .mascot-sparkle-a,
     .mascot-sparkle-b,
     .mascot-sparkle-c,
-    .mascot-badge-float {
+    .mascot-mote-a,
+    .mascot-mote-b,
+    .mascot-badge-float,
+    .mascot-confetti-burst {
       transform-box: view-box;
     }
 
+    .mascot-ring-spin {
+      transform-origin: 70px 66px;
+      animation: mascotRingSpin 18s linear infinite;
+    }
+
     .mascot-body-float {
-      transform-origin: 60px 68px;
-      animation: mascotFloat 3.1s ease-in-out infinite;
+      transform-origin: 70px 108px;
+      animation: mascotBounce 2.6s ease-in-out infinite;
+    }
+
+    .mascot-head-tilt {
+      transform-origin: 70px 64px;
+      animation: mascotHeadTilt 3.4s ease-in-out infinite;
     }
 
     .mascot-shadow {
-      transform-origin: 60px 109px;
-      animation: mascotShadowPulse 3.1s ease-in-out infinite;
+      transform-origin: 70px 118px;
+      animation: mascotShadowPulse 2.6s ease-in-out infinite;
     }
 
     .mascot-halo {
-      transform-origin: 60px 62px;
-      animation: mascotHaloPulse 3.1s ease-in-out infinite;
+      transform-origin: 70px 66px;
+      animation: mascotHaloPulse 3s ease-in-out infinite;
     }
 
     .mascot-wing-right {
-      transform-origin: 84px 66px;
-      animation: mascotWave 2.1s ease-in-out infinite;
+      transform-origin: 95px 70px;
+      animation: mascotWave 1.9s ease-in-out infinite;
     }
 
     .mascot-wing-left {
-      transform-origin: 37px 67px;
-      animation: mascotPencilBob 2.8s ease-in-out infinite;
+      transform-origin: 45px 72px;
+      animation: mascotPencilBob 2.4s ease-in-out infinite;
+    }
+
+    .mascot-draw-arc {
+      stroke-dasharray: 28;
+      animation: mascotDrawArc 2.4s ease-in-out infinite;
     }
 
     .mascot-eyes {
-      transform-origin: 60px 55px;
-      animation: mascotBlink 4.4s ease-in-out infinite;
+      transform-origin: 70px 62px;
+      animation: mascotBlink 4.2s ease-in-out infinite;
+    }
+
+    .mascot-pupils {
+      transform-origin: 70px 62px;
+      animation: mascotPupilGlance 5.4s ease-in-out infinite;
+    }
+
+    .mascot-eyes-happy {
+      opacity: 0;
+    }
+
+    .is-cheering .mascot-eyes-normal {
+      opacity: 0;
+    }
+
+    .is-cheering .mascot-eyes-happy {
+      opacity: 1;
+    }
+
+    .mascot-confetti-burst {
+      opacity: 0;
+      transform-origin: 70px 62px;
+      pointer-events: none;
+    }
+
+    .is-cheering .mascot-confetti-burst {
+      animation: mascotConfettiPop 720ms var(--fluid-ease) forwards;
     }
 
     .mascot-tassel {
-      transform-origin: 83px 31px;
-      animation: mascotTasselSwing 2.6s ease-in-out infinite;
+      transform-origin: 93px 36px;
+      animation: mascotTasselSwing 2.5s ease-in-out infinite;
     }
 
     .mascot-sparkle-a {
-      transform-origin: 18px 28px;
-      animation: mascotSparkle 2.4s ease-in-out infinite;
+      transform-origin: 20px 30px;
+      animation: mascotSparkle 2.2s ease-in-out infinite;
     }
 
     .mascot-sparkle-b {
-      transform-origin: 103px 25px;
-      animation: mascotSparkle 2.9s ease-in-out 0.9s infinite;
+      transform-origin: 118px 27px;
+      animation: mascotSparkle 2.7s ease-in-out 0.8s infinite;
     }
 
     .mascot-sparkle-c {
-      transform-origin: 20px 87.8px;
-      animation: mascotSparkle 3.2s ease-in-out 1.4s infinite;
+      transform-origin: 22px 95px;
+      animation: mascotSparkle 3s ease-in-out 1.3s infinite;
+    }
+
+    .mascot-mote-a {
+      animation: mascotMoteRise 2.8s ease-out infinite;
+    }
+
+    .mascot-mote-b {
+      animation: mascotMoteRise 3.2s ease-out 1.4s infinite;
     }
 
     .mascot-badge-float {
-      transform-origin: 101px 52px;
-      animation: mascotBadgeFloat 2.7s ease-in-out 0.3s infinite;
+      transform-origin: 112px 54px;
+      animation: mascotBadgeFloat 2.5s ease-in-out 0.3s infinite;
     }
 
     .mascot-cheer-active {
-      animation: mascotCheerJump 460ms var(--fluid-ease);
+      animation: mascotCheerJump 520ms var(--fluid-ease);
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -579,16 +717,23 @@
       #reviewToast:not(.hidden),
       #featureDynamicIsland:not(.hidden),
       .mascot-body-float,
+      .mascot-head-tilt,
       .mascot-shadow,
       .mascot-halo,
+      .mascot-ring-spin,
       .mascot-wing-right,
       .mascot-wing-left,
+      .mascot-draw-arc,
       .mascot-eyes,
+      .mascot-pupils,
       .mascot-tassel,
       .mascot-sparkle-a,
       .mascot-sparkle-b,
       .mascot-sparkle-c,
+      .mascot-mote-a,
+      .mascot-mote-b,
       .mascot-badge-float,
+      .mascot-confetti-burst,
       .mascot-cheer-active {
         animation: none !important;
       }
@@ -731,6 +876,9 @@
       <!-- Exam Best-of-Luck Mascot Banner (Shown around & during exam window) -->
       <div id="examWishBannerContainer" class="hidden"></div>
 
+      <!-- Regular Schedule Content (Auto-hidden during exam period unless toggled open) -->
+      <div id="masterScheduleContent" class="space-y-4">
+
       <!-- Day Selector Capsule Bar (MON - SAT) -->
       <div class="flex items-center justify-between gap-1 overflow-x-auto pb-1 no-scrollbar">
         <div id="masterDayPills" class="flex items-center gap-1.5 w-full justify-between">
@@ -797,6 +945,8 @@
             <span>Back to Today's Slots</span>
           </button>
         </div>
+      </div>
+
       </div>
 
       <!-- Hidden compatibility elements for test runners / mirrors -->
@@ -7462,6 +7612,31 @@
       if (!widget) return;
 
       const student = resolveWeeklyScheduleStudent();
+      const examCtx = (typeof getActiveExamBannerContext === "function") ? getActiveExamBannerContext() : null;
+      if (examCtx && examCtx.isOngoing && !showScheduleDuringExam) {
+        widget.innerHTML = `
+          <div class="w-full p-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-indigo-200/80 dark:border-indigo-800/60 shadow-xs space-y-1.5 text-xs">
+            <div class="flex items-center justify-between gap-2 text-[11px]">
+              ${renderLiveBannerScheduleBtn(student, 'bg-indigo-500 animate-pulse')}
+              <div class="text-[10px] text-slate-400 dark:text-slate-500 font-medium truncate">
+                ${escapeWeeklyHtml(examCtx.event.title)} • Day ${examCtx.examDayNum}/${examCtx.totalDays}
+              </div>
+            </div>
+            <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-indigo-50/80 dark:bg-indigo-950/30 border border-indigo-200/80 dark:border-indigo-800/60 text-[11px] text-indigo-900 dark:text-indigo-200">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="px-1.5 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider bg-indigo-600 text-white shrink-0">EXAMS</span>
+                <span class="truncate font-semibold">Best of luck! Regular schedule hidden</span>
+              </div>
+              <button type="button" onclick="switchTab('master'); if (!showScheduleDuringExam) toggleExamScheduleVisibility();"
+                class="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline shrink-0">
+                Show Schedule
+              </button>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
       const { jsDay, currentMins } = getISTTime();
       const timeFormatted = minutesToTimeStr(currentMins);
 
@@ -8542,6 +8717,8 @@
     }
 
     let lastExamWishRenderKey = "";
+    let showScheduleDuringExam = false;
+    let examMascotCheerTimer = null;
     let examMascotCheerIndex = 0;
     const EXAM_MASCOT_WISHES = [
       "Tap Hooty for a luck boost ✨",
@@ -8585,13 +8762,40 @@
       };
     }
 
+    function applyExamScheduleVisibility(ctx) {
+      const scheduleContent = document.getElementById("masterScheduleContent");
+      if (!scheduleContent) return;
+      const shouldHideSchedule = Boolean(ctx && ctx.isOngoing && !showScheduleDuringExam);
+      if (shouldHideSchedule) {
+        scheduleContent.classList.add("hidden");
+      } else {
+        scheduleContent.classList.remove("hidden");
+      }
+    }
+
+    function toggleExamScheduleVisibility() {
+      showScheduleDuringExam = !showScheduleDuringExam;
+      lastExamWishRenderKey = "";
+      renderExamWishBanner();
+      if (typeof renderLiveStatusBanner === "function") {
+        renderLiveStatusBanner();
+      }
+      const scheduleContent = document.getElementById("masterScheduleContent");
+      if (scheduleContent && showScheduleDuringExam) {
+        renderMasterDayPills();
+        renderMobileSlotCards();
+        if (typeof renderIndividualView === "function") renderIndividualView();
+        animateFluidEnter(scheduleContent);
+      }
+    }
+
     function buildExamMascotSvgMarkup() {
       return `
-        <svg viewBox="0 0 120 120" class="w-full h-full select-none overflow-visible" aria-hidden="true">
+        <svg viewBox="0 0 140 130" class="w-full h-full select-none overflow-visible" aria-hidden="true">
           <defs>
             <radialGradient id="examMascotGlowGrad" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stop-color="#818cf8" stop-opacity="0.34" />
-              <stop offset="65%" stop-color="#fbbf24" stop-opacity="0.16" />
+              <stop offset="0%" stop-color="#818cf8" stop-opacity="0.38" />
+              <stop offset="62%" stop-color="#fbbf24" stop-opacity="0.18" />
               <stop offset="100%" stop-color="#fbbf24" stop-opacity="0" />
             </radialGradient>
             <linearGradient id="examOwlBodyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
@@ -8608,87 +8812,118 @@
             </linearGradient>
           </defs>
 
-          <!-- Ambient Halo & Ground Shadow -->
-          <circle cx="60" cy="62" r="46" fill="url(#examMascotGlowGrad)" class="mascot-halo" />
-          <ellipse cx="60" cy="109" rx="25" ry="5" fill="#1e1b4b" class="mascot-shadow" />
+          <!-- Ambient Halo, Rotating Luck Ring & Ground Shadow -->
+          <circle cx="70" cy="66" r="50" fill="url(#examMascotGlowGrad)" class="mascot-halo" />
+          <circle cx="70" cy="66" r="53" fill="none" stroke="#818cf8" stroke-width="1.4" stroke-dasharray="5 7" opacity="0.35" class="mascot-ring-spin" />
+          <ellipse cx="70" cy="118" rx="28" ry="5" fill="#1e1b4b" class="mascot-shadow" />
+
+          <!-- Rising Luck Motes -->
+          <circle cx="28" cy="96" r="2.2" fill="#fbbf24" class="mascot-mote-a" />
+          <circle cx="114" cy="92" r="2" fill="#34d399" class="mascot-mote-b" />
 
           <!-- Twinkling Lucky Stars -->
-          <path d="M18 19 L20.2 25.8 L27 28 L20.2 30.2 L18 37 L15.8 30.2 L9 28 L15.8 25.8 Z"
+          <path d="M20 21 L22.2 27.8 L29 30 L22.2 32.2 L20 39 L17.8 32.2 L11 30 L17.8 27.8 Z"
             fill="#fbbf24" class="mascot-sparkle-a" />
-          <path d="M103 18 L104.8 23.2 L110 25 L104.8 26.8 L103 32 L101.2 26.8 L96 25 L101.2 23.2 Z"
+          <path d="M118 20 L119.8 25.2 L125 27 L119.8 28.8 L118 34 L116.2 28.8 L111 27 L116.2 25.2 Z"
             fill="#34d399" class="mascot-sparkle-b" />
-          <path d="M20 82 L21.4 86.4 L25.8 87.8 L21.4 89.2 L20 93.6 L18.6 89.2 L14.2 87.8 L18.6 86.4 Z"
+          <path d="M22 89 L23.5 93.5 L28 95 L23.5 96.5 L22 101 L20.5 96.5 L16 95 L20.5 93.5 Z"
             fill="#60a5fa" class="mascot-sparkle-c" />
+
+          <!-- Tap-to-Cheer Confetti Burst -->
+          <g class="mascot-confetti-burst">
+            <circle cx="30" cy="40" r="3" fill="#fbbf24" />
+            <circle cx="110" cy="38" r="3" fill="#34d399" />
+            <rect x="34" y="88" width="5" height="5" rx="1.2" fill="#fb7185" transform="rotate(20 36 90)" />
+            <rect x="104" y="86" width="5" height="5" rx="1.2" fill="#60a5fa" transform="rotate(-18 106 88)" />
+            <polygon points="70,12 73,19 67,19" fill="#fbbf24" />
+            <circle cx="16" cy="64" r="2.6" fill="#a78bfa" />
+            <circle cx="124" cy="64" r="2.6" fill="#fb7185" />
+          </g>
 
           <!-- Floating A+ Luck Badge -->
           <g class="mascot-badge-float">
-            <rect x="89" y="42" width="24" height="16" rx="7" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.5" />
-            <text x="101" y="53.5" text-anchor="middle" font-size="9.5" font-weight="900" fill="#b45309" font-family="system-ui, sans-serif">A+</text>
+            <rect x="100" y="45" width="24" height="16" rx="7" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.5" />
+            <text x="112" y="56.5" text-anchor="middle" font-size="9.5" font-weight="900" fill="#b45309" font-family="system-ui, sans-serif">A+</text>
           </g>
 
-          <!-- Main Floating Mascot -->
+          <!-- Main Bouncing Mascot -->
           <g class="mascot-body-float">
             <!-- Little Feet -->
-            <ellipse cx="49" cy="101" rx="6.5" ry="3.8" fill="#f59e0b" />
-            <ellipse cx="71" cy="101" rx="6.5" ry="3.8" fill="#f59e0b" />
+            <ellipse cx="58" cy="110" rx="7" ry="4" fill="#f59e0b" />
+            <ellipse cx="82" cy="110" rx="7" ry="4" fill="#f59e0b" />
 
-            <!-- Left Wing holding Lucky Pencil -->
+            <!-- Left Wing holding Lucky Golden Pencil & Shimmer Arc -->
             <g class="mascot-wing-left">
-              <path d="M35 61 C22 65, 20 82, 31 87 C36 89, 41 82, 41 72 Z" fill="url(#examOwlWingGrad)" />
-              <!-- Mini Golden Pencil -->
-              <g transform="translate(15, 56) rotate(-26)">
-                <rect x="0" y="0" width="6" height="22" rx="2" fill="#fbbf24" stroke="#d97706" stroke-width="1" />
-                <rect x="0" y="19" width="6" height="4" rx="1.2" fill="#fb7185" />
-                <polygon points="0,0 6,0 3,-5.5" fill="#fde68a" />
-                <polygon points="2,-3.5 4,-3.5 3,-5.5" fill="#1e293b" />
+              <path d="M44 67 C30 71, 28 89, 39 94 C45 96, 50 88, 50 78 Z" fill="url(#examOwlWingGrad)" />
+              <path d="M18 51 Q25 41 36 45" fill="none" stroke="#fbbf24" stroke-width="1.8" stroke-linecap="round" class="mascot-draw-arc" />
+              <g transform="translate(23, 62) rotate(-28)">
+                <rect x="0" y="0" width="6.5" height="23" rx="2" fill="#fbbf24" stroke="#d97706" stroke-width="1" />
+                <rect x="0" y="20" width="6.5" height="4" rx="1.2" fill="#fb7185" />
+                <polygon points="0,0 6.5,0 3.25,-6" fill="#fde68a" />
+                <polygon points="2.1,-3.8 4.4,-3.8 3.25,-6" fill="#1e293b" />
               </g>
             </g>
 
             <!-- Right Wing Cheering Wave -->
             <g class="mascot-wing-right">
-              <path d="M84 62 C97 52, 104 60, 97 73 C93 80, 84 80, 81 71 Z" fill="url(#examOwlWingGrad)" />
+              <path d="M94 68 C108 57, 115 66, 108 79 C103 87, 94 87, 91 77 Z" fill="url(#examOwlWingGrad)" />
             </g>
-
-            <!-- Owl Ears / Tufts -->
-            <path d="M37 41 L32 30 L45 36 Z" fill="#4338ca" />
-            <path d="M83 41 L88 30 L75 36 Z" fill="#4338ca" />
 
             <!-- Main Chubby Owl Body -->
-            <rect x="33" y="34" width="54" height="67" rx="27" fill="url(#examOwlBodyGrad)" />
+            <rect x="42" y="42" width="56" height="68" rx="28" fill="url(#examOwlBodyGrad)" />
 
             <!-- Cream Belly Patch -->
-            <ellipse cx="60" cy="80" rx="18" ry="16.5" fill="#eef2ff" />
-            <path d="M51 74 Q54.5 77.5 58 74 M62 74 Q65.5 77.5 69 74 M56 82 Q60 85.5 64 82"
+            <ellipse cx="70" cy="88" rx="19" ry="17" fill="#eef2ff" />
+            <path d="M60 82 Q64 85.8 68 82 M72 82 Q76 85.8 80 82 M65 90.5 Q70 94.2 75 90.5"
               fill="none" stroke="#c7d2fe" stroke-width="1.8" stroke-linecap="round" />
 
-            <!-- Rosy Cheeks -->
-            <ellipse cx="41.5" cy="64" rx="4.2" ry="2.6" fill="#fb7185" opacity="0.55" />
-            <ellipse cx="78.5" cy="64" rx="4.2" ry="2.6" fill="#fb7185" opacity="0.55" />
+            <!-- Expressive Head & Cap Group -->
+            <g class="mascot-head-tilt">
+              <!-- Owl Ears / Tufts -->
+              <path d="M46 47 L41 35 L54 42 Z" fill="#4338ca" />
+              <path d="M94 47 L99 35 L86 42 Z" fill="#4338ca" />
 
-            <!-- Expressive Blinking Eyes -->
-            <g class="mascot-eyes">
-              <circle cx="48.5" cy="55" r="9.2" fill="#ffffff" stroke="#c7d2fe" stroke-width="1.4" />
-              <circle cx="71.5" cy="55" r="9.2" fill="#ffffff" stroke="#c7d2fe" stroke-width="1.4" />
-              <circle cx="49.8" cy="55.2" r="4.6" fill="#0f172a" />
-              <circle cx="72.8" cy="55.2" r="4.6" fill="#0f172a" />
-              <circle cx="51.4" cy="53.3" r="1.7" fill="#ffffff" />
-              <circle cx="74.4" cy="53.3" r="1.7" fill="#ffffff" />
-              <circle cx="48.1" cy="57.2" r="0.9" fill="#ffffff" opacity="0.85" />
-              <circle cx="71.1" cy="57.2" r="0.9" fill="#ffffff" opacity="0.85" />
-            </g>
+              <!-- Rosy Cheeks -->
+              <ellipse cx="50.5" cy="71" rx="4.4" ry="2.7" fill="#fb7185" opacity="0.58" />
+              <ellipse cx="89.5" cy="71" rx="4.4" ry="2.7" fill="#fb7185" opacity="0.58" />
 
-            <!-- Cute Warm Beak -->
-            <polygon points="56.2,60.5 63.8,60.5 60,66.2" fill="#f59e0b" stroke="#d97706" stroke-width="0.9" stroke-linejoin="round" />
+              <!-- Normal Blinking + Glancing Eyes -->
+              <g class="mascot-eyes-normal">
+                <g class="mascot-eyes">
+                  <circle cx="58" cy="62" r="9.5" fill="#ffffff" stroke="#c7d2fe" stroke-width="1.5" />
+                  <circle cx="82" cy="62" r="9.5" fill="#ffffff" stroke="#c7d2fe" stroke-width="1.5" />
+                  <g class="mascot-pupils">
+                    <circle cx="59" cy="62.2" r="4.7" fill="#0f172a" />
+                    <circle cx="83" cy="62.2" r="4.7" fill="#0f172a" />
+                    <circle cx="60.8" cy="60.2" r="1.8" fill="#ffffff" />
+                    <circle cx="84.8" cy="60.2" r="1.8" fill="#ffffff" />
+                    <circle cx="57.2" cy="64.4" r="1" fill="#ffffff" opacity="0.85" />
+                    <circle cx="81.2" cy="64.4" r="1" fill="#ffffff" opacity="0.85" />
+                  </g>
+                </g>
+              </g>
 
-            <!-- Graduation Cap (Mortarboard) & Swinging Golden Tassel -->
-            <g transform="translate(0, -1)">
-              <rect x="44" y="29" width="32" height="7" rx="3" fill="#1e293b" stroke="#64748b" stroke-width="0.7" />
-              <polygon points="60,17 88,26.5 60,34.5 32,26.5" fill="url(#examCapGrad)" stroke="#64748b" stroke-width="0.9" stroke-linejoin="round" />
-              <circle cx="60" cy="26" r="2.2" fill="#fbbf24" />
-              <path d="M60 26 L83 31" fill="none" stroke="#fbbf24" stroke-width="1.6" stroke-linecap="round" />
-              <g class="mascot-tassel">
-                <line x1="83" y1="31" x2="85" y2="41" stroke="#fbbf24" stroke-width="1.8" stroke-linecap="round" />
-                <circle cx="85" cy="42.5" r="2.4" fill="#f59e0b" />
+              <!-- Joyful Cheering Eyes (^ ^) shown on tap -->
+              <g class="mascot-eyes-happy">
+                <circle cx="58" cy="62" r="9.5" fill="#ffffff" stroke="#fbbf24" stroke-width="1.6" />
+                <circle cx="82" cy="62" r="9.5" fill="#ffffff" stroke="#fbbf24" stroke-width="1.6" />
+                <path d="M53.2 63.5 Q58 57.5 62.8 63.5" fill="none" stroke="#1e1b4b" stroke-width="2.3" stroke-linecap="round" />
+                <path d="M77.2 63.5 Q82 57.5 86.8 63.5" fill="none" stroke="#1e1b4b" stroke-width="2.3" stroke-linecap="round" />
+              </g>
+
+              <!-- Cute Warm Beak -->
+              <polygon points="66,67.5 74,67.5 70,73.5" fill="#f59e0b" stroke="#d97706" stroke-width="0.9" stroke-linejoin="round" />
+
+              <!-- Graduation Cap (Mortarboard) & Swinging Golden Tassel -->
+              <g transform="translate(0, -1)">
+                <rect x="54" y="34" width="32" height="7.5" rx="3" fill="#1e293b" stroke="#64748b" stroke-width="0.7" />
+                <polygon points="70,22 99,31.5 70,39.5 41,31.5" fill="url(#examCapGrad)" stroke="#64748b" stroke-width="0.9" stroke-linejoin="round" />
+                <circle cx="70" cy="31" r="2.3" fill="#fbbf24" />
+                <path d="M70 31 L93 36" fill="none" stroke="#fbbf24" stroke-width="1.7" stroke-linecap="round" />
+                <g class="mascot-tassel">
+                  <line x1="93" y1="36" x2="95.5" y2="46.5" stroke="#fbbf24" stroke-width="1.9" stroke-linecap="round" />
+                  <circle cx="95.5" cy="48" r="2.5" fill="#f59e0b" />
+                </g>
               </g>
             </g>
           </g>
@@ -8700,9 +8935,14 @@
       const stage = document.getElementById("examMascotSvgStage");
       const msgEl = document.getElementById("examMascotSpeechText");
       if (stage) {
-        stage.classList.remove("mascot-cheer-active");
+        stage.classList.remove("mascot-cheer-active", "is-cheering");
         void stage.offsetWidth;
-        stage.classList.add("mascot-cheer-active");
+        stage.classList.add("mascot-cheer-active", "is-cheering");
+        if (examMascotCheerTimer) clearTimeout(examMascotCheerTimer);
+        examMascotCheerTimer = setTimeout(() => {
+          const cur = document.getElementById("examMascotSvgStage");
+          if (cur) cur.classList.remove("is-cheering");
+        }, 850);
       }
       examMascotCheerIndex = (examMascotCheerIndex + 1) % EXAM_MASCOT_WISHES.length;
       if (examMascotCheerIndex === 0) examMascotCheerIndex = 1;
@@ -8713,9 +8953,11 @@
 
     function renderExamWishBanner() {
       const container = document.getElementById("examWishBannerContainer");
+      const ctx = getActiveExamBannerContext();
+      applyExamScheduleVisibility(ctx);
+
       if (!container) return;
 
-      const ctx = getActiveExamBannerContext();
       if (!ctx) {
         lastExamWishRenderKey = "";
         container.classList.add("hidden");
@@ -8734,7 +8976,8 @@
         }
       }
 
-      const renderKey = `${ctx.event.id}__${ctx.todayStr}__${greetingTarget}`;
+      const isFocusedExamMode = Boolean(ctx.isOngoing && !showScheduleDuringExam);
+      const renderKey = `${ctx.event.id}__${ctx.todayStr}__${greetingTarget}__${isFocusedExamMode ? 'hero' : 'compact'}__${showScheduleDuringExam ? 'open' : 'closed'}`;
       if (renderKey === lastExamWishRenderKey && !container.classList.contains("hidden")) {
         return;
       }
@@ -8753,64 +8996,123 @@
 
       const initialSpeech = EXAM_MASCOT_WISHES[examMascotCheerIndex] || EXAM_MASCOT_WISHES[0];
 
-      container.innerHTML = `
-        <div class="exam-mascot-card rounded-2xl p-3 sm:p-3.5 transition">
-          <div class="flex items-center gap-3">
-            <!-- Animated SVG Mascot -->
-            <button type="button" id="examMascotSvgStage" onclick="triggerExamMascotCheer()"
-              aria-label="Cheer exam mascot"
-              title="Tap for a lucky exam boost"
-              style="width: 84px; height: 84px;"
-              class="shrink-0 rounded-2xl flex items-center justify-center cursor-pointer active:scale-95 transition focus:outline-none">
-              ${buildExamMascotSvgMarkup()}
-            </button>
+      if (isFocusedExamMode) {
+        container.innerHTML = `
+          <div class="exam-mascot-card rounded-3xl p-5 sm:p-6 text-center space-y-3.5 transition">
+            <div class="flex items-center justify-center gap-1.5 flex-wrap">
+              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-indigo-600 text-white">
+                <i class="fa-solid fa-graduation-cap text-[9px]"></i>
+                <span>${escapeWeeklyHtml(ev.title)}</span>
+              </span>
+              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span>${escapeWeeklyHtml(statusPillText)}</span>
+              </span>
+            </div>
 
-            <!-- Best of Luck Copy & Quick Actions -->
-            <div class="min-w-0 flex-1 space-y-1.5">
-              <div class="flex items-center gap-1.5 flex-wrap">
-                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-indigo-600 text-white">
-                  <i class="fa-solid fa-graduation-cap text-[9px]"></i>
-                  <span>${escapeWeeklyHtml(ev.title)}</span>
-                </span>
-                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${ctx.isOngoing
-                  ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60'
-                  : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60'}">
-                  <span class="w-1.5 h-1.5 rounded-full ${ctx.isOngoing ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'}"></span>
-                  <span>${escapeWeeklyHtml(statusPillText)}</span>
-                </span>
-              </div>
+            <!-- Featured Center Mascot Animation -->
+            <div class="flex justify-center">
+              <button type="button" id="examMascotSvgStage" onclick="triggerExamMascotCheer()"
+                aria-label="Cheer exam mascot"
+                title="Tap for a lucky exam boost"
+                style="width: 132px; height: 124px;"
+                class="rounded-3xl flex items-center justify-center cursor-pointer active:scale-95 transition focus:outline-none">
+                ${buildExamMascotSvgMarkup()}
+              </button>
+            </div>
 
-              <div>
-                <h3 class="text-sm sm:text-base font-black text-slate-900 dark:text-white leading-tight tracking-tight">
-                  Best of Luck for Exams${greetingTarget ? ', ' + escapeWeeklyHtml(greetingTarget) : ''}!
-                </h3>
-                <p class="text-[11px] text-slate-600 dark:text-slate-300 leading-snug mt-0.5">
-                  ${subtitleText}
-                </p>
-              </div>
+            <div class="space-y-1 max-w-sm mx-auto">
+              <h3 class="text-base sm:text-lg font-black text-slate-900 dark:text-white leading-tight tracking-tight">
+                Best of Luck for Exams${greetingTarget ? ', ' + escapeWeeklyHtml(greetingTarget) : ''}!
+              </h3>
+              <p class="text-xs text-slate-600 dark:text-slate-300 leading-snug">
+                ${subtitleText}
+              </p>
+            </div>
 
-              <div class="flex items-center justify-between gap-2 flex-wrap pt-0.5">
-                <button type="button" onclick="triggerExamMascotCheer()"
-                  class="exam-mascot-pill-btn px-2.5 py-1 rounded-full text-[10px] font-bold transition truncate max-w-full">
-                  <span id="examMascotSpeechText">${escapeWeeklyHtml(initialSpeech)}</span>
-                </button>
-                <div class="flex items-center gap-1.5 shrink-0">
-                  <button type="button" onclick="switchTab('papers')"
-                    class="px-2 py-1 rounded-lg bg-blue-600 text-white text-[10px] font-bold transition shadow-sm active:scale-95 flex items-center gap-1">
-                    <i class="fa-solid fa-file-lines text-[9px]"></i>
-                    <span>PYQs</span>
+            <div>
+              <button type="button" onclick="triggerExamMascotCheer()"
+                class="exam-mascot-pill-btn px-3 py-1.5 rounded-full text-[11px] font-bold transition max-w-full">
+                <span id="examMascotSpeechText">${escapeWeeklyHtml(initialSpeech)}</span>
+              </button>
+            </div>
+
+            <div class="pt-1 flex items-center justify-center gap-2 flex-wrap">
+              <button type="button" id="examToggleScheduleBtn" onclick="toggleExamScheduleVisibility()"
+                class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold transition shadow-sm active:scale-95 flex items-center gap-1.5">
+                <i class="fa-solid fa-calendar-week text-[11px]"></i>
+                <span>Show Schedule</span>
+              </button>
+              <button type="button" onclick="switchTab('papers')"
+                class="px-3.5 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold transition shadow-sm active:scale-95 flex items-center gap-1.5">
+                <i class="fa-solid fa-file-lines text-[11px]"></i>
+                <span>PYQs</span>
+              </button>
+            </div>
+          </div>
+        `;
+      } else {
+        container.innerHTML = `
+          <div class="exam-mascot-card rounded-2xl p-3 sm:p-3.5 transition">
+            <div class="flex items-center gap-3">
+              <!-- Animated SVG Mascot -->
+              <button type="button" id="examMascotSvgStage" onclick="triggerExamMascotCheer()"
+                aria-label="Cheer exam mascot"
+                title="Tap for a lucky exam boost"
+                style="width: 96px; height: 90px;"
+                class="shrink-0 rounded-2xl flex items-center justify-center cursor-pointer active:scale-95 transition focus:outline-none">
+                ${buildExamMascotSvgMarkup()}
+              </button>
+
+              <!-- Best of Luck Copy & Quick Actions -->
+              <div class="min-w-0 flex-1 space-y-1.5">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-indigo-600 text-white">
+                    <i class="fa-solid fa-graduation-cap text-[9px]"></i>
+                    <span>${escapeWeeklyHtml(ev.title)}</span>
+                  </span>
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${ctx.isOngoing
+                    ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60'
+                    : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60'}">
+                    <span class="w-1.5 h-1.5 rounded-full ${ctx.isOngoing ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'}"></span>
+                    <span>${escapeWeeklyHtml(statusPillText)}</span>
+                  </span>
+                </div>
+
+                <div>
+                  <h3 class="text-sm sm:text-base font-black text-slate-900 dark:text-white leading-tight tracking-tight">
+                    Best of Luck for Exams${greetingTarget ? ', ' + escapeWeeklyHtml(greetingTarget) : ''}!
+                  </h3>
+                  <p class="text-[11px] text-slate-600 dark:text-slate-300 leading-snug mt-0.5">
+                    ${subtitleText}
+                  </p>
+                </div>
+
+                <div class="flex items-center justify-between gap-2 flex-wrap pt-0.5">
+                  <button type="button" onclick="triggerExamMascotCheer()"
+                    class="exam-mascot-pill-btn px-2.5 py-1 rounded-full text-[10px] font-bold transition truncate max-w-full">
+                    <span id="examMascotSpeechText">${escapeWeeklyHtml(initialSpeech)}</span>
                   </button>
-                  <button type="button" onclick="switchTab('calendar'); if (typeof setCalendarFilter === 'function') setCalendarFilter('exam');"
-                    class="exam-mascot-pill-btn px-2 py-1 rounded-lg text-[10px] font-bold transition active:scale-95 flex items-center gap-1">
-                    <i class="fa-solid fa-calendar-days text-[9px]"></i>
-                    <span>Dates</span>
-                  </button>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    ${ctx.isOngoing ? `
+                      <button type="button" id="examToggleScheduleBtn" onclick="toggleExamScheduleVisibility()"
+                        class="exam-mascot-pill-btn px-2 py-1 rounded-lg text-[10px] font-bold transition active:scale-95 flex items-center gap-1">
+                        <i class="fa-solid fa-eye-slash text-[9px]"></i>
+                        <span>Hide Schedule</span>
+                      </button>
+                    ` : ''}
+                    <button type="button" onclick="switchTab('papers')"
+                      class="px-2 py-1 rounded-lg bg-blue-600 text-white text-[10px] font-bold transition shadow-sm active:scale-95 flex items-center gap-1">
+                      <i class="fa-solid fa-file-lines text-[9px]"></i>
+                      <span>PYQs</span>
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
-        </div>
-      `;
+        `;
+      }
       container.classList.remove("hidden");
     }
 
