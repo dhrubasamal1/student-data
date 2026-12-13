@@ -7887,7 +7887,7 @@
         renderTeacherFinder();
       } else if (tabId === "paylater") {
         hasUserManuallySelectedPayLaterFilter = false;
-        if (typeof isPayLaterAdmin === "function" && !isPayLaterAdmin()) {
+        if (typeof isPayLaterAdmin === "function" && !isPayLaterAdmin() && payLaterWorkspaceMode === "proxy") {
           payLaterWorkspaceMode = "personal";
         }
         initFirebasePayLaterRequests();
@@ -11804,18 +11804,23 @@
      * ========================================================================
      */
     let PAY_ME_LATER_LIST = [];
+    let PAY_ME_LATER_HISTORY = [];
+    let hasPayLaterHistoryLoaded = false;
     let isFirebasePayLaterListenerActive = false;
     let isPayLaterLoading = false;
     let payLaterSyncError = null;
     let payLaterActiveFilter = "owed_to_me"; // 'owed_to_me' or 'i_owe'
     let hasUserManuallySelectedPayLaterFilter = false;
-    let payLaterSearchQuery = "";
-    let payLaterWorkspaceMode = "personal"; // 'personal' or 'proxy' (Admin-only separate mode)
+    let payLaterWorkspaceMode = "personal"; // 'personal', 'proxy' (Admin-only), or 'history'
     let payLaterProxyFilter = "all"; // 'all' or 'to_confirm'
     let payLaterProxyLenderFilter = "all"; // 'all' or lenderKey
+    let payLaterHistoryFilter = "all"; // 'all', 'adjusted', 'payments', or 'dues'
+    let payLaterHistoryScope = "personal"; // 'personal' or 'others' (Admin-only)
     let isPayLaterModalProxyMode = false;
     let activePayNowRecord = null;
     let activePayNowMode = "full"; // 'full' or 'custom'
+    const PAY_ME_LATER_HISTORY_LIMIT = 50;
+    const PAY_ME_LATER_HISTORY_STORAGE_LIMIT = 250;
 
     function isPayLaterAdmin() {
       try {
@@ -11830,6 +11835,222 @@
     const isPayLaterStrictDhruba = isPayLaterAdmin;
 
     const PAY_ME_LATER_DOC_PATH = { collection: "teacher_reviews", doc: "pay_me_later_records" };
+
+    function normalizePayLaterHistoryEntry(h) {
+      const entry = (h && typeof h === "object") ? h : {};
+      return {
+        id: String(entry.id || ("pmlh_" + Date.now() + "_" + Math.random().toString(36).substr(2, 6))),
+        type: String(entry.type || "payment_settled"),
+        createdAt: Number(entry.createdAt || Date.now()),
+        lenderId: String(entry.lenderId || "").toLowerCase(),
+        lenderName: String(entry.lenderName || ""),
+        borrowerId: String(entry.borrowerId || "").toLowerCase(),
+        borrowerName: String(entry.borrowerName || ""),
+        amount: roundCurrency(Number(entry.amount || 0)),
+        note: String(entry.note || ""),
+        actorId: String(entry.actorId || "").toLowerCase(),
+        actorName: String(entry.actorName || ""),
+        byProxy: Boolean(entry.byProxy),
+        beforeIOwe: (entry.beforeIOwe != null && !isNaN(entry.beforeIOwe)) ? roundCurrency(entry.beforeIOwe) : null,
+        beforeOwedToMe: (entry.beforeOwedToMe != null && !isNaN(entry.beforeOwedToMe)) ? roundCurrency(entry.beforeOwedToMe) : null,
+        afterInitiatorOwes: (entry.afterInitiatorOwes != null && !isNaN(entry.afterInitiatorOwes)) ? roundCurrency(entry.afterInitiatorOwes) : null,
+        afterFriendOwes: (entry.afterFriendOwes != null && !isNaN(entry.afterFriendOwes)) ? roundCurrency(entry.afterFriendOwes) : null,
+        remainingAfter: (entry.remainingAfter != null && !isNaN(entry.remainingAfter)) ? roundCurrency(entry.remainingAfter) : null,
+        previousAmount: (entry.previousAmount != null && !isNaN(entry.previousAmount)) ? roundCurrency(entry.previousAmount) : null,
+        method: String(entry.method || ""),
+        claimTimestamp: (entry.claimTimestamp != null && !isNaN(entry.claimTimestamp)) ? Number(entry.claimTimestamp) : null,
+        isSplit: Boolean(entry.isSplit),
+        itemsSummary: String(entry.itemsSummary || "")
+      };
+    }
+
+    function prunePayLaterHistory(historyList, maxPerUser = PAY_ME_LATER_HISTORY_LIMIT, maxTotal = PAY_ME_LATER_HISTORY_STORAGE_LIMIT) {
+      const sorted = [...(historyList || [])]
+        .filter(Boolean)
+        .map(normalizePayLaterHistoryEntry)
+        .sort((a, b) => b.createdAt - a.createdAt);
+
+      const seenIds = new Set();
+      const perUserCounts = new Map();
+      let unkeyedCount = 0;
+      const kept = [];
+
+      for (const item of sorted) {
+        if (item.id) {
+          if (seenIds.has(item.id)) continue;
+          seenIds.add(item.id);
+        }
+        const lKey = getPayLaterPersonKey(item.lenderId, item.lenderName);
+        const bKey = getPayLaterPersonKey(item.borrowerId, item.borrowerName);
+        const keys = [];
+        if (lKey && lKey !== "unknown") keys.push(lKey);
+        if (bKey && bKey !== "unknown" && bKey !== lKey) keys.push(bKey);
+
+        const needsForUser = keys.length === 0
+          ? (unkeyedCount < maxPerUser)
+          : keys.some(k => (perUserCounts.get(k) || 0) < maxPerUser);
+
+        if (!needsForUser) continue;
+
+        kept.push(item);
+        keys.forEach(k => perUserCounts.set(k, (perUserCounts.get(k) || 0) + 1));
+        unkeyedCount++;
+        if (kept.length >= maxTotal) break;
+      }
+
+      return kept;
+    }
+
+    function buildLegacyPayLaterHistorySeed(recordsList) {
+      const seed = [];
+      (recordsList || []).forEach(rec => {
+        if (!rec) return;
+        const origAmt = roundCurrency(Number(rec.originalAmount || rec.amount || 0));
+        const curAmt = roundCurrency(Number(rec.amount || 0));
+        if (origAmt > 0) {
+          seed.push(normalizePayLaterHistoryEntry({
+            id: "legacy_due_" + String(rec.id || ""),
+            type: "due_added",
+            createdAt: Number(rec.createdAt || Date.now()),
+            lenderId: rec.lenderId || "",
+            lenderName: rec.lenderName || "",
+            borrowerId: rec.borrowerId || "",
+            borrowerName: rec.borrowerName || "",
+            amount: origAmt,
+            note: rec.note || "Money borrowed",
+            actorId: rec.createdById || rec.lenderId || "",
+            actorName: rec.createdByName || rec.lenderName || "",
+            byProxy: Boolean(rec.addedByProxy),
+            isSplit: (rec.note || "").includes("(Split")
+          }));
+        }
+        let accountedPaid = 0;
+        if (Array.isArray(rec.payments)) {
+          rec.payments.forEach((p, idx) => {
+            if (!p || !p.amount) return;
+            const pAmt = roundCurrency(Number(p.amount || 0));
+            if (p.type === "net_adjustment") {
+              accountedPaid = roundCurrency(accountedPaid + pAmt);
+              seed.push(normalizePayLaterHistoryEntry({
+                id: "legacy_adj_" + String(rec.id || "") + "_" + idx,
+                type: "net_adjustment",
+                createdAt: Number(p.paidAt || rec.createdAt || Date.now()),
+                lenderId: rec.lenderId || "",
+                lenderName: rec.lenderName || "",
+                borrowerId: rec.borrowerId || "",
+                borrowerName: rec.borrowerName || "",
+                amount: pAmt,
+                note: rec.note || "Mutual Net Adjustment",
+                actorName: p.payerName || "",
+                method: "Mutual Net Offset"
+              }));
+            }
+          });
+        }
+        const nonAdjPaid = roundCurrency(Math.max(0, (origAmt - curAmt) - accountedPaid));
+        if (nonAdjPaid > 0 && curAmt > 0) {
+          seed.push(normalizePayLaterHistoryEntry({
+            id: "legacy_part_" + String(rec.id || ""),
+            type: "payment_partial",
+            createdAt: Number(rec.createdAt || Date.now()) + 1,
+            lenderId: rec.lenderId || "",
+            lenderName: rec.lenderName || "",
+            borrowerId: rec.borrowerId || "",
+            borrowerName: rec.borrowerName || "",
+            amount: nonAdjPaid,
+            remainingAfter: curAmt,
+            note: rec.note || "Partial payment",
+            method: "Partial Payment"
+          }));
+        }
+        if ((rec.status === "awaiting_confirmation" || rec.paymentClaimedAt) && rec.paymentClaimedAt) {
+          const claimAmt = roundCurrency(Number(rec.paymentClaimedAmount || curAmt || 0));
+          if (claimAmt > 0) {
+            seed.push(normalizePayLaterHistoryEntry({
+              id: "legacy_claim_" + String(rec.id || ""),
+              type: "payment_claimed",
+              createdAt: Number(rec.paymentClaimedAt),
+              lenderId: rec.lenderId || "",
+              lenderName: rec.lenderName || "",
+              borrowerId: rec.borrowerId || "",
+              borrowerName: rec.borrowerName || "",
+              amount: claimAmt,
+              note: rec.note || "Money borrowed",
+              actorId: rec.borrowerId || "",
+              actorName: rec.paymentClaimedBy || rec.borrowerName || "",
+              method: "Marked as Paid",
+              claimTimestamp: Number(rec.paymentClaimedAt)
+            }));
+          }
+        }
+      });
+      return prunePayLaterHistory(seed, PAY_ME_LATER_HISTORY_LIMIT);
+    }
+
+    function ensurePayLaterHistoryLoadedFromCache() {
+      if (hasPayLaterHistoryLoaded) return;
+      if (PAY_ME_LATER_HISTORY.length > 0) return;
+      try {
+        const cachedHist = localStorage.getItem("vitb_pay_me_later_history");
+        if (cachedHist) {
+          const parsed = JSON.parse(cachedHist);
+          if (Array.isArray(parsed)) {
+            PAY_ME_LATER_HISTORY = prunePayLaterHistory(parsed, PAY_ME_LATER_HISTORY_LIMIT);
+            return;
+          }
+        }
+      } catch (e) { }
+      if (PAY_ME_LATER_LIST.length > 0) {
+        PAY_ME_LATER_HISTORY = buildLegacyPayLaterHistorySeed(PAY_ME_LATER_LIST);
+      }
+    }
+
+    function prependPayLaterHistoryEntries(newEntries) {
+      ensurePayLaterHistoryLoadedFromCache();
+      const normalizedNew = (Array.isArray(newEntries) ? newEntries : [newEntries])
+        .filter(Boolean)
+        .map(normalizePayLaterHistoryEntry);
+      PAY_ME_LATER_HISTORY = prunePayLaterHistory([...normalizedNew, ...PAY_ME_LATER_HISTORY], PAY_ME_LATER_HISTORY_LIMIT);
+      return PAY_ME_LATER_HISTORY;
+    }
+
+    function resolvePayLaterClaimHistoryEntries(lenderKey, borrowerKey, claimTimestampsSet, settledAmount) {
+      ensurePayLaterHistoryLoadedFromCache();
+      if (!claimTimestampsSet || claimTimestampsSet.size === 0) return PAY_ME_LATER_HISTORY;
+      let remainingToReduce = (settledAmount != null && !isNaN(settledAmount)) ? roundCurrency(settledAmount) : Infinity;
+
+      PAY_ME_LATER_HISTORY = PAY_ME_LATER_HISTORY.reduce((acc, item) => {
+        if (!item || item.type !== "payment_claimed") {
+          acc.push(item);
+          return acc;
+        }
+        const iLenderKey = getPayLaterPersonKey(item.lenderId, item.lenderName);
+        const iBorrowerKey = getPayLaterPersonKey(item.borrowerId, item.borrowerName);
+        const samePair = (iLenderKey === lenderKey && iBorrowerKey === borrowerKey);
+        const matchesClaim = item.claimTimestamp && claimTimestampsSet.has(Number(item.claimTimestamp));
+
+        if (samePair && matchesClaim) {
+          if (remainingToReduce === Infinity) {
+            return acc; // remove completely
+          }
+          const itemAmt = roundCurrency(Number(item.amount || 0));
+          if (remainingToReduce >= itemAmt) {
+            remainingToReduce = roundCurrency(remainingToReduce - itemAmt);
+            return acc; // fully resolved
+          }
+          if (remainingToReduce > 0) {
+            const nextAmt = roundCurrency(itemAmt - remainingToReduce);
+            remainingToReduce = 0;
+            acc.push({ ...item, amount: nextAmt });
+            return acc;
+          }
+        }
+        acc.push(item);
+        return acc;
+      }, []);
+
+      return PAY_ME_LATER_HISTORY;
+    }
 
     function initFirebasePayLaterRequests() {
       if (typeof isCurrentDeviceAuthorized === "function" && !isCurrentDeviceAuthorized()) return;
@@ -11853,6 +12074,8 @@
             isPayLaterLoading = false;
             payLaterSyncError = null;
             let items = [];
+            let historyItems = [];
+            let hasExplicitHistory = false;
             if (doc && doc.exists) {
               const data = doc.data();
               if (data && Array.isArray(data.records)) {
@@ -11872,14 +12095,24 @@
                   payments: Array.isArray(r.payments) ? r.payments : []
                 }));
               }
+              if (data && Array.isArray(data.history)) {
+                hasExplicitHistory = true;
+                historyItems = prunePayLaterHistory(data.history, PAY_ME_LATER_HISTORY_LIMIT);
+              }
             }
 
             // Sort newest first
             items.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
             PAY_ME_LATER_LIST = items;
+            if (!hasExplicitHistory) {
+              historyItems = buildLegacyPayLaterHistorySeed(items);
+            }
+            PAY_ME_LATER_HISTORY = historyItems;
+            hasPayLaterHistoryLoaded = true;
 
             try {
               localStorage.setItem("vitb_pay_me_later", JSON.stringify(items));
+              localStorage.setItem("vitb_pay_me_later_history", JSON.stringify(historyItems));
             } catch (e) { }
 
             // Notify borrower if a new debt was added for them
@@ -11904,7 +12137,7 @@
       }
     }
 
-    async function syncPayLaterRecordsToFirebase(recordsList) {
+    async function syncPayLaterRecordsToFirebase(recordsList, historyList) {
       if (typeof ensureAnonymousAuth === "function") {
         try { await ensureAnonymousAuth(); } catch (e) { }
       }
@@ -11937,9 +12170,18 @@
         })) : []
       }));
 
+      ensurePayLaterHistoryLoadedFromCache();
+      const cleanHistory = prunePayLaterHistory(
+        historyList !== undefined ? historyList : PAY_ME_LATER_HISTORY,
+        PAY_ME_LATER_HISTORY_LIMIT
+      );
+
       PAY_ME_LATER_LIST = cleanRecords;
+      PAY_ME_LATER_HISTORY = cleanHistory;
+      hasPayLaterHistoryLoaded = true;
       try {
         localStorage.setItem("vitb_pay_me_later", JSON.stringify(cleanRecords));
+        localStorage.setItem("vitb_pay_me_later_history", JSON.stringify(cleanHistory));
       } catch (e) { }
 
       if (typeof isCurrentDeviceAuthorized === "function" && !isCurrentDeviceAuthorized()) {
@@ -11953,6 +12195,7 @@
       try {
         await firestore.collection(PAY_ME_LATER_DOC_PATH.collection).doc(PAY_ME_LATER_DOC_PATH.doc).set({
           records: cleanRecords,
+          history: cleanHistory,
           updatedAt: Date.now(),
           deviceId: (typeof getOrCreateDeviceId === "function") ? getOrCreateDeviceId() : "dev_anon"
         }, { merge: true });
@@ -12694,7 +12937,21 @@
       if (delBtn) delBtn.disabled = true;
       try {
         const updatedList = PAY_ME_LATER_LIST.filter(r => r && r.id !== editingPayLaterRecordId);
-        await syncPayLaterRecordsToFirebase(updatedList);
+        const updatedHistory = prependPayLaterHistoryEntries({
+          id: "pmlh_del_" + Date.now() + "_" + Math.random().toString(36).substr(2, 6),
+          type: "due_deleted",
+          createdAt: Date.now(),
+          lenderId: target.lenderId || "",
+          lenderName: target.lenderName || "",
+          borrowerId: target.borrowerId || "",
+          borrowerName: target.borrowerName || "",
+          amount: Number(target.amount || 0),
+          note: target.note || "Money borrowed",
+          actorId: myId,
+          actorName: myName,
+          byProxy: !isLender
+        });
+        await syncPayLaterRecordsToFirebase(updatedList, updatedHistory);
         closePayLaterModal();
         showReviewToast("🗑️ Payment request deleted.");
         renderPayLaterUI();
@@ -12808,6 +13065,8 @@
         const borrowerChanged = getPayLaterPersonKey(existing.borrowerId, existing.borrowerName) !== getPayLaterPersonKey(borrowerId, borrowerName);
         const lenderChanged = existingLenderKey !== getPayLaterPersonKey(nextLenderId, nextLenderName);
         const amountChanged = roundCurrency(prevAmount) !== amount;
+        const nextNoteText = note || "Money borrowed";
+        const noteChanged = String(existing.note || "Money borrowed") !== nextNoteText;
 
         const updatedRec = {
           ...existing,
@@ -12818,7 +13077,7 @@
           shares: getFriendShares(borrowerId, borrowerName),
           amount: amount,
           originalAmount: alreadyPaid > 0 ? roundCurrency(alreadyPaid + amount) : amount,
-          note: note || "Money borrowed",
+          note: nextNoteText,
           lenderUpi: isProxyEdit ? (upiId || getPayLaterProxyUpi(nextLenderId) || "") : (upiId || localStorage.getItem("vitb_user_upi_id") || ""),
           addedByProxy: Boolean(existing.addedByProxy || isProxyEdit),
           createdById: existing.createdById || myId,
@@ -12837,7 +13096,40 @@
         try {
           const updatedList = [...PAY_ME_LATER_LIST];
           updatedList[targetIndex] = updatedRec;
-          await syncPayLaterRecordsToFirebase(updatedList);
+          let updatedHistory = PAY_ME_LATER_HISTORY;
+          if (amountChanged || borrowerChanged || lenderChanged || noteChanged) {
+            if (resetClaimNotice && existing.paymentClaimedAt) {
+              resolvePayLaterClaimHistoryEntries(
+                existingLenderKey,
+                getPayLaterPersonKey(existing.borrowerId, existing.borrowerName),
+                new Set([Number(existing.paymentClaimedAt)]),
+                Infinity
+              );
+            }
+            const changeParts = [];
+            if (amountChanged) changeParts.push(`₹${prevAmount} → ₹${amount}`);
+            if (borrowerChanged) changeParts.push(`Friend: ${existing.borrowerName || "Friend"} → ${borrowerName}`);
+            if (lenderChanged) changeParts.push(`Payer: ${existing.lenderName || "Payer"} → ${nextLenderName}`);
+            if (noteChanged) changeParts.push(`Note updated`);
+            if (resetClaimNotice) changeParts.push("Pending claim reset");
+            updatedHistory = prependPayLaterHistoryEntries({
+              id: "pmlh_edit_" + Date.now() + "_" + Math.random().toString(36).substr(2, 6),
+              type: "due_edited",
+              createdAt: Date.now(),
+              lenderId: nextLenderId,
+              lenderName: nextLenderName,
+              borrowerId: borrowerId,
+              borrowerName: borrowerName,
+              amount: amount,
+              previousAmount: amountChanged ? prevAmount : null,
+              note: nextNoteText,
+              itemsSummary: changeParts.join(" • "),
+              actorId: myId,
+              actorName: myName,
+              byProxy: isProxyEdit
+            });
+          }
+          await syncPayLaterRecordsToFirebase(updatedList, updatedHistory);
           closePayLaterModal();
           showReviewToast(
             resetClaimNotice
@@ -12930,7 +13222,22 @@
 
         try {
           const updatedList = [entry, ...PAY_ME_LATER_LIST];
-          await syncPayLaterRecordsToFirebase(updatedList);
+          const updatedHistory = prependPayLaterHistoryEntries({
+            id: "pmlh_add_" + entry.createdAt + "_" + Math.random().toString(36).substr(2, 6),
+            type: "due_added",
+            createdAt: entry.createdAt,
+            lenderId: entry.lenderId,
+            lenderName: entry.lenderName,
+            borrowerId: entry.borrowerId,
+            borrowerName: entry.borrowerName,
+            amount: entry.amount,
+            note: entry.note,
+            actorId: myId,
+            actorName: myName,
+            byProxy: isProxyCreate,
+            isSplit: false
+          });
+          await syncPayLaterRecordsToFirebase(updatedList, updatedHistory);
           closePayLaterModal();
           showReviewToast(
             isProxyCreate
@@ -13021,7 +13328,23 @@
 
         try {
           const updatedList = [...newEntries, ...PAY_ME_LATER_LIST];
-          await syncPayLaterRecordsToFirebase(updatedList);
+          const splitHistoryEntries = newEntries.map((entry, idx) => ({
+            id: "pmlh_split_" + (entry.createdAt + idx) + "_" + Math.random().toString(36).substr(2, 6),
+            type: "due_added",
+            createdAt: entry.createdAt,
+            lenderId: entry.lenderId,
+            lenderName: entry.lenderName,
+            borrowerId: entry.borrowerId,
+            borrowerName: entry.borrowerName,
+            amount: entry.amount,
+            note: entry.note,
+            actorId: myId,
+            actorName: myName,
+            byProxy: isProxyCreate,
+            isSplit: true
+          }));
+          const updatedHistory = prependPayLaterHistoryEntries(splitHistoryEntries);
+          await syncPayLaterRecordsToFirebase(updatedList, updatedHistory);
           closePayLaterModal();
           showReviewToast(
             isProxyCreate
@@ -13157,6 +13480,7 @@
       }
 
       const identity = getUserIdentity();
+      const myId = (identity && identity.id) || localStorage.getItem("vitb_user_id") || "";
       const myName = (identity && identity.name) || localStorage.getItem("vitb_user_name") || "You";
       const targetLender = grp.lenderName || "Lender";
       const targetAmount = grp.unclaimedAmount;
@@ -13169,6 +13493,7 @@
       if (!confirmed) return;
 
       const now = Date.now();
+      const claimedNotes = summarizePayLaterRecordsNotes(grp.unclaimedRecords);
       grp.unclaimedRecords.forEach(record => {
         const recAmt = Number(record.amount || 0);
         record.status = "awaiting_confirmation";
@@ -13184,7 +13509,23 @@
         });
       });
 
-      const success = await syncPayLaterRecordsToFirebase(PAY_ME_LATER_LIST);
+      const updatedHistory = prependPayLaterHistoryEntries({
+        id: "pmlh_claim_" + now + "_" + Math.random().toString(36).substr(2, 6),
+        type: "payment_claimed",
+        createdAt: now,
+        lenderId: grp.lenderId,
+        lenderName: grp.lenderName,
+        borrowerId: grp.borrowerId,
+        borrowerName: grp.borrowerName,
+        amount: targetAmount,
+        note: claimedNotes,
+        method: "Marked as Paid",
+        claimTimestamp: now,
+        actorId: myId,
+        actorName: myName
+      });
+
+      const success = await syncPayLaterRecordsToFirebase(PAY_ME_LATER_LIST, updatedHistory);
       if (success) {
         showReviewToast("📨 Payment confirmation sent to " + targetLender + "! Due will close once they confirm receipt.");
       }
@@ -13226,12 +13567,28 @@
 
       if (!confirm(promptMsg)) return;
 
+      const now = Date.now();
       const settledIds = new Set();
       let hasPartialRemainder = false;
+      let totalPaidNow = 0;
+      const paidItemSummaries = [];
+      const resolvedClaimTimestamps = new Set();
 
       targetRecords.forEach(record => {
-        const paidNow = isClaimed ? Number(record.paymentClaimedAmount || record.amount || 0) : Number(record.amount || 0);
-        const remainingAfterPayment = roundCurrency(Math.max(0, Number(record.amount || 0) - paidNow));
+        const curAmt = Number(record.amount || 0);
+        const rawPaidNow = isClaimed ? Number(record.paymentClaimedAmount || curAmt) : curAmt;
+        const actualPaid = roundCurrency(Math.min(curAmt, Math.max(0, rawPaidNow)));
+        const remainingAfterPayment = roundCurrency(Math.max(0, curAmt - rawPaidNow));
+        totalPaidNow = roundCurrency(totalPaidNow + actualPaid);
+        if (isClaimed && record.paymentClaimedAt) {
+          resolvedClaimTimestamps.add(Number(record.paymentClaimedAt));
+        }
+        const recNote = String(record.note || "Money borrowed");
+        paidItemSummaries.push(
+          remainingAfterPayment > 0
+            ? `${recNote} (₹${actualPaid} paid, ₹${remainingAfterPayment} left)`
+            : `${recNote} (₹${actualPaid})`
+        );
         if (remainingAfterPayment <= 0) {
           settledIds.add(record.id);
         } else {
@@ -13245,13 +13602,40 @@
       });
 
       const updatedList = PAY_ME_LATER_LIST.filter(item => !settledIds.has(item.id));
-      await syncPayLaterRecordsToFirebase(updatedList);
-
       const remainingGroupTotal = roundCurrency(
         updatedList
           .filter(item => getPayLaterPairKey(item) === grp.pairKey)
           .reduce((sum, item) => sum + Number(item.amount || 0), 0)
       );
+
+      if (isClaimed && resolvedClaimTimestamps.size > 0) {
+        resolvePayLaterClaimHistoryEntries(grp.lenderKey, grp.borrowerKey, resolvedClaimTimestamps, totalPaidNow);
+      }
+
+      const settledSummaryNote = summarizePayLaterRecordsNotes(targetRecords);
+      const itemsSummaryText = paidItemSummaries.length > 1 || hasPartialRemainder
+        ? (paidItemSummaries.slice(0, 4).join(", ") + (paidItemSummaries.length > 4 ? ` +${paidItemSummaries.length - 4} more` : ""))
+        : "";
+
+      const updatedHistory = prependPayLaterHistoryEntries({
+        id: "pmlh_settle_" + now + "_" + Math.random().toString(36).substr(2, 6),
+        type: hasPartialRemainder ? "payment_partial" : "payment_settled",
+        createdAt: now,
+        lenderId: grp.lenderId,
+        lenderName: lenderName,
+        borrowerId: grp.borrowerId,
+        borrowerName: borrowerName,
+        amount: totalPaidNow > 0 ? totalPaidNow : claimedAmount,
+        remainingAfter: remainingGroupTotal,
+        note: settledSummaryNote,
+        itemsSummary: itemsSummaryText,
+        method: isClaimed ? "UPI / Claim Confirmed" : "Cash / Direct Received",
+        actorId: myId,
+        actorName: myName,
+        byProxy: isAdminProxy
+      });
+
+      await syncPayLaterRecordsToFirebase(updatedList, updatedHistory);
 
       if (remainingGroupTotal <= 0 && !hasPartialRemainder) {
         showReviewToast(
@@ -13293,8 +13677,36 @@
 
       if (!confirm(promptMsg)) return;
 
+      const now = Date.now();
+      const borrowerKey = getPayLaterPersonKey(record.borrowerId, record.borrowerName);
+      if (record.paymentClaimedAt) {
+        resolvePayLaterClaimHistoryEntries(
+          lenderKey,
+          borrowerKey,
+          new Set([Number(record.paymentClaimedAt)]),
+          Number(record.paymentClaimedAmount || amt)
+        );
+      }
+
+      const updatedHistory = prependPayLaterHistoryEntries({
+        id: "pmlh_single_" + now + "_" + Math.random().toString(36).substr(2, 6),
+        type: "payment_settled",
+        createdAt: now,
+        lenderId: record.lenderId || lenderKey,
+        lenderName: lenderName,
+        borrowerId: record.borrowerId || borrowerKey,
+        borrowerName: borrowerName,
+        amount: amt,
+        remainingAfter: 0,
+        note: record.note || "Money borrowed",
+        method: record.paymentClaimedAt ? "UPI / Claim Confirmed" : "Cash / Direct Received",
+        actorId: myId,
+        actorName: myName,
+        byProxy: isAdminProxy
+      });
+
       const updatedList = PAY_ME_LATER_LIST.filter(item => item && item.id !== recordId);
-      await syncPayLaterRecordsToFirebase(updatedList);
+      await syncPayLaterRecordsToFirebase(updatedList, updatedHistory);
       showReviewToast("✅ Marked ₹" + amt + " from " + borrowerName + (isAdminProxy ? (" to " + lenderName) : "") + " as received!");
       renderPayLaterUI();
     }
@@ -13327,14 +13739,38 @@
       );
       if (!confirmed) return;
 
+      const now = Date.now();
+      const rejectedClaimTimestamps = new Set();
+      const rejectedNotes = summarizePayLaterRecordsNotes(grp.claimedRecords);
       grp.claimedRecords.forEach(record => {
+        if (record.paymentClaimedAt) rejectedClaimTimestamps.add(Number(record.paymentClaimedAt));
         record.status = (record.originalAmount && record.amount < record.originalAmount) ? "partially_paid" : "unpaid";
         record.paymentClaimedAt = null;
         record.paymentClaimedBy = null;
         record.paymentClaimedAmount = null;
       });
 
-      await syncPayLaterRecordsToFirebase(PAY_ME_LATER_LIST);
+      if (rejectedClaimTimestamps.size > 0) {
+        resolvePayLaterClaimHistoryEntries(grp.lenderKey, grp.borrowerKey, rejectedClaimTimestamps, Infinity);
+      }
+
+      const updatedHistory = prependPayLaterHistoryEntries({
+        id: "pmlh_rej_" + now + "_" + Math.random().toString(36).substr(2, 6),
+        type: "payment_rejected",
+        createdAt: now,
+        lenderId: grp.lenderId,
+        lenderName: lenderName,
+        borrowerId: grp.borrowerId,
+        borrowerName: borrowerName,
+        amount: claimedAmount,
+        note: rejectedNotes,
+        method: "Payment Claim Declined",
+        actorId: myId,
+        actorName: myName,
+        byProxy: isAdminProxy
+      });
+
+      await syncPayLaterRecordsToFirebase(PAY_ME_LATER_LIST, updatedHistory);
       showReviewToast("⚠️ Payment claim declined. Due status reverted to unpaid.");
       renderPayLaterUI();
     }
@@ -13345,14 +13781,20 @@
 
       if (!confirm("Cancel your payment confirmation request?")) return;
 
+      const cancelledClaimTimestamps = new Set();
       grp.claimedRecords.forEach(record => {
+        if (record.paymentClaimedAt) cancelledClaimTimestamps.add(Number(record.paymentClaimedAt));
         record.status = (record.originalAmount && record.amount < record.originalAmount) ? "partially_paid" : "unpaid";
         record.paymentClaimedAt = null;
         record.paymentClaimedBy = null;
         record.paymentClaimedAmount = null;
       });
 
-      await syncPayLaterRecordsToFirebase(PAY_ME_LATER_LIST);
+      if (cancelledClaimTimestamps.size > 0) {
+        resolvePayLaterClaimHistoryEntries(grp.lenderKey, grp.borrowerKey, cancelledClaimTimestamps, Infinity);
+      }
+
+      await syncPayLaterRecordsToFirebase(PAY_ME_LATER_LIST, PAY_ME_LATER_HISTORY);
       showReviewToast("Payment confirmation request cancelled.");
       renderPayLaterUI();
     }
@@ -13415,7 +13857,7 @@
       return mutualMap;
     }
 
-    function applyFifoNetOffsetToRecords(unclaimedRecords, offsetAmount, payerLabel, settledIds, now) {
+    function applyFifoNetOffsetToRecords(unclaimedRecords, offsetAmount, payerLabel, settledIds, now, adjustedOut) {
       let remaining = roundCurrency(offsetAmount);
       if (remaining <= 0 || !Array.isArray(unclaimedRecords) || unclaimedRecords.length === 0) return 0;
 
@@ -13439,6 +13881,14 @@
         });
 
         const nextAmt = roundCurrency(recAmt - alloc);
+        if (Array.isArray(adjustedOut)) {
+          adjustedOut.push({
+            note: String(rec.note || "Money borrowed"),
+            alloc: alloc,
+            remainingAfter: nextAmt,
+            settled: nextAmt <= 0
+          });
+        }
         if (nextAmt <= 0) {
           settledIds.add(rec.id);
         } else {
@@ -13505,12 +13955,38 @@
       const now = Date.now();
       const settledIds = new Set();
       const offsetLabel = "Net Adjustment (" + (myName || myKey) + " ↔ " + friendName + ")";
+      const adjustedLog = [];
 
-      applyFifoNetOffsetToRecords(mutual.iOweGrp.unclaimedRecords, offsetAmount, offsetLabel, settledIds, now);
-      applyFifoNetOffsetToRecords(mutual.owedToMeGrp.unclaimedRecords, offsetAmount, offsetLabel, settledIds, now);
+      applyFifoNetOffsetToRecords(mutual.iOweGrp.unclaimedRecords, offsetAmount, offsetLabel, settledIds, now, adjustedLog);
+      applyFifoNetOffsetToRecords(mutual.owedToMeGrp.unclaimedRecords, offsetAmount, offsetLabel, settledIds, now, adjustedLog);
+
+      const friendId = (mutual.owedToMeGrp && mutual.owedToMeGrp.borrowerId) || (mutual.iOweGrp && mutual.iOweGrp.lenderId) || targetFriendKey;
+      const adjustedSummary = adjustedLog.length > 0
+        ? (adjustedLog.slice(0, 4).map(x => `${x.note} (-₹${x.alloc})`).join(", ") + (adjustedLog.length > 4 ? ` +${adjustedLog.length - 4} more` : ""))
+        : "";
+
+      const updatedHistory = prependPayLaterHistoryEntries({
+        id: "pmlh_adj_" + now + "_" + Math.random().toString(36).substr(2, 6),
+        type: "net_adjustment",
+        createdAt: now,
+        lenderId: myId || myKey,
+        lenderName: myName || friendName,
+        borrowerId: friendId,
+        borrowerName: friendName,
+        amount: offsetAmount,
+        beforeIOwe: mutual.iOweTotal,
+        beforeOwedToMe: mutual.owedToMeTotal,
+        afterInitiatorOwes: remIOwe,
+        afterFriendOwes: remTheyOwe,
+        note: "Mutual Net Adjustment",
+        itemsSummary: adjustedSummary,
+        method: "Mutual Net Offset",
+        actorId: myId || myKey,
+        actorName: myName || ""
+      });
 
       const updatedList = PAY_ME_LATER_LIST.filter(item => !settledIds.has(item.id));
-      await syncPayLaterRecordsToFirebase(updatedList);
+      await syncPayLaterRecordsToFirebase(updatedList, updatedHistory);
 
       if (remIOwe <= 0 && remTheyOwe <= 0) {
         showReviewToast("🎉 Mutual dues settled with " + friendName + "! Both balances cancelled out (" + formatPayLaterAmount(offsetAmount) + " offset).");
@@ -13909,6 +14385,7 @@
       }
 
       const identity = getUserIdentity();
+      const myId = (identity && identity.id) || localStorage.getItem("vitb_user_id") || "";
       const myName = (identity && identity.name) || localStorage.getItem("vitb_user_name") || "Friend";
       const targetIds = Array.isArray(activePayNowRecord.recordIds) && activePayNowRecord.recordIds.length > 0
         ? activePayNowRecord.recordIds
@@ -13921,6 +14398,7 @@
 
       const now = Date.now();
       let remainingToAllocate = roundCurrency(amount);
+      const allocatedRecords = [];
 
       if (candidates.length > 0) {
         candidates.forEach(rec => {
@@ -13940,17 +14418,39 @@
             payerName: myName,
             type: (alloc >= recAmt) ? "full" : "partial"
           });
+          allocatedRecords.push(rec);
           remainingToAllocate = roundCurrency(remainingToAllocate - alloc);
         });
       }
 
       const lenderDisplay = activePayNowRecord.lenderName || "friend";
+      const allocatedTotal = roundCurrency(amount - remainingToAllocate);
+      let updatedHistory = PAY_ME_LATER_HISTORY;
+      if (allocatedTotal > 0 && allocatedRecords.length > 0) {
+        const firstRec = allocatedRecords[0];
+        updatedHistory = prependPayLaterHistoryEntries({
+          id: "pmlh_claim_" + now + "_" + Math.random().toString(36).substr(2, 6),
+          type: "payment_claimed",
+          createdAt: now,
+          lenderId: firstRec.lenderId || "",
+          lenderName: firstRec.lenderName || lenderDisplay,
+          borrowerId: firstRec.borrowerId || myId,
+          borrowerName: firstRec.borrowerName || myName,
+          amount: allocatedTotal,
+          note: summarizePayLaterRecordsNotes(allocatedRecords),
+          method: activePayNowMode === "custom" ? "Pay Now (Partial UPI)" : "Pay Now (Full UPI)",
+          claimTimestamp: now,
+          actorId: myId,
+          actorName: myName
+        });
+      }
+
       const completedBtnText = document.getElementById("payNowCompletedBtnText");
       if (completedBtnText) {
         completedBtnText.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>Saving to Firebase...';
       }
 
-      const success = await syncPayLaterRecordsToFirebase(PAY_ME_LATER_LIST);
+      const success = await syncPayLaterRecordsToFirebase(PAY_ME_LATER_LIST, updatedHistory);
       if (success) {
         showReviewToast("📨 Payment confirmation sent to " + lenderDisplay + "! Due will close once they confirm receipt.");
       }
@@ -13969,6 +14469,36 @@
       }
     }
 
+    function summarizePayLaterRecordsNotes(recordsList) {
+      const notes = [];
+      const seen = new Set();
+      (recordsList || []).forEach(r => {
+        if (!r) return;
+        const n = String(r.note || "Money borrowed").trim() || "Money borrowed";
+        const key = n.toLowerCase();
+        if (!seen.has(key)) {
+          seen.add(key);
+          notes.push(n);
+        }
+      });
+      if (notes.length === 0) return "Money borrowed";
+      if (notes.length <= 2) return notes.join(", ");
+      return notes.slice(0, 2).join(", ") + " +" + (notes.length - 2) + " more";
+    }
+
+    function formatPayLaterDateTime(timestamp) {
+      if (!timestamp) return "";
+      try {
+        const d = new Date(Number(timestamp));
+        if (isNaN(d.getTime())) return "";
+        const dateStr = d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+        const timeStr = d.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true });
+        return `${dateStr}, ${timeStr}`;
+      } catch (e) {
+        return "";
+      }
+    }
+
     function setPayLaterWorkspaceMode(mode) {
       if (mode === "proxy" && !isPayLaterAdmin()) {
         payLaterWorkspaceMode = "personal";
@@ -13976,7 +14506,7 @@
         renderPayLaterUI();
         return;
       }
-      const nextMode = (mode === "proxy") ? "proxy" : "personal";
+      const nextMode = (mode === "proxy") ? "proxy" : (mode === "history") ? "history" : "personal";
       const changed = payLaterWorkspaceMode !== nextMode;
       payLaterWorkspaceMode = nextMode;
       renderPayLaterUI();
@@ -14001,9 +14531,30 @@
       animateFluidEnter("payLaterCardsFeed");
     }
 
-    function handlePayLaterSearch(query) {
-      payLaterSearchQuery = (query || "").trim().toLowerCase();
+    function setPayLaterHistoryFilter(filter) {
+      const valid = new Set(["all", "adjusted", "payments", "dues"]);
+      const next = valid.has(filter) ? filter : "all";
+      const changed = payLaterHistoryFilter !== next;
+      payLaterHistoryFilter = next;
       renderPayLaterUI();
+      if (changed) {
+        animateFluidEnter("payLaterHistoryFeed");
+      }
+    }
+
+    function setPayLaterHistoryScope(scope) {
+      if (scope === "others" && !isPayLaterAdmin()) {
+        payLaterHistoryScope = "personal";
+        renderPayLaterUI();
+        return;
+      }
+      const next = (scope === "others") ? "others" : "personal";
+      const changed = payLaterHistoryScope !== next;
+      payLaterHistoryScope = next;
+      renderPayLaterUI();
+      if (changed) {
+        animateFluidEnter("payLaterHistoryFeed");
+      }
     }
 
     function formatRelativePayLaterTime(timestamp) {
@@ -14333,6 +14884,249 @@
       `;
     }
 
+    function formatPayLaterAdjustmentOutcomeHtml(item, perspective, lenderSafe, borrowerSafe, otherSafe) {
+      const remInit = Number(item.afterInitiatorOwes || 0);
+      const remFriend = Number(item.afterFriendOwes || 0);
+      if (remInit <= 0 && remFriend <= 0) {
+        return 'Outcome: <strong class="text-emerald-600 dark:text-emerald-400">Settled Even (₹0)</strong>';
+      }
+      if (perspective === "lender") {
+        if (remInit > 0 && remFriend <= 0) {
+          return `Outcome: You owe ${otherSafe} <strong class="text-rose-600 dark:text-rose-400">${formatPayLaterAmount(remInit)}</strong>`;
+        }
+        if (remFriend > 0 && remInit <= 0) {
+          return `Outcome: ${otherSafe} owes you <strong class="text-emerald-600 dark:text-emerald-400">${formatPayLaterAmount(remFriend)}</strong>`;
+        }
+        return `Remaining: You owe ${formatPayLaterAmount(remInit)} • ${otherSafe} owes ${formatPayLaterAmount(remFriend)}`;
+      }
+      if (perspective === "borrower") {
+        if (remFriend > 0 && remInit <= 0) {
+          return `Outcome: You owe ${otherSafe} <strong class="text-rose-600 dark:text-rose-400">${formatPayLaterAmount(remFriend)}</strong>`;
+        }
+        if (remInit > 0 && remFriend <= 0) {
+          return `Outcome: ${otherSafe} owes you <strong class="text-emerald-600 dark:text-emerald-400">${formatPayLaterAmount(remInit)}</strong>`;
+        }
+        return `Remaining: You owe ${formatPayLaterAmount(remFriend)} • ${otherSafe} owes ${formatPayLaterAmount(remInit)}`;
+      }
+      if (remInit > 0 && remFriend <= 0) {
+        return `Outcome: ${lenderSafe} owes ${borrowerSafe} <strong>${formatPayLaterAmount(remInit)}</strong>`;
+      }
+      if (remFriend > 0 && remInit <= 0) {
+        return `Outcome: ${borrowerSafe} owes ${lenderSafe} <strong>${formatPayLaterAmount(remFriend)}</strong>`;
+      }
+      return `Remaining: ${lenderSafe} owes ${formatPayLaterAmount(remInit)} • ${borrowerSafe} owes ${formatPayLaterAmount(remFriend)}`;
+    }
+
+    function renderPayLaterHistoryCard(item, opts) {
+      const myKey = (opts && opts.myKey) || "";
+      const isOthersView = Boolean(opts && opts.isOthersView);
+      const lenderKey = getPayLaterPersonKey(item.lenderId, item.lenderName);
+      const borrowerKey = getPayLaterPersonKey(item.borrowerId, item.borrowerName);
+      const isLender = Boolean(myKey && lenderKey === myKey);
+      const isBorrower = Boolean(myKey && borrowerKey === myKey);
+      const perspective = isOthersView ? "others" : (isLender ? "lender" : (isBorrower ? "borrower" : "others"));
+
+      const lenderSafe = escapePayLaterHtml(item.lenderName || "Friend");
+      const borrowerSafe = escapePayLaterHtml(item.borrowerName || "Friend");
+      const otherName = isLender ? (item.borrowerName || "Friend") : (item.lenderName || "Friend");
+      const otherSafe = escapePayLaterHtml(otherName);
+      const amtNum = roundCurrency(Number(item.amount || 0));
+      const amtFormatted = amtNum.toLocaleString("en-IN", { maximumFractionDigits: 2 });
+      const relTime = formatRelativePayLaterTime(item.createdAt);
+      const exactTime = formatPayLaterDateTime(item.createdAt);
+      const actorSafe = escapePayLaterHtml(item.actorName || "");
+
+      const TYPE_META = {
+        net_adjustment: {
+          icon: "fa-scale-balanced",
+          iconBox: "bg-indigo-500/10 dark:bg-indigo-900/60 text-indigo-600 dark:text-indigo-400",
+          badge: "bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/60",
+          badgeLabel: "Net Adjusted",
+          border: "border-indigo-200/80 dark:border-indigo-800/60",
+          amtClass: "text-indigo-600 dark:text-indigo-400"
+        },
+        payment_settled: {
+          icon: "fa-circle-check",
+          iconBox: "bg-emerald-500/15 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400",
+          badge: "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-300/60",
+          badgeLabel: "Settled",
+          border: "border-slate-200/80 dark:border-slate-800",
+          amtClass: perspective === "borrower" ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400"
+        },
+        payment_partial: {
+          icon: "fa-circle-half-stroke",
+          iconBox: "bg-emerald-500/10 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300",
+          badge: "bg-teal-100 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-emerald-800/60",
+          badgeLabel: "Partial Payment",
+          border: "border-slate-200/80 dark:border-slate-800",
+          amtClass: perspective === "borrower" ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400"
+        },
+        payment_claimed: {
+          icon: "fa-clock",
+          iconBox: "bg-amber-500/15 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400",
+          badge: "bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-300/60",
+          badgeLabel: "Pending Confirm",
+          border: "border-amber-200/80 dark:border-amber-800/60",
+          amtClass: "text-amber-600 dark:text-amber-400"
+        },
+        payment_rejected: {
+          icon: "fa-circle-xmark",
+          iconBox: "bg-rose-500/15 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400",
+          badge: "bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200/80 dark:border-rose-800/60",
+          badgeLabel: "Claim Declined",
+          border: "border-slate-200/80 dark:border-slate-800",
+          amtClass: "text-rose-600 dark:text-rose-400"
+        },
+        due_added: {
+          icon: item.isSplit ? "fa-users" : "fa-plus",
+          iconBox: "bg-blue-500/10 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400",
+          badge: "bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/60",
+          badgeLabel: item.isSplit ? "Split Added" : "Due Added",
+          border: "border-slate-200/80 dark:border-slate-800",
+          amtClass: "text-slate-900 dark:text-white"
+        },
+        due_edited: {
+          icon: "fa-pen-to-square",
+          iconBox: "bg-amber-500/15 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400",
+          badge: "bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-300/60",
+          badgeLabel: "Due Edited",
+          border: "border-slate-200/80 dark:border-slate-800",
+          amtClass: "text-amber-600 dark:text-amber-400"
+        },
+        due_deleted: {
+          icon: "fa-trash-can",
+          iconBox: "bg-rose-500/15 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400",
+          badge: "bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200/80 dark:border-rose-800/60",
+          badgeLabel: "Due Deleted",
+          border: "border-slate-200/80 dark:border-slate-800",
+          amtClass: "text-rose-600 dark:text-rose-400"
+        }
+      };
+      const meta = TYPE_META[item.type] || TYPE_META.payment_settled;
+
+      let titleHtml = "";
+      let amountDisplay = "₹" + amtFormatted;
+      let amountSubLabel = "";
+
+      if (item.type === "net_adjustment") {
+        titleHtml = perspective === "others"
+          ? `${lenderSafe} ↔ ${borrowerSafe}`
+          : `Adjusted with ${otherSafe}`;
+        amountSubLabel = "Offset";
+      } else if (item.type === "payment_settled" || item.type === "payment_partial") {
+        if (perspective === "lender") {
+          titleHtml = `${borrowerSafe} paid you`;
+          amountDisplay = "+₹" + amtFormatted;
+        } else if (perspective === "borrower") {
+          titleHtml = `You paid ${lenderSafe}`;
+          amountDisplay = "-₹" + amtFormatted;
+        } else {
+          titleHtml = `${borrowerSafe} → ${lenderSafe}`;
+        }
+        if (item.remainingAfter != null && item.remainingAfter > 0) {
+          amountSubLabel = `₹${Number(item.remainingAfter).toLocaleString("en-IN")} left`;
+        }
+      } else if (item.type === "payment_claimed") {
+        titleHtml = perspective === "lender"
+          ? `${borrowerSafe} marked paid`
+          : perspective === "borrower"
+            ? `You marked paid to ${lenderSafe}`
+            : `${borrowerSafe} → ${lenderSafe}`;
+        amountSubLabel = "Awaiting confirm";
+      } else if (item.type === "payment_rejected") {
+        titleHtml = perspective === "lender"
+          ? `Declined ${borrowerSafe}'s claim`
+          : perspective === "borrower"
+            ? `${lenderSafe} declined claim`
+            : `${borrowerSafe} ↔ ${lenderSafe}`;
+      } else if (item.type === "due_added") {
+        titleHtml = perspective === "lender"
+          ? `You lent to ${borrowerSafe}`
+          : perspective === "borrower"
+            ? `${lenderSafe} lent to you`
+            : `${lenderSafe} → ${borrowerSafe}`;
+      } else if (item.type === "due_edited") {
+        titleHtml = perspective === "others"
+          ? `${borrowerSafe} → ${lenderSafe}`
+          : `Updated due with ${otherSafe}`;
+        if (item.previousAmount != null && item.previousAmount !== amtNum) {
+          amountSubLabel = `Was ₹${Number(item.previousAmount).toLocaleString("en-IN")}`;
+        }
+      } else if (item.type === "due_deleted") {
+        titleHtml = perspective === "others"
+          ? `${borrowerSafe} → ${lenderSafe}`
+          : `Removed due with ${otherSafe}`;
+      }
+
+      let adjustmentDetailHtml = "";
+      if (item.type === "net_adjustment" && item.beforeIOwe != null && item.beforeOwedToMe != null) {
+        const beforeText = perspective === "lender"
+          ? `You owed ${formatPayLaterAmount(item.beforeIOwe)} ↔ ${otherSafe} owed ${formatPayLaterAmount(item.beforeOwedToMe)}`
+          : perspective === "borrower"
+            ? `${otherSafe} owed ${formatPayLaterAmount(item.beforeIOwe)} ↔ You owed ${formatPayLaterAmount(item.beforeOwedToMe)}`
+            : `${lenderSafe} owed ${formatPayLaterAmount(item.beforeIOwe)} ↔ ${borrowerSafe} owed ${formatPayLaterAmount(item.beforeOwedToMe)}`;
+        const outcomeHtml = formatPayLaterAdjustmentOutcomeHtml(item, perspective, lenderSafe, borrowerSafe, otherSafe);
+        adjustmentDetailHtml = `
+          <div class="p-2.5 rounded-xl bg-indigo-50/80 dark:bg-indigo-950/30 border border-indigo-200/80 dark:border-indigo-800/60 space-y-1 text-[11px]">
+            <div class="text-indigo-900 dark:text-indigo-200 font-semibold">${beforeText}</div>
+            <div class="text-slate-700 dark:text-slate-300">${outcomeHtml}</div>
+            ${item.itemsSummary ? `
+              <div class="text-[10px] text-indigo-700/80 dark:text-indigo-300/80 pt-1 border-t border-indigo-200/80 dark:border-indigo-800/60 break-words">
+                Offset dues: ${escapePayLaterHtml(item.itemsSummary)}
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }
+
+      const subDetailsParts = [];
+      if (item.method && item.type !== "net_adjustment") subDetailsParts.push(escapePayLaterHtml(item.method));
+      if (item.byProxy && actorSafe) subDetailsParts.push(`Admin: ${actorSafe}`);
+      else if (item.type === "net_adjustment" && actorSafe) subDetailsParts.push(`By ${actorSafe}`);
+
+      return `
+        <div class="bg-white dark:bg-slate-900 border ${meta.border} rounded-2xl p-3.5 shadow-2xs space-y-2">
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-9 h-9 rounded-xl ${meta.iconBox} flex items-center justify-center text-xs font-bold shrink-0">
+                <i class="fa-solid ${meta.icon}"></i>
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate">${titleHtml}</span>
+                  <span class="px-1.5 py-0.5 rounded-md text-[9px] font-extrabold ${meta.badge}">${meta.badgeLabel}</span>
+                </div>
+                <div class="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5 flex-wrap mt-0.5">
+                  ${item.type !== "net_adjustment" && item.note ? `<span class="truncate max-w-[190px] sm:max-w-xs">${escapePayLaterHtml(item.note)}</span><span>•</span>` : ''}
+                  <span class="text-[10px] text-slate-400 shrink-0">${relTime}${exactTime ? ' • ' + exactTime : ''}</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="text-right shrink-0">
+              <div class="text-sm sm:text-base font-black ${meta.amtClass}">${amountDisplay}</div>
+              ${amountSubLabel ? `<div class="text-[10px] font-semibold text-slate-500 dark:text-slate-400">${escapePayLaterHtml(amountSubLabel)}</div>` : ''}
+            </div>
+          </div>
+
+          ${adjustmentDetailHtml}
+
+          ${item.type !== "net_adjustment" && item.itemsSummary ? `
+            <div class="px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/60 text-[10px] text-slate-600 dark:text-slate-300 break-words">
+              ${escapePayLaterHtml(item.itemsSummary)}
+            </div>
+          ` : ''}
+
+          ${subDetailsParts.length > 0 ? `
+            <div class="pt-1.5 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[10px] text-slate-400 dark:text-slate-500">
+              <span>${subDetailsParts.join(" • ")}</span>
+              <span>#${escapePayLaterHtml((item.id || "").slice(-6))}</span>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
     function renderPayLaterUI() {
       const container = document.getElementById("tabPanel-paylater");
       if (!container) return;
@@ -14344,10 +15138,14 @@
         const myUpi = localStorage.getItem("vitb_user_upi_id") || "";
         const isAdmin = isPayLaterAdmin();
 
-        if (!isAdmin && payLaterWorkspaceMode !== "personal") {
+        if (!isAdmin && payLaterWorkspaceMode === "proxy") {
           payLaterWorkspaceMode = "personal";
         }
+        if (!isAdmin && payLaterHistoryScope !== "personal") {
+          payLaterHistoryScope = "personal";
+        }
         const isProxyView = isAdmin && payLaterWorkspaceMode === "proxy";
+        const isHistoryView = payLaterWorkspaceMode === "history";
 
         // Load cached local records if PAY_ME_LATER_LIST is empty
         if (PAY_ME_LATER_LIST.length === 0) {
@@ -14356,6 +15154,7 @@
             if (cached) PAY_ME_LATER_LIST = JSON.parse(cached);
           } catch (e) { }
         }
+        ensurePayLaterHistoryLoadedFromCache();
 
         // Group records per (lender -> borrower) pair so one student's dues to another merge into a single amount
         const groupedRecords = getGroupedPayLaterRecords(PAY_ME_LATER_LIST);
@@ -14424,9 +15223,58 @@
           payLaterProxyFilter = "all";
         }
 
-        const netBalance = roundCurrency(totalOwedToMe - totalIOwe);
         const mutualBalancesMap = getPayLaterMutualBalancesMap(groupedRecords, myKey);
         const mutualBalancesList = Array.from(mutualBalancesMap.values());
+
+        // Compute Payment History lists (strict privacy, max 50 items per scope)
+        const myHistoryList = myKey
+          ? PAY_ME_LATER_HISTORY.filter(h => {
+              if (!h) return false;
+              const lKey = getPayLaterPersonKey(h.lenderId, h.lenderName);
+              const bKey = getPayLaterPersonKey(h.borrowerId, h.borrowerName);
+              return lKey === myKey || bKey === myKey;
+            }).slice(0, PAY_ME_LATER_HISTORY_LIMIT)
+          : [];
+
+        const othersHistoryList = (isAdmin && myKey)
+          ? PAY_ME_LATER_HISTORY.filter(h => {
+              if (!h) return false;
+              const lKey = getPayLaterPersonKey(h.lenderId, h.lenderName);
+              const bKey = getPayLaterPersonKey(h.borrowerId, h.borrowerName);
+              return lKey !== myKey && bKey !== myKey;
+            }).slice(0, PAY_ME_LATER_HISTORY_LIMIT)
+          : [];
+
+        const isOthersHistoryView = isAdmin && payLaterHistoryScope === "others";
+        const activeHistoryList = isOthersHistoryView ? othersHistoryList : myHistoryList;
+        const historyPaymentTypes = new Set(["payment_settled", "payment_partial", "payment_claimed", "payment_rejected"]);
+        const historyDueTypes = new Set(["due_added", "due_edited", "due_deleted"]);
+
+        const historyAdjustedItems = activeHistoryList.filter(h => h.type === "net_adjustment");
+        const historyPaymentItems = activeHistoryList.filter(h => historyPaymentTypes.has(h.type));
+        const historyDueItems = activeHistoryList.filter(h => historyDueTypes.has(h.type));
+        const historySettledItems = activeHistoryList.filter(h => h.type === "payment_settled" || h.type === "payment_partial");
+
+        let totalHistorySettled = 0;
+        let totalHistoryGot = 0;
+        let totalHistoryPaid = 0;
+        historySettledItems.forEach(h => {
+          const amt = Number(h.amount || 0);
+          totalHistorySettled = roundCurrency(totalHistorySettled + amt);
+          if (!isOthersHistoryView && myKey) {
+            if (getPayLaterPersonKey(h.lenderId, h.lenderName) === myKey) totalHistoryGot = roundCurrency(totalHistoryGot + amt);
+            if (getPayLaterPersonKey(h.borrowerId, h.borrowerName) === myKey) totalHistoryPaid = roundCurrency(totalHistoryPaid + amt);
+          }
+        });
+        const totalHistoryAdjusted = roundCurrency(historyAdjustedItems.reduce((sum, h) => sum + Number(h.amount || 0), 0));
+
+        const filteredHistoryList = payLaterHistoryFilter === "adjusted"
+          ? historyAdjustedItems
+          : payLaterHistoryFilter === "payments"
+            ? historyPaymentItems
+            : payLaterHistoryFilter === "dues"
+              ? historyDueItems
+              : activeHistoryList;
 
         let displayList = [];
         if (isProxyView) {
@@ -14435,7 +15283,7 @@
             if (payLaterProxyLenderFilter !== "all" && grp.lenderKey !== payLaterProxyLenderFilter) return false;
             return true;
           });
-        } else {
+        } else if (!isHistoryView) {
           // Auto-select tab with active dues when opening section or if current tab is empty
           if (!hasUserManuallySelectedPayLaterFilter) {
             if (countOwedToMe === 0 && countIOwe > 0) {
@@ -14470,24 +15318,13 @@
           });
         }
 
-        if (payLaterSearchQuery) {
-          displayList = displayList.filter(grp => {
-            const l = (grp.lenderName || "").toLowerCase();
-            const b = (grp.borrowerName || "").toLowerCase();
-            const anyNoteMatch = grp.records.some(r => (r.note || "").toLowerCase().includes(payLaterSearchQuery));
-            return l.includes(payLaterSearchQuery) || b.includes(payLaterSearchQuery) || anyNoteMatch;
-          });
-        }
-
-        const safeQueryVal = escapePayLaterHtml(payLaterSearchQuery);
-
         container.innerHTML = `
           <!-- Sleek Header Card -->
           <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-xs">
             <div class="flex items-center justify-between gap-3">
               <div class="flex items-center gap-3 min-w-0">
-                <div class="w-10 h-10 rounded-2xl ${isProxyView ? 'bg-indigo-500/10 dark:bg-indigo-900/60 text-indigo-600 dark:text-indigo-400' : 'bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400'} flex items-center justify-center font-bold text-base shadow-xs shrink-0">
-                  <i class="fa-solid ${isProxyView ? 'fa-user-shield' : 'fa-hand-holding-dollar'}"></i>
+                <div class="w-10 h-10 rounded-2xl ${isProxyView ? 'bg-indigo-500/10 dark:bg-indigo-900/60 text-indigo-600 dark:text-indigo-400' : isHistoryView ? 'bg-emerald-500/10 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300' : 'bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400'} flex items-center justify-center font-bold text-base shadow-xs shrink-0">
+                  <i class="fa-solid ${isProxyView ? 'fa-user-shield' : isHistoryView ? 'fa-clock-rotate-left' : 'fa-hand-holding-dollar'}"></i>
                 </div>
                 <div class="min-w-0">
                   <div class="flex items-center gap-2">
@@ -14502,7 +15339,7 @@
                     }
                   </div>
                   <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                    ${isProxyView ? "Admin Proxy Mode • Manage others dues" : "Campus expense & debt tracker"}
+                    ${isProxyView ? "Admin Proxy Mode • Manage others dues" : isHistoryView ? "Payment History • Last 50 transactions" : "Campus expense & debt tracker"}
                   </p>
                 </div>
               </div>
@@ -14533,69 +15370,221 @@
             </div>
           ` : ''}
 
-          <!-- Admin-Only Separate Mode Toggle (Strictly rendered ONLY when logged in as Dhruba or Ajay) -->
-          ${isAdmin ? `
-            <div id="payLaterAdminModeBar" class="p-1 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 grid grid-cols-2 gap-1">
-              <button type="button" id="payLaterWorkspacePersonalBtn" onclick="setPayLaterWorkspaceMode('personal')"
-                class="py-2 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 ${!isProxyView ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}">
-                <i class="fa-solid fa-user text-[11px]"></i>
-                <span>My Dues</span>
-              </button>
+          <!-- Workspace Mode Tabs -->
+          <div id="payLaterAdminModeBar" class="p-1 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 grid ${isAdmin ? 'grid-cols-3' : 'grid-cols-2'} gap-1">
+            <button type="button" id="payLaterWorkspacePersonalBtn" onclick="setPayLaterWorkspaceMode('personal')"
+              class="py-2 px-2 sm:px-3 rounded-xl text-[11px] sm:text-xs font-bold transition flex items-center justify-center gap-1 min-w-0 ${!isProxyView && !isHistoryView ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}">
+              <i class="fa-solid fa-user text-[10px] sm:text-[11px] shrink-0"></i>
+              <span class="truncate">My Dues</span>
+            </button>
+            ${isAdmin ? `
               <button type="button" id="payLaterWorkspaceProxyBtn" onclick="setPayLaterWorkspaceMode('proxy')"
-                class="py-2 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 ${isProxyView ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}">
-                <i class="fa-solid fa-user-shield text-[11px]"></i>
-                <span>Others Dues</span>
-                <span class="px-1.5 py-0.5 rounded-md text-[9px] font-black uppercase ${isProxyView ? 'bg-white/20 text-white' : 'bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300'}">${countOthersPairs > 0 ? countOthersPairs : 'Admin'}</span>
+                class="py-2 px-1.5 sm:px-3 rounded-xl text-[11px] sm:text-xs font-bold transition flex items-center justify-center gap-1 min-w-0 ${isProxyView ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}">
+                <i class="fa-solid fa-user-shield text-[10px] sm:text-[11px] shrink-0"></i>
+                <span class="truncate">Others Dues</span>
+                <span class="px-1 py-0.5 rounded-md text-[9px] font-black uppercase shrink-0 ${isProxyView ? 'bg-white/20 text-white' : 'bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300'}">${countOthersPairs > 0 ? countOthersPairs : 'Admin'}</span>
               </button>
-            </div>
-          ` : ''}
+            ` : ''}
+            <button type="button" id="payLaterWorkspaceHistoryBtn" onclick="setPayLaterWorkspaceMode('history')"
+              class="py-2 px-2 sm:px-3 rounded-xl text-[11px] sm:text-xs font-bold transition flex items-center justify-center gap-1 min-w-0 ${isHistoryView ? 'bg-teal-600 text-white shadow-sm' : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}">
+              <i class="fa-solid fa-clock-rotate-left text-[10px] sm:text-[11px] shrink-0"></i>
+              <span class="truncate">${isAdmin ? 'History' : 'Payment History'}</span>
+              ${myHistoryList.length > 0 ? `
+                <span class="px-1.5 py-0.5 rounded-md text-[9px] font-black shrink-0 ${isHistoryView ? 'bg-white/20 text-white' : 'bg-teal-100 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300'}">${myHistoryList.length}</span>
+              ` : ''}
+            </button>
+          </div>
 
-          ${isProxyView ? `
-            <!-- Others Dues Summary Cards -->
-            <div class="grid grid-cols-2 gap-2.5">
-              <div onclick="setPayLaterProxyFilter('all')"
-                class="cursor-pointer active:scale-[0.98] transition bg-indigo-50/80 dark:bg-indigo-950/30 border border-indigo-200/80 dark:border-indigo-800/60 rounded-2xl p-3 shadow-2xs flex flex-col justify-between">
-                <div class="flex items-center justify-between">
-                  <span class="text-[10px] font-bold tracking-wider uppercase text-indigo-900 dark:text-indigo-300">
-                    Others Total
-                  </span>
-                  <span class="w-6 h-6 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-[10px]">
-                    <i class="fa-solid fa-users"></i>
+          ${isHistoryView ? `
+            ${!myName ? `
+              <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-8 text-center space-y-3">
+                <div class="w-12 h-12 rounded-2xl bg-emerald-500/10 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 flex items-center justify-center text-xl mx-auto">
+                  <i class="fa-solid fa-lock"></i>
+                </div>
+                <div class="space-y-1">
+                  <h4 class="text-sm font-bold text-slate-900 dark:text-slate-100">Select Your Name to View Payment History</h4>
+                  <p class="text-xs text-slate-500 dark:text-slate-400 max-w-xs mx-auto">
+                    Your transaction and adjustment history is private and only visible to the people involved.
+                  </p>
+                </div>
+                <button onclick="openUserIdentityModal()" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs">
+                  <i class="fa-solid fa-user-check mr-1"></i> Select Your Name
+                </button>
+              </div>
+            ` : `
+              ${isAdmin ? `
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                  <div class="flex items-center gap-1.5">
+                    <button type="button" onclick="setPayLaterHistoryScope('personal')"
+                      class="px-3 py-1.5 rounded-full text-xs font-bold transition ${!isOthersHistoryView
+                        ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-xs'
+                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'}">
+                      My History (${myHistoryList.length})
+                    </button>
+                    <button type="button" onclick="setPayLaterHistoryScope('others')"
+                      class="px-3 py-1.5 rounded-full text-xs font-bold transition ${isOthersHistoryView
+                        ? 'bg-indigo-600 text-white shadow-xs'
+                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'}">
+                      Others History (${othersHistoryList.length})
+                    </button>
+                  </div>
+                  <span class="text-[10px] font-bold text-slate-400 dark:text-slate-500">
+                    Stores last ${PAY_ME_LATER_HISTORY_LIMIT} transactions
                   </span>
                 </div>
-                <div class="mt-1.5">
-                  <div class="text-xl sm:text-2xl font-black text-indigo-700 dark:text-indigo-300">
-                    ₹${totalOthersDues.toLocaleString("en-IN")}
+              ` : ''}
+
+              <!-- Payment History Summary Cards -->
+              <div class="grid grid-cols-2 gap-2.5">
+                <div onclick="setPayLaterHistoryFilter('payments')"
+                  class="cursor-pointer active:scale-[0.98] transition bg-gradient-to-br from-emerald-50 to-teal-50 dark:from-emerald-950/30 dark:to-teal-950/20 border border-emerald-200/80 dark:border-emerald-800/60 rounded-2xl p-3 shadow-2xs flex flex-col justify-between">
+                  <div class="flex items-center justify-between">
+                    <span class="text-[10px] font-bold tracking-wider uppercase text-emerald-800 dark:text-emerald-300">
+                      Settled Volume
+                    </span>
+                    <span class="w-6 h-6 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-[10px]">
+                      <i class="fa-solid fa-circle-check"></i>
+                    </span>
                   </div>
-                  <div class="text-[10px] font-semibold text-indigo-700/80 dark:text-indigo-300/80">
-                    ${countOthersPairs} pair${countOthersPairs === 1 ? "" : "s"} • ${uniqueOthersLenders.length} payer${uniqueOthersLenders.length === 1 ? "" : "s"}
+                  <div class="mt-1.5">
+                    <div class="text-xl sm:text-2xl font-black text-emerald-700 dark:text-emerald-300">
+                      ₹${totalHistorySettled.toLocaleString("en-IN")}
+                    </div>
+                    <div class="text-[10px] font-semibold text-emerald-600/80 dark:text-emerald-400/80 truncate">
+                      ${isOthersHistoryView
+                        ? `${historySettledItems.length} settled payment${historySettledItems.length === 1 ? "" : "s"}`
+                        : `Got ₹${totalHistoryGot.toLocaleString("en-IN")} • Paid ₹${totalHistoryPaid.toLocaleString("en-IN")}`}
+                    </div>
+                  </div>
+                </div>
+
+                <div onclick="setPayLaterHistoryFilter('adjusted')"
+                  class="cursor-pointer active:scale-[0.98] transition bg-indigo-50/80 dark:bg-indigo-950/30 border border-indigo-200/80 dark:border-indigo-800/60 rounded-2xl p-3 shadow-2xs flex flex-col justify-between">
+                  <div class="flex items-center justify-between">
+                    <span class="text-[10px] font-bold tracking-wider uppercase text-indigo-900 dark:text-indigo-300">
+                      Net Adjusted
+                    </span>
+                    <span class="w-6 h-6 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-[10px]">
+                      <i class="fa-solid fa-scale-balanced"></i>
+                    </span>
+                  </div>
+                  <div class="mt-1.5">
+                    <div class="text-xl sm:text-2xl font-black text-indigo-700 dark:text-indigo-300">
+                      ₹${totalHistoryAdjusted.toLocaleString("en-IN")}
+                    </div>
+                    <div class="text-[10px] font-semibold text-indigo-700/80 dark:text-indigo-300/80 truncate">
+                      ${historyAdjustedItems.length} adjustment${historyAdjustedItems.length === 1 ? "" : "s"} • ${activeHistoryList.length}/${PAY_ME_LATER_HISTORY_LIMIT} saved
+                    </div>
                   </div>
                 </div>
               </div>
 
-              <div onclick="setPayLaterProxyFilter('to_confirm')"
-                class="cursor-pointer active:scale-[0.98] transition bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 rounded-2xl p-3 shadow-2xs flex flex-col justify-between">
-                <div class="flex items-center justify-between">
-                  <span class="text-[10px] font-bold tracking-wider uppercase text-amber-800 dark:text-amber-300">
-                    To Confirm
-                  </span>
-                  <span class="w-6 h-6 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center text-[10px]">
-                    <i class="fa-solid fa-bell"></i>
-                  </span>
+              <!-- History Filter Pills (No search bar) -->
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                  <button type="button" onclick="setPayLaterHistoryFilter('all')"
+                    class="px-3 py-1.5 rounded-full text-xs font-bold transition shrink-0 ${payLaterHistoryFilter === 'all'
+                      ? 'bg-teal-600 text-white shadow-xs'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'}">
+                    All (${activeHistoryList.length})
+                  </button>
+                  <button type="button" onclick="setPayLaterHistoryFilter('adjusted')"
+                    class="px-3 py-1.5 rounded-full text-xs font-bold transition shrink-0 ${payLaterHistoryFilter === 'adjusted'
+                      ? 'bg-indigo-600 text-white shadow-xs'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'}">
+                    Adjusted (${historyAdjustedItems.length})
+                  </button>
+                  <button type="button" onclick="setPayLaterHistoryFilter('payments')"
+                    class="px-3 py-1.5 rounded-full text-xs font-bold transition shrink-0 ${payLaterHistoryFilter === 'payments'
+                      ? 'bg-emerald-600 text-white shadow-xs'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'}">
+                    Payments (${historyPaymentItems.length})
+                  </button>
+                  <button type="button" onclick="setPayLaterHistoryFilter('dues')"
+                    class="px-3 py-1.5 rounded-full text-xs font-bold transition shrink-0 ${payLaterHistoryFilter === 'dues'
+                      ? 'bg-blue-600 text-white shadow-xs'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'}">
+                    Dues (${historyDueItems.length})
+                  </button>
                 </div>
-                <div class="mt-1.5">
-                  <div class="text-xl sm:text-2xl font-black text-amber-700 dark:text-amber-300">
-                    ${countOthersAwaiting}
+                ${!isAdmin ? `
+                  <span class="text-[10px] font-semibold text-slate-400 dark:text-slate-500 shrink-0">
+                    Last ${PAY_ME_LATER_HISTORY_LIMIT} stored
+                  </span>
+                ` : ''}
+              </div>
+
+              <!-- Payment History Feed -->
+              <div id="payLaterHistoryFeed" class="space-y-2.5 pb-6">
+                ${filteredHistoryList.length === 0 ? `
+                  <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-8 text-center space-y-2.5">
+                    <div class="w-12 h-12 rounded-2xl bg-emerald-500/10 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 flex items-center justify-center text-xl mx-auto">
+                      <i class="fa-solid fa-receipt"></i>
+                    </div>
+                    <h4 class="text-sm font-bold text-slate-900 dark:text-slate-100">
+                      ${payLaterHistoryFilter === 'adjusted' ? 'No Adjusted Payments Yet' : payLaterHistoryFilter === 'payments' ? 'No Payments Recorded Yet' : payLaterHistoryFilter === 'dues' ? 'No Dues Activity Yet' : 'No Transaction History Yet'}
+                    </h4>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 max-w-xs mx-auto">
+                      ${payLaterHistoryFilter !== 'all'
+                        ? 'Try switching back to All to see your other recorded transactions.'
+                        : 'Mutual net adjustments, settled payments, and due updates will appear here (up to the last 50 transactions).'}
+                    </p>
+                    ${payLaterHistoryFilter !== 'all' ? `
+                      <button type="button" onclick="setPayLaterHistoryFilter('all')"
+                        class="px-3.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition shadow-xs">
+                        Show All History
+                      </button>
+                    ` : ''}
                   </div>
-                  <div class="text-[10px] font-semibold text-amber-700 dark:text-amber-400">
-                    ${countOthersAwaiting > 0 ? ('₹' + totalOthersClaimed.toLocaleString("en-IN") + ' claimed') : 'No pending claims'}
+                ` : filteredHistoryList.map(h => renderPayLaterHistoryCard(h, { myKey, isOthersView: isOthersHistoryView })).join("")}
+              </div>
+            `}
+          ` : `
+            ${isProxyView ? `
+              <!-- Others Dues Summary Cards -->
+              <div class="grid grid-cols-2 gap-2.5">
+                <div onclick="setPayLaterProxyFilter('all')"
+                  class="cursor-pointer active:scale-[0.98] transition bg-indigo-50/80 dark:bg-indigo-950/30 border border-indigo-200/80 dark:border-indigo-800/60 rounded-2xl p-3 shadow-2xs flex flex-col justify-between">
+                  <div class="flex items-center justify-between">
+                    <span class="text-[10px] font-bold tracking-wider uppercase text-indigo-900 dark:text-indigo-300">
+                      Others Total
+                    </span>
+                    <span class="w-6 h-6 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-[10px]">
+                      <i class="fa-solid fa-users"></i>
+                    </span>
+                  </div>
+                  <div class="mt-1.5">
+                    <div class="text-xl sm:text-2xl font-black text-indigo-700 dark:text-indigo-300">
+                      ₹${totalOthersDues.toLocaleString("en-IN")}
+                    </div>
+                    <div class="text-[10px] font-semibold text-indigo-700/80 dark:text-indigo-300/80">
+                      ${countOthersPairs} pair${countOthersPairs === 1 ? "" : "s"} • ${uniqueOthersLenders.length} payer${uniqueOthersLenders.length === 1 ? "" : "s"}
+                    </div>
+                  </div>
+                </div>
+
+                <div onclick="setPayLaterProxyFilter('to_confirm')"
+                  class="cursor-pointer active:scale-[0.98] transition bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 rounded-2xl p-3 shadow-2xs flex flex-col justify-between">
+                  <div class="flex items-center justify-between">
+                    <span class="text-[10px] font-bold tracking-wider uppercase text-amber-800 dark:text-amber-300">
+                      To Confirm
+                    </span>
+                    <span class="w-6 h-6 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center text-[10px]">
+                      <i class="fa-solid fa-bell"></i>
+                    </span>
+                  </div>
+                  <div class="mt-1.5">
+                    <div class="text-xl sm:text-2xl font-black text-amber-700 dark:text-amber-300">
+                      ${countOthersAwaiting}
+                    </div>
+                    <div class="text-[10px] font-semibold text-amber-700 dark:text-amber-400">
+                      ${countOthersAwaiting > 0 ? ('₹' + totalOthersClaimed.toLocaleString("en-IN") + ' claimed') : 'No pending claims'}
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
 
-            <!-- Proxy Filter Pills, Payer Filter & Search -->
-            <div class="space-y-2">
+              <!-- Proxy Filter Pills & Payer Filter -->
               <div class="flex items-center justify-between gap-2 flex-wrap">
                 <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
                   <button onclick="setPayLaterProxyFilter('all')"
@@ -14627,79 +15616,55 @@
                   </select>
                 ` : ''}
               </div>
+            ` : `
+              <!-- Balance Metric Summary Cards -->
+              <div class="grid grid-cols-2 gap-2.5">
+                <!-- Card 1: You are Owed -->
+                <div onclick="setPayLaterFilter('owed_to_me')"
+                  class="cursor-pointer active:scale-[0.98] transition bg-gradient-to-br from-emerald-50 to-teal-50 dark:from-emerald-950/30 dark:to-teal-950/20 border border-emerald-200/80 dark:border-emerald-800/60 rounded-2xl p-3 shadow-2xs flex flex-col justify-between">
+                  <div class="flex items-center justify-between">
+                    <span class="text-[10px] font-bold tracking-wider uppercase text-emerald-800 dark:text-emerald-300">
+                      You Are Owed
+                    </span>
+                    <span class="w-6 h-6 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-[10px]">
+                      <i class="fa-solid fa-arrow-down"></i>
+                    </span>
+                  </div>
+                  <div class="mt-1.5">
+                    <div class="text-xl sm:text-2xl font-black text-emerald-700 dark:text-emerald-300">
+                      ₹${totalOwedToMe.toLocaleString("en-IN")}
+                    </div>
+                    <div class="text-[10px] font-semibold text-emerald-600/80 dark:text-emerald-400/80">
+                      ${countOwedToMe} friend${countOwedToMe === 1 ? "" : "s"} owe you${countAwaitingMyConfirmation > 0 ? ` • <span class="text-amber-600 dark:text-amber-400 font-extrabold animate-pulse">${countAwaitingMyConfirmation} to confirm</span>` : ''}
+                    </div>
+                  </div>
+                </div>
 
-              <div class="relative">
-                <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none"></i>
-                <input type="text"
-                  value="${safeQueryVal}"
-                  oninput="handlePayLaterSearch(this.value)"
-                  placeholder="Filter by payer, borrower, or note..."
-                  class="w-full pl-8 pr-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder-slate-400 text-xs font-medium focus:outline-none focus:border-emerald-500 transition" />
-                ${payLaterSearchQuery ? `
-                  <button onclick="handlePayLaterSearch('')" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs">
-                    <i class="fa-solid fa-xmark"></i>
-                  </button>
-                ` : ''}
-              </div>
-            </div>
-          ` : `
-            <!-- Balance Metric Summary Cards -->
-            <div class="grid grid-cols-2 gap-2.5">
-              <!-- Card 1: You are Owed -->
-              <div onclick="setPayLaterFilter('owed_to_me')"
-                class="cursor-pointer active:scale-[0.98] transition bg-gradient-to-br from-emerald-50 to-teal-50 dark:from-emerald-950/30 dark:to-teal-950/20 border border-emerald-200/80 dark:border-emerald-800/60 rounded-2xl p-3 shadow-2xs flex flex-col justify-between">
-                <div class="flex items-center justify-between">
-                  <span class="text-[10px] font-bold tracking-wider uppercase text-emerald-800 dark:text-emerald-300">
-                    You Are Owed
-                  </span>
-                  <span class="w-6 h-6 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-[10px]">
-                    <i class="fa-solid fa-arrow-down"></i>
-                  </span>
-                </div>
-                <div class="mt-1.5">
-                  <div class="text-xl sm:text-2xl font-black text-emerald-700 dark:text-emerald-300">
-                    ₹${totalOwedToMe.toLocaleString("en-IN")}
+                <!-- Card 2: You Owe -->
+                <div onclick="setPayLaterFilter('i_owe')"
+                  class="cursor-pointer active:scale-[0.98] transition bg-gradient-to-br from-rose-50 to-amber-50 dark:from-rose-950/30 dark:to-amber-950/20 border border-rose-200/80 dark:border-rose-800/60 rounded-2xl p-3 shadow-2xs flex flex-col justify-between">
+                  <div class="flex items-center justify-between">
+                    <span class="text-[10px] font-bold tracking-wider uppercase text-rose-800 dark:text-rose-300">
+                      You Owe
+                    </span>
+                    <span class="w-6 h-6 rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-400 flex items-center justify-center text-[10px]">
+                      <i class="fa-solid fa-arrow-up"></i>
+                    </span>
                   </div>
-                  <div class="text-[10px] font-semibold text-emerald-600/80 dark:text-emerald-400/80">
-                    ${countOwedToMe} friend${countOwedToMe === 1 ? "" : "s"} owe you${countAwaitingMyConfirmation > 0 ? ` • <span class="text-amber-600 dark:text-amber-400 font-extrabold animate-pulse">${countAwaitingMyConfirmation} to confirm</span>` : ''}
-                  </div>
-                </div>
-              </div>
-
-              <!-- Card 2: You Owe -->
-              <div onclick="setPayLaterFilter('i_owe')"
-                class="cursor-pointer active:scale-[0.98] transition bg-gradient-to-br from-rose-50 to-amber-50 dark:from-rose-950/30 dark:to-amber-950/20 border border-rose-200/80 dark:border-rose-800/60 rounded-2xl p-3 shadow-2xs flex flex-col justify-between">
-                <div class="flex items-center justify-between">
-                  <span class="text-[10px] font-bold tracking-wider uppercase text-rose-800 dark:text-rose-300">
-                    You Owe
-                  </span>
-                  <span class="w-6 h-6 rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-400 flex items-center justify-center text-[10px]">
-                    <i class="fa-solid fa-arrow-up"></i>
-                  </span>
-                </div>
-                <div class="mt-1.5">
-                  <div class="text-xl sm:text-2xl font-black text-rose-700 dark:text-rose-300">
-                    ₹${totalIOwe.toLocaleString("en-IN")}
-                  </div>
-                  <div class="text-[10px] font-semibold text-rose-600/80 dark:text-rose-400/80">
-                    To ${countIOwe} friend${countIOwe === 1 ? "" : "s"}
+                  <div class="mt-1.5">
+                    <div class="text-xl sm:text-2xl font-black text-rose-700 dark:text-rose-300">
+                      ₹${totalIOwe.toLocaleString("en-IN")}
+                    </div>
+                    <div class="text-[10px] font-semibold text-rose-600/80 dark:text-rose-400/80">
+                      To ${countIOwe} friend${countIOwe === 1 ? "" : "s"}
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
 
-            <!-- Net Balance Pill -->
-            <div class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 text-[11px] font-bold flex items-center justify-between">
-              <span class="text-slate-500 dark:text-slate-400">Net Squad Position:</span>
-              <span class="${netBalance > 0 ? 'text-emerald-600 dark:text-emerald-400' : netBalance < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-600 dark:text-slate-300'} font-black">
-                ${netBalance > 0 ? '+₹' + netBalance.toLocaleString("en-IN") + ' (In Surplus)' : netBalance < 0 ? '-₹' + Math.abs(netBalance).toLocaleString("en-IN") + ' (In Due)' : 'All Settled (₹0)'}
-              </span>
-            </div>
+              ${renderPayLaterMutualBanner(mutualBalancesList)}
 
-            ${renderPayLaterMutualBanner(mutualBalancesList)}
-
-            <!-- Filter Buttons & Search -->
-            <div class="space-y-2">
+              <!-- Filter Buttons -->
               <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
                 <button onclick="setPayLaterFilter('owed_to_me')"
                   class="px-3.5 py-1.5 rounded-full text-xs font-bold transition shrink-0 ${payLaterActiveFilter === 'owed_to_me'
@@ -14716,78 +15681,61 @@
                   I Owe (${countIOwe})
                 </button>
               </div>
+            `}
 
-              <!-- Search Filter Bar -->
-              <div class="relative">
-                <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none"></i>
-                <input type="text"
-                  value="${safeQueryVal}"
-                  oninput="handlePayLaterSearch(this.value)"
-                  placeholder="Filter by friend name or note..."
-                  class="w-full pl-8 pr-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder-slate-400 text-xs font-medium focus:outline-none focus:border-emerald-500 transition" />
-                ${payLaterSearchQuery ? `
-                  <button onclick="handlePayLaterSearch('')" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs">
-                    <i class="fa-solid fa-xmark"></i>
-                  </button>
-                ` : ''}
-              </div>
-            </div>
-          `}
-
-          <!-- Dues Cards Feed -->
-          <div id="payLaterCardsFeed" class="space-y-2.5">
-            ${displayList.length === 0 ? `
-              <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-8 text-center space-y-3">
-                <div class="w-12 h-12 rounded-2xl ${isProxyView ? 'bg-indigo-500/10 dark:bg-indigo-900/60 text-indigo-600 dark:text-indigo-400' : 'bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400'} flex items-center justify-center text-xl mx-auto">
-                  <i class="fa-solid ${!myName ? 'fa-lock' : isProxyView ? 'fa-user-shield' : 'fa-circle-check'}"></i>
-                </div>
-                <div class="space-y-1">
-                  <h4 class="text-sm font-bold text-slate-900 dark:text-slate-100">
-                    ${!myName ? 'Select Your Name to View Dues' : payLaterSearchQuery ? 'No matching dues' : isProxyView ? "No Others Dues Yet" : 'All Clear! No pending dues'}
-                  </h4>
-                  <p class="text-xs text-slate-500 dark:text-slate-400 max-w-xs mx-auto">
-                    ${!myName
-                      ? 'Dues are strictly private and only visible between the student who gave and the student who took.'
-                      : payLaterSearchQuery
-                        ? 'Try searching for a different friend or reason.'
+            <!-- Dues Cards Feed -->
+            <div id="payLaterCardsFeed" class="space-y-2.5">
+              ${displayList.length === 0 ? `
+                <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-8 text-center space-y-3">
+                  <div class="w-12 h-12 rounded-2xl ${isProxyView ? 'bg-indigo-500/10 dark:bg-indigo-900/60 text-indigo-600 dark:text-indigo-400' : 'bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400'} flex items-center justify-center text-xl mx-auto">
+                    <i class="fa-solid ${!myName ? 'fa-lock' : isProxyView ? 'fa-user-shield' : 'fa-circle-check'}"></i>
+                  </div>
+                  <div class="space-y-1">
+                    <h4 class="text-sm font-bold text-slate-900 dark:text-slate-100">
+                      ${!myName ? 'Select Your Name to View Dues' : isProxyView ? "No Others Dues Yet" : 'All Clear! No pending dues'}
+                    </h4>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 max-w-xs mx-auto">
+                      ${!myName
+                        ? 'Dues are strictly private and only visible between the student who gave and the student who took.'
                         : isProxyView
                           ? 'Use Add Due or Split below to record individual or split expenses on behalf of other friends.'
                           : 'You have no pending dues. Dues are private and only visible to you and the other person involved.'}
-                  </p>
+                    </p>
+                  </div>
+                  <div class="flex items-center justify-center gap-2 flex-wrap">
+                    <button onclick="${!myName ? 'openUserIdentityModal()' : (isProxyView ? "openPayLaterModal('single', { proxy: true })" : "openPayLaterModal('single')")}"
+                      class="px-3.5 py-1.5 rounded-xl ${isProxyView ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-emerald-600 hover:bg-emerald-700'} text-white text-xs font-bold transition shadow-xs">
+                      <i class="fa-solid ${!myName ? 'fa-user-check' : 'fa-plus'} mr-1"></i> ${!myName ? 'Select Your Name' : (isProxyView ? 'Add Due for Others' : 'Add Due')}
+                    </button>
+                    ${myName ? `
+                    <button onclick="${isProxyView ? "openPayLaterModal('multi', { proxy: true })" : "openPayLaterModal('multi')"}"
+                      class="px-3.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition shadow-xs">
+                      <i class="fa-solid fa-users mr-1"></i> ${isProxyView ? 'Split for Others' : 'Split'}
+                    </button>` : ''}
+                  </div>
                 </div>
-                <div class="flex items-center justify-center gap-2 flex-wrap">
-                  <button onclick="${!myName ? 'openUserIdentityModal()' : (isProxyView ? "openPayLaterModal('single', { proxy: true })" : "openPayLaterModal('single')")}"
-                    class="px-3.5 py-1.5 rounded-xl ${isProxyView ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-emerald-600 hover:bg-emerald-700'} text-white text-xs font-bold transition shadow-xs">
-                    <i class="fa-solid ${!myName ? 'fa-user-check' : 'fa-plus'} mr-1"></i> ${!myName ? 'Select Your Name' : (isProxyView ? 'Add Due for Others' : 'Add Due')}
+              ` : displayList.map(item => renderPayLaterGroupCard(item, {
+                myKey,
+                isProxyView,
+                isPayLaterAdmin: isAdmin,
+                isStrictDhruba: isAdmin,
+                mutualBalancesMap
+              })).join("") + `
+                <div class="pt-3 pb-6 flex items-center justify-center gap-2 flex-wrap">
+                  <button onclick="${isProxyView ? "openPayLaterModal('single', { proxy: true })" : "openPayLaterModal('single')"}"
+                    class="px-3.5 py-2 rounded-xl ${isProxyView ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-emerald-600 hover:bg-emerald-700'} text-white text-xs font-bold transition shadow-xs flex items-center gap-1.5 active:scale-95">
+                    <i class="fa-solid fa-plus text-[10px]"></i>
+                    <span>${isProxyView ? 'Add Due for Others' : 'Add Due'}</span>
                   </button>
-                  ${myName ? `
                   <button onclick="${isProxyView ? "openPayLaterModal('multi', { proxy: true })" : "openPayLaterModal('multi')"}"
-                    class="px-3.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition shadow-xs">
-                    <i class="fa-solid fa-users mr-1"></i> ${isProxyView ? 'Split for Others' : 'Split'}
-                  </button>` : ''}
+                    class="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition shadow-xs flex items-center gap-1.5 active:scale-95">
+                    <i class="fa-solid fa-users text-[11px]"></i>
+                    <span>${isProxyView ? 'Split for Others' : 'Split'}</span>
+                  </button>
                 </div>
-              </div>
-            ` : displayList.map(item => renderPayLaterGroupCard(item, {
-              myKey,
-              isProxyView,
-              isPayLaterAdmin: isAdmin,
-              isStrictDhruba: isAdmin,
-              mutualBalancesMap
-            })).join("") + `
-              <div class="pt-3 pb-6 flex items-center justify-center gap-2 flex-wrap">
-                <button onclick="${isProxyView ? "openPayLaterModal('single', { proxy: true })" : "openPayLaterModal('single')"}"
-                  class="px-3.5 py-2 rounded-xl ${isProxyView ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-emerald-600 hover:bg-emerald-700'} text-white text-xs font-bold transition shadow-xs flex items-center gap-1.5 active:scale-95">
-                  <i class="fa-solid fa-plus text-[10px]"></i>
-                  <span>${isProxyView ? 'Add Due for Others' : 'Add Due'}</span>
-                </button>
-                <button onclick="${isProxyView ? "openPayLaterModal('multi', { proxy: true })" : "openPayLaterModal('multi')"}"
-                  class="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition shadow-xs flex items-center gap-1.5 active:scale-95">
-                  <i class="fa-solid fa-users text-[11px]"></i>
-                  <span>${isProxyView ? 'Split for Others' : 'Split'}</span>
-                </button>
-              </div>
-            `}
-          </div>
+              `}
+            </div>
+          `}
         `;
       } catch (err) {
         console.error("renderPayLaterUI caught exception:", err);
@@ -17275,6 +18223,8 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
       payLaterWorkspaceMode = "personal";
       payLaterProxyFilter = "all";
       payLaterProxyLenderFilter = "all";
+      payLaterHistoryFilter = "all";
+      payLaterHistoryScope = "personal";
       isPayLaterModalProxyMode = false;
       if (typeof trackUserIdentityAssigned === "function") {
         trackUserIdentityAssigned(identity);
