@@ -1051,7 +1051,7 @@
     </main>
 
     <!-- =================================================================== -->
-    <!-- TAB 7: QUESTION PAPERS (PASSVITIAN PYQ ARCHIVE)                     -->
+    <!-- TAB 7: QUESTION PAPERS (LATEST FIREBASE PHOTOS + HISTORICAL PYQ)    -->
     <!-- =================================================================== -->
     <main id="tabPanel-papers" class="hidden space-y-3.5 flex-1">
       <div class="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-xs space-y-2.5">
@@ -1061,22 +1061,42 @@
             <h2 class="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
               Question Papers
             </h2>
+            <span id="latestPapersCloudDot" class="inline-flex items-center shrink-0"></span>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
             <span id="papersCountBadge"
               class="text-[10px] font-mono font-bold text-brandBlue bg-blue-50 dark:bg-blue-950/60 border border-blue-100 dark:border-blue-900/60 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1.5">
               Loading...
             </span>
-            <button type="button" id="papersUploadBtn" onclick="openUploadPaperModal()" title="Upload a question paper to PassVitian"
+            <button type="button" id="papersUploadBtn" onclick="handlePapersHeaderUploadClick()" title="Upload question paper photos"
               class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-brandBlue hover:bg-brandBlueHover text-white text-[11px] font-bold transition shadow-2xs active:scale-95 cursor-pointer">
               <i class="fa-solid fa-cloud-arrow-up text-[10px]"></i>
-              <span>Upload</span>
+              <span id="papersUploadBtnText">Upload Photos</span>
             </button>
-            <button type="button" id="papersRefreshBtn" onclick="initPapersTab(true)" title="Sync latest papers from PassVitian"
+            <button type="button" id="papersRefreshBtn" onclick="handlePapersHeaderRefreshClick()" title="Sync latest papers"
               class="w-7 h-7 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center transition cursor-pointer">
               <i id="papersRefreshIcon" class="fa-solid fa-rotate text-[11px]"></i>
             </button>
           </div>
+        </div>
+
+        <!-- Latest vs Historical Papers Toggle -->
+        <div id="papersModeToggleBar"
+          class="p-1 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 grid grid-cols-2 gap-1">
+          <button type="button" id="papersModeLatestBtn" onclick="setPapersViewMode('latest')"
+            class="py-2 px-2 sm:px-3 rounded-xl text-[11px] sm:text-xs font-bold transition flex items-center justify-center gap-1.5 min-w-0 bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm cursor-pointer">
+            <i class="fa-solid fa-images text-[10px] sm:text-[11px] shrink-0 text-brandBlue dark:text-blue-400"></i>
+            <span class="truncate">Latest Papers</span>
+            <span id="papersModeLatestBadge"
+              class="hidden px-1.5 py-0.5 rounded-md text-[9px] font-black shrink-0 bg-blue-100 dark:bg-blue-950/70 text-brandBlue dark:text-blue-300">0</span>
+          </button>
+          <button type="button" id="papersModeHistoricalBtn" onclick="setPapersViewMode('historical')"
+            class="py-2 px-2 sm:px-3 rounded-xl text-[11px] sm:text-xs font-bold transition flex items-center justify-center gap-1.5 min-w-0 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer">
+            <i class="fa-solid fa-clock-rotate-left text-[10px] sm:text-[11px] shrink-0"></i>
+            <span class="truncate">Historical Papers</span>
+            <span id="papersModeHistoricalBadge"
+              class="hidden px-1.5 py-0.5 rounded-md text-[9px] font-black shrink-0 bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-300">0</span>
+          </button>
         </div>
 
         <!-- Search Bar (kept static so typing never loses focus) -->
@@ -1085,7 +1105,7 @@
             <i class="fa-solid fa-magnifying-glass text-sm"></i>
           </div>
           <input type="text" id="papersSearchInput"
-            placeholder="Search course code (e.g. MAT1003), subject, or TEE/MTE..."
+            placeholder="Search subject code (e.g. CSA2001), subject, CAT 1/2/TEE..."
             oninput="handlePapersSearchInput(this.value)"
             class="w-full h-11 pl-10 pr-9 rounded-xl bg-slate-50 hover:bg-slate-100/70 focus:bg-white dark:bg-slate-800 dark:hover:bg-slate-800/90 dark:focus:bg-slate-800 border-2 border-slate-200 dark:border-slate-700 focus:border-brandBlue dark:focus:border-blue-500 text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 text-xs sm:text-sm font-semibold focus:outline-none transition shadow-2xs focus:shadow-xs"
             autocomplete="off" />
@@ -1104,7 +1124,7 @@
 
       <!-- Dynamic Papers Results List -->
       <div id="papersListContainer" class="space-y-3">
-        <!-- Populated by renderPapersList() -->
+        <!-- Populated by renderPapersList() / renderLatestPapersList() -->
       </div>
     </main>
 
@@ -2053,6 +2073,303 @@
             </button>
           </div>
         </form>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- UPLOAD LATEST PAPER PHOTOS MODAL (FIREBASE MULTI-IMAGE)               -->
+    <!-- ===================================================================== -->
+    <div id="uploadLatestPaperModal" onclick="handleLatestPaperUploadBackdropClick(event)"
+      class="hidden fixed inset-0 z-50 bg-slate-900/75 flex items-center justify-center p-3 sm:p-4 overflow-y-auto fluid-modal-backdrop"
+      style="z-index: 65;"
+      role="dialog" aria-modal="true" aria-labelledby="uploadLatestPaperModalTitle">
+      <div
+        class="fluid-modal-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl w-full max-w-md shadow-2xl p-4 sm:p-5 space-y-3.5 my-auto"
+        style="max-height: 92vh; overflow-y: auto;">
+        <!-- Header -->
+        <div class="flex items-start justify-between gap-3 pb-2 border-b border-slate-100 dark:border-slate-800">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-9 h-9 rounded-2xl bg-brandBlue text-white flex items-center justify-center text-sm shadow-xs shrink-0">
+              <i class="fa-solid fa-images"></i>
+            </div>
+            <div class="min-w-0">
+              <h3 id="uploadLatestPaperModalTitle" class="text-sm sm:text-base font-black text-slate-900 dark:text-white truncate">
+                Upload Latest Paper Photos
+              </h3>
+              <p id="uploadLatestPaperModalSubtitle" class="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                Saved subject &amp; exam-wise in Firebase • Multi-photo
+              </p>
+            </div>
+          </div>
+          <button type="button" id="closeLatestUploadModalBtn" onclick="closeLatestPaperUploadModal()" aria-label="Close Latest Upload Modal"
+            class="w-7 h-7 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0">
+            <i class="fa-solid fa-xmark text-xs"></i>
+          </button>
+        </div>
+
+        <form id="uploadLatestPaperForm" onsubmit="event.preventDefault(); submitLatestPaperUpload();" class="space-y-3">
+          <!-- Append Mode Context Banner -->
+          <div id="latestUploadAppendBanner" class="hidden p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800/70 space-y-1">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span id="latestAppendCodeBadge" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-white dark:bg-slate-900 text-brandBlue border border-blue-200 dark:border-blue-800">CODE</span>
+              <span id="latestAppendExamBadge" class="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-600 text-white">CAT 1</span>
+              <span id="latestAppendExistingCount" class="text-[10px] font-semibold text-blue-700 dark:text-blue-300 ml-auto"></span>
+            </div>
+            <p id="latestAppendSubjectLabel" class="text-xs font-bold text-slate-800 dark:text-slate-100 truncate"></p>
+          </div>
+
+          <!-- Subject & Exam Fields -->
+          <div id="latestUploadMetaFields" class="space-y-3">
+            <!-- Quick Course Prefill Pills -->
+            <div id="latestUploadCoursePills" class="hidden space-y-1">
+              <span class="block text-[10px] font-bold text-slate-500 dark:text-slate-400">Quick select from your subjects:</span>
+              <div id="latestUploadCoursePillsList" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label for="latestUploadCodeInput" class="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  Subject Code *
+                </label>
+                <input type="text" id="latestUploadCodeInput" list="latestPaperCodesDatalist"
+                  oninput="handleLatestUploadCodeInput(this.value)"
+                  placeholder="e.g. CSA2001"
+                  class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder-slate-400 text-xs font-mono font-bold uppercase focus:outline-none focus:border-brandBlue" />
+              </div>
+              <div>
+                <label for="latestUploadDateInput" class="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  Exam Date *
+                </label>
+                <input type="date" id="latestUploadDateInput"
+                  class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs font-semibold focus:outline-none focus:border-brandBlue" />
+              </div>
+            </div>
+
+            <div>
+              <label for="latestUploadSubjectInput" class="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Subject Name *
+              </label>
+              <input type="text" id="latestUploadSubjectInput" list="latestPaperNamesDatalist"
+                placeholder="e.g. Fundamentals in AI and ML"
+                class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder-slate-400 text-xs font-semibold focus:outline-none focus:border-brandBlue" />
+            </div>
+
+            <!-- 3 Exam Selector (CAT 1, CAT 2, TEE) -->
+            <div>
+              <span class="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Exam *
+              </span>
+              <div id="latestUploadExamPicker" class="grid grid-cols-3 gap-2">
+                <button type="button" id="latestExamOptBtn-CAT_1" onclick="setLatestUploadExamType('CAT 1')"
+                  class="py-2 px-2 rounded-xl border text-xs font-bold transition cursor-pointer">
+                  CAT 1
+                </button>
+                <button type="button" id="latestExamOptBtn-CAT_2" onclick="setLatestUploadExamType('CAT 2')"
+                  class="py-2 px-2 rounded-xl border text-xs font-bold transition cursor-pointer">
+                  CAT 2
+                </button>
+                <button type="button" id="latestExamOptBtn-TEE" onclick="setLatestUploadExamType('TEE')"
+                  class="py-2 px-2 rounded-xl border text-xs font-bold transition cursor-pointer">
+                  TEE
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label for="latestUploadNoteInput" class="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Slot / Set Note <span class="text-[10px] font-normal text-slate-400">(optional)</span>
+              </label>
+              <input type="text" id="latestUploadNoteInput" maxlength="60" placeholder="e.g. Morning Slot / Set A"
+                class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder-slate-400 text-xs font-semibold focus:outline-none focus:border-brandBlue" />
+            </div>
+
+            <datalist id="latestPaperCodesDatalist"></datalist>
+            <datalist id="latestPaperNamesDatalist"></datalist>
+          </div>
+
+          <!-- Multi-Image Picker -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <label class="text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                Paper Photos * <span class="text-[10px] font-normal text-slate-400">(select 1 or multiple pages)</span>
+              </label>
+              <button type="button" id="latestAddMorePhotosBtn" onclick="triggerLatestPaperFilePicker()"
+                class="hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-brandBlue dark:text-blue-400 border border-blue-200 dark:border-blue-800 text-[10px] font-bold hover:bg-blue-100 transition cursor-pointer">
+                <i class="fa-solid fa-plus text-[9px]"></i>
+                <span>Add More Photos</span>
+              </button>
+            </div>
+
+            <input type="file" id="latestPaperFilesInput" accept="image/*" multiple class="hidden"
+              onchange="handleLatestPaperFilesSelected(this)" />
+
+            <button type="button" id="latestPaperPickZoneBtn" onclick="triggerLatestPaperFilePicker()"
+              class="w-full p-4 rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-brandBlue dark:hover:border-blue-500 bg-slate-50 dark:bg-slate-800/60 text-center space-y-1.5 transition cursor-pointer active:scale-95">
+              <div class="w-9 h-9 rounded-full bg-blue-50 dark:bg-blue-950/60 text-brandBlue dark:text-blue-400 flex items-center justify-center mx-auto">
+                <i class="fa-solid fa-images text-sm"></i>
+              </div>
+              <div class="text-xs font-bold text-slate-800 dark:text-slate-100">
+                Tap to select multiple paper photos
+              </div>
+              <div class="text-[10px] text-slate-400 dark:text-slate-500">
+                Select 1, 2, 5+ page photos at once • Auto-compressed for fast loading
+              </div>
+            </button>
+
+            <div id="latestUploadPreviewSummary" class="hidden flex items-center justify-between text-[11px] font-bold text-slate-600 dark:text-slate-300 px-1">
+              <span id="latestUploadSelectedCountText">0 photos selected</span>
+              <button type="button" onclick="clearLatestUploadSelectedImages()" class="text-[10px] font-bold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer">
+                Clear All
+              </button>
+            </div>
+
+            <div id="latestUploadPreviewGrid" class="hidden grid grid-cols-2 sm:grid-cols-3 gap-2">
+              <!-- Populated by renderLatestUploadPreviewGrid() -->
+            </div>
+          </div>
+
+          <!-- Progress Status Box -->
+          <div id="latestUploadProgressBox" class="hidden p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-900/60 flex items-center gap-2">
+            <i class="fa-solid fa-spinner fa-spin text-xs text-brandBlue"></i>
+            <span id="latestUploadProgressText" class="text-[11px] font-bold text-brandBlue dark:text-blue-300">Processing photos...</span>
+          </div>
+
+          <!-- Error Box -->
+          <div id="latestUploadErrorBox" class="hidden p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-900/60">
+            <p id="latestUploadErrorText" class="text-[11px] font-semibold text-rose-700 dark:text-rose-300"></p>
+          </div>
+
+          <!-- Actions -->
+          <div class="flex items-center gap-2 pt-1">
+            <button type="button" id="cancelLatestUploadBtn" onclick="closeLatestPaperUploadModal()"
+              class="flex-1 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold hover:bg-slate-50 dark:hover:bg-slate-800 transition cursor-pointer">
+              Cancel
+            </button>
+            <button type="submit" id="submitLatestUploadBtn"
+              class="flex-1 py-2.5 rounded-xl bg-brandBlue hover:bg-brandBlueHover text-white text-xs font-bold transition shadow-xs flex items-center justify-center gap-1.5 active:scale-95 cursor-pointer">
+              <i id="submitLatestUploadIcon" class="fa-solid fa-cloud-arrow-up text-xs"></i>
+              <span id="submitLatestUploadText">Save Photos</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- LATEST PAPER MULTI-PHOTO VIEWER MODAL                                 -->
+    <!-- ===================================================================== -->
+    <div id="latestPaperViewerModal" onclick="handleLatestPaperViewerBackdropClick(event)"
+      class="hidden fixed inset-0 z-50 bg-slate-900/80 flex items-center justify-center p-2.5 sm:p-4 fluid-modal-backdrop"
+      style="z-index: 62;"
+      role="dialog" aria-modal="true" aria-labelledby="latestViewerTitle">
+      <div
+        class="fluid-modal-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl w-full max-w-4xl shadow-2xl overflow-hidden flex flex-col"
+        style="max-height: 92vh;">
+        <!-- Header -->
+        <div class="flex items-start justify-between gap-2.5 p-3.5 sm:p-4 border-b border-slate-100 dark:border-slate-800 shrink-0">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span id="latestViewerCodeBadge"
+                class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/60 text-brandBlue dark:text-blue-400 border border-blue-100 dark:border-blue-900/60">
+                CODE
+              </span>
+              <span id="latestViewerExamBadge"
+                class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                CAT 1
+              </span>
+              <span id="latestViewerPageCounter"
+                class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60">
+                1 / 1
+              </span>
+            </div>
+            <h3 id="latestViewerTitle" class="text-sm sm:text-base font-bold text-slate-900 dark:text-white mt-1 truncate">
+              Question Paper
+            </h3>
+            <p id="latestViewerMetaText" class="text-[10.5px] text-slate-500 dark:text-slate-400 truncate"></p>
+          </div>
+          <button type="button" onclick="closeLatestPaperViewer()" aria-label="Close Paper Viewer"
+            class="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0 cursor-pointer">
+            <i class="fa-solid fa-xmark text-sm"></i>
+          </button>
+        </div>
+
+        <!-- Viewer Controls Toolbar -->
+        <div id="latestViewerToolbar" class="hidden flex items-center justify-between gap-2 px-3.5 py-2 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/90 shrink-0 flex-wrap">
+          <div class="flex items-center gap-1 bg-slate-200/70 dark:bg-slate-800 p-0.5 rounded-xl">
+            <button type="button" id="latestViewerModeSingleBtn" onclick="setLatestViewerLayout('single')"
+              class="px-2.5 py-1 rounded-lg text-[10.5px] font-bold transition cursor-pointer">
+              Single Page
+            </button>
+            <button type="button" id="latestViewerModeStackBtn" onclick="setLatestViewerLayout('stack')"
+              class="px-2.5 py-1 rounded-lg text-[10.5px] font-bold transition cursor-pointer">
+              All Pages
+            </button>
+          </div>
+
+          <div id="latestViewerSingleControls" class="flex items-center gap-1.5">
+            <button type="button" id="latestViewerZoomBtn" onclick="toggleLatestViewerZoom()"
+              class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[10.5px] font-bold hover:bg-slate-100 transition cursor-pointer">
+              <i class="fa-solid fa-magnifying-glass-plus text-[10px] mr-1"></i>
+              <span id="latestViewerZoomLabel">Zoom</span>
+            </button>
+            <button type="button" id="latestViewerPrevBtn" onclick="stepLatestViewerPage(-1)"
+              class="w-7 h-7 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center text-xs hover:bg-slate-100 transition cursor-pointer"
+              title="Previous page">
+              <i class="fa-solid fa-chevron-left text-[10px]"></i>
+            </button>
+            <button type="button" id="latestViewerNextBtn" onclick="stepLatestViewerPage(1)"
+              class="w-7 h-7 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center text-xs hover:bg-slate-100 transition cursor-pointer"
+              title="Next page">
+              <i class="fa-solid fa-chevron-right text-[10px]"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Photo Viewport -->
+        <div id="latestViewerBody" class="flex-1 overflow-auto bg-slate-100 dark:bg-slate-950 p-3 flex flex-col items-center justify-center" style="min-height: 260px;">
+          <!-- Populated dynamically -->
+        </div>
+
+        <!-- Page Thumbnail Strip (Multiple Pages) -->
+        <div id="latestViewerThumbStrip" class="hidden px-3 py-2 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center gap-2 overflow-x-auto no-scrollbar shrink-0">
+          <!-- Populated dynamically -->
+        </div>
+
+        <!-- Footer Actions -->
+        <div class="flex items-center justify-between gap-2 p-3 sm:p-3.5 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 shrink-0 flex-wrap">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <button type="button" id="latestViewerAddPagesBtn" onclick="openAddMorePagesForCurrentViewer()"
+              class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 border border-blue-200 dark:border-blue-800 text-brandBlue dark:text-blue-400 text-xs font-bold transition cursor-pointer">
+              <i class="fa-solid fa-plus text-[10px]"></i>
+              <span>Add Pages</span>
+            </button>
+            <button type="button" id="latestViewerRemovePageBtn" onclick="removeCurrentPageFromLatestPaper()"
+              class="hidden inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 border border-amber-200 dark:border-amber-800/70 text-amber-700 dark:text-amber-300 text-xs font-bold transition cursor-pointer"
+              title="Remove current photo page">
+              <i class="fa-solid fa-file-circle-minus text-[10px]"></i>
+              <span>Remove Page</span>
+            </button>
+            <button type="button" id="latestViewerDeleteBtn" onclick="deleteCurrentLatestPaper()"
+              class="hidden inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 border border-rose-200 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 text-xs font-bold transition cursor-pointer"
+              title="Delete entire paper entry">
+              <i class="fa-solid fa-trash text-[10px]"></i>
+              <span>Delete</span>
+            </button>
+          </div>
+
+          <div class="flex items-center gap-1.5 shrink-0 ml-auto">
+            <button type="button" id="latestViewerOpenTabBtn" onclick="openCurrentLatestPhotoInNewTab()"
+              class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition cursor-pointer">
+              <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+              <span>Open</span>
+            </button>
+            <button type="button" id="latestViewerDownloadBtn" onclick="downloadCurrentLatestPhoto()"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-brandBlue hover:bg-brandBlueHover text-white text-xs font-bold transition shadow-xs cursor-pointer">
+              <i class="fa-solid fa-download text-[10px]"></i>
+              <span id="latestViewerDownloadLabel">Download</span>
+            </button>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -11877,8 +12194,9 @@
               const data = (typeof docSnap.data === "function" ? docSnap.data() : docSnap.data) || {};
               const docId = docSnap.id || "";
 
-              // Ignore delivery/parcel records if any
+              // Ignore delivery/parcel and latest question paper records if any
               if (data.docType && String(data.docType).startsWith("parcel_")) return;
+              if (docId.startsWith("latest_papers_") || (data.docType && String(data.docType).startsWith("latest_paper"))) return;
 
               // Check if this document is a chunk document (all_reviews or all_reviews_N or has reviews array)
               if (docId === "all_reviews" || docId.startsWith("all_reviews_") || Array.isArray(data.reviews)) {
@@ -17298,6 +17616,12 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
       }
     ];
 
+    const LATEST_PAPERS_INDEX_DOC_PATH = { collection: "teacher_reviews", doc: "latest_papers_index" };
+    const LATEST_PAPERS_CACHE_KEY = "vitb_latest_papers_index_v1";
+    const LATEST_PAPER_EXAMS = ["CAT 1", "CAT 2", "TEE"];
+    const LATEST_PAPER_CHUNK_MAX_BYTES = 720000;
+
+    let papersViewMode = "latest"; // 'latest' or 'historical'
     let papersCatalog = null;
     let papersMetaInfo = { updatedAt: null, source: "https://passvitian.in/papers", syncMode: "snapshot", proxyUsed: null };
     let papersModerationState = { hidden: {}, reports: {}, lastUpdated: 0, fetchedAt: 0 };
@@ -17311,6 +17635,35 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
     let papersExamTypeFilter = "all";
     let papersOnlyMyCourses = false;
     let papersShowAllGroups = false;
+
+    // Latest Papers (Firebase Multi-Photo Subject & Exam-Wise) State
+    let latestPapersMap = {};
+    let latestPapersLoadedFromCache = false;
+    let isFirebaseLatestPapersListenerActive = false;
+    let isLatestPapersLoading = false;
+    let isLatestPapersSyncing = false;
+    let latestPapersSyncError = null;
+    let latestPapersSearchQuery = "";
+    let latestPapersExamFilter = "all"; // 'all', 'CAT 1', 'CAT 2', 'TEE'
+    let latestPapersOnlyMyCourses = false;
+    const latestPaperImagesCache = new Map(); // paperId -> { updatedAt, images }
+    const latestPaperImageLoadPromises = new Map();
+
+    // Latest Upload Modal State
+    let latestUploadExamType = "CAT 1";
+    let latestUploadSelectedImages = []; // Array of { id, dataUrl, width, height, byteSize, name }
+    let latestUploadAppendPaperId = null;
+    let isLatestPaperUploading = false;
+
+    // Latest Photo Viewer Modal State
+    let currentLatestViewerPaperId = null;
+    let currentLatestViewerImages = [];
+    let currentLatestViewerPageIndex = 0;
+    let currentLatestViewerLayout = "single"; // 'single' or 'stack'
+    let currentLatestViewerZoomed = false;
+    let isLatestViewerLoadingImages = false;
+    let latestViewerErrorMsg = null;
+    const activeLatestBlobUrls = [];
 
     function getPaperModerationKey(paper) {
       if (!paper) return "unknown";
@@ -17535,6 +17888,16 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
     }
 
     async function initPapersTab(forceReload = false) {
+      if (papersViewMode === "latest") {
+        initLatestPapers(forceReload);
+        // Also hydrate historical snapshot quietly once so Historical badge count and subject autocomplete are ready without CORS proxy spam
+        if (!papersCatalog) {
+          hydrateHistoricalPapersSnapshotQuietly();
+        }
+        renderPapersUI();
+        return;
+      }
+
       // Single-doc moderation read (cached for 10m; force refreshed when user clicks Refresh)
       fetchPapersModeration(forceReload);
 
@@ -17606,6 +17969,12 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
         return;
       }
 
+      if (papersViewMode === "latest" && !forceReload) {
+        isPapersLoading = false;
+        renderPapersUI();
+        return;
+      }
+
       if (isPapersLiveSyncing) return;
       isPapersLiveSyncing = true;
       setPapersRefreshButtonSpin(true);
@@ -17622,14 +17991,14 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
           };
           papersLoadError = null;
           savePapersToLocalCache(papersCatalog, papersMetaInfo);
-          if (forceReload && typeof showReviewToast === "function") {
+          if (forceReload && papersViewMode === "historical" && typeof showReviewToast === "function") {
             showReviewToast(`Synced ${papersCatalog.length} live papers via ${liveResult.proxyName}`);
           }
         }
       } catch (err) {
         if (!papersCatalog) {
           papersLoadError = "Unable to load question papers right now.";
-        } else if (forceReload && typeof showReviewToast === "function") {
+        } else if (forceReload && papersViewMode === "historical" && typeof showReviewToast === "function") {
           showReviewToast("Could not reach live proxies; showing saved papers.");
         }
       } finally {
@@ -17640,7 +18009,100 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
       }
     }
 
+    async function hydrateHistoricalPapersSnapshotQuietly() {
+      if (papersCatalog) return;
+      try {
+        const cached = localStorage.getItem(PAPERS_LOCAL_CACHE_KEY);
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (parsed && Array.isArray(parsed.papers) && parsed.papers.length > 0) {
+            papersCatalog = normalizeAndSortPapers(parsed.papers);
+            papersMetaInfo = {
+              updatedAt: parsed.updatedAt || null,
+              source: parsed.source || "https://passvitian.in/papers",
+              syncMode: parsed.syncMode || "cache",
+              proxyUsed: parsed.proxyUsed || null
+            };
+            renderPapersModeBar();
+            return;
+          }
+        }
+      } catch (e) { }
+      try {
+        const res = await fetch("./papers.json", { cache: "default" });
+        if (res.ok) {
+          const data = await res.json();
+          if (data && Array.isArray(data.papers) && data.papers.length > 0) {
+            papersCatalog = normalizeAndSortPapers(data.papers);
+            papersMetaInfo = {
+              updatedAt: data.updatedAt || null,
+              source: data.source || "https://passvitian.in/papers",
+              syncMode: "snapshot",
+              proxyUsed: null
+            };
+            renderPapersModeBar();
+          }
+        }
+      } catch (e) { }
+    }
+
+    function setPapersViewMode(mode) {
+      const next = (mode === "historical") ? "historical" : "latest";
+      const changed = (papersViewMode !== next);
+      papersViewMode = next;
+
+      const input = document.getElementById("papersSearchInput");
+      const clearBtn = document.getElementById("clearPapersSearchBtn");
+      const activeQuery = (papersViewMode === "latest") ? latestPapersSearchQuery : papersSearchQuery;
+      if (input) {
+        input.value = activeQuery;
+        input.placeholder = (papersViewMode === "latest")
+          ? "Search subject code (e.g. CSA2001), subject, CAT 1/2/TEE..."
+          : "Search course code (e.g. MAT1003), subject, or TEE/MTE...";
+      }
+      if (clearBtn) {
+        if (String(activeQuery || "").trim()) clearBtn.classList.remove("hidden");
+        else clearBtn.classList.add("hidden");
+      }
+
+      if (papersViewMode === "latest") {
+        initLatestPapers(false);
+      } else {
+        initPapersTab(false);
+      }
+      renderPapersUI();
+      if (changed) {
+        animateFluidEnter("papersListContainer");
+      }
+    }
+
+    function handlePapersHeaderUploadClick() {
+      if (papersViewMode === "latest") {
+        openLatestPaperUploadModal();
+      } else {
+        openUploadPaperModal();
+      }
+    }
+
+    function handlePapersHeaderRefreshClick() {
+      if (papersViewMode === "latest") {
+        initLatestPapers(true);
+      } else {
+        initPapersTab(true);
+      }
+    }
+
     function handlePapersSearchInput(val) {
+      if (papersViewMode === "latest") {
+        latestPapersSearchQuery = String(val || "");
+        const clearBtn = document.getElementById("clearPapersSearchBtn");
+        if (clearBtn) {
+          if (latestPapersSearchQuery.trim()) clearBtn.classList.remove("hidden");
+          else clearBtn.classList.add("hidden");
+        }
+        renderLatestPapersList();
+        return;
+      }
       papersSearchQuery = String(val || "");
       papersShowAllGroups = false;
       const clearBtn = document.getElementById("clearPapersSearchBtn");
@@ -17652,6 +18114,18 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
     }
 
     function clearPapersSearch() {
+      if (papersViewMode === "latest") {
+        latestPapersSearchQuery = "";
+        const input = document.getElementById("papersSearchInput");
+        if (input) {
+          input.value = "";
+          input.focus();
+        }
+        const clearBtn = document.getElementById("clearPapersSearchBtn");
+        if (clearBtn) clearBtn.classList.add("hidden");
+        renderLatestPapersList();
+        return;
+      }
       papersSearchQuery = "";
       papersShowAllGroups = false;
       const input = document.getElementById("papersSearchInput");
@@ -17725,7 +18199,82 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
       return "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700";
     }
 
+    function renderPapersModeBar() {
+      const latestBtn = document.getElementById("papersModeLatestBtn");
+      const historicalBtn = document.getElementById("papersModeHistoricalBtn");
+      const latestBadge = document.getElementById("papersModeLatestBadge");
+      const historicalBadge = document.getElementById("papersModeHistoricalBadge");
+      const uploadBtn = document.getElementById("papersUploadBtn");
+      const uploadBtnText = document.getElementById("papersUploadBtnText");
+      const refreshBtn = document.getElementById("papersRefreshBtn");
+      const cloudDot = document.getElementById("latestPapersCloudDot");
+      const isLatest = (papersViewMode === "latest");
+
+      if (latestBtn) {
+        latestBtn.className = isLatest
+          ? "py-2 px-2 sm:px-3 rounded-xl text-[11px] sm:text-xs font-bold transition flex items-center justify-center gap-1.5 min-w-0 bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm cursor-pointer"
+          : "py-2 px-2 sm:px-3 rounded-xl text-[11px] sm:text-xs font-bold transition flex items-center justify-center gap-1.5 min-w-0 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer";
+      }
+      if (historicalBtn) {
+        historicalBtn.className = !isLatest
+          ? "py-2 px-2 sm:px-3 rounded-xl text-[11px] sm:text-xs font-bold transition flex items-center justify-center gap-1.5 min-w-0 bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm cursor-pointer"
+          : "py-2 px-2 sm:px-3 rounded-xl text-[11px] sm:text-xs font-bold transition flex items-center justify-center gap-1.5 min-w-0 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer";
+      }
+
+      const latestList = getLatestPapersList();
+      if (latestBadge) {
+        if (latestList.length > 0) {
+          latestBadge.textContent = String(latestList.length);
+          latestBadge.classList.remove("hidden");
+        } else {
+          latestBadge.classList.add("hidden");
+        }
+      }
+
+      const historicalList = getVisiblePapersCatalog();
+      if (historicalBadge) {
+        if (historicalList.length > 0) {
+          historicalBadge.textContent = String(historicalList.length);
+          historicalBadge.classList.remove("hidden");
+        } else {
+          historicalBadge.classList.add("hidden");
+        }
+      }
+
+      if (uploadBtn) {
+        uploadBtn.title = isLatest
+          ? "Upload latest paper photos to Firebase"
+          : "Upload a question paper to PassVitian";
+      }
+      if (uploadBtnText) {
+        uploadBtnText.textContent = isLatest ? "Upload Photos" : "Upload";
+      }
+      if (refreshBtn) {
+        refreshBtn.title = isLatest
+          ? "Sync latest papers from Firebase"
+          : "Sync latest papers from PassVitian";
+      }
+      if (cloudDot) {
+        cloudDot.innerHTML = (isLatest && typeof getCloudStatusDotHtml === "function")
+          ? getCloudStatusDotHtml({
+            isLoading: isLatestPapersLoading || isLatestPapersSyncing,
+            syncError: latestPapersSyncError,
+            liveTitle: "Live Firebase Latest Papers",
+            syncingTitle: "Syncing latest papers from Firebase...",
+            errorTitle: "Firebase sync unavailable"
+          })
+          : "";
+      }
+      setPapersRefreshButtonSpin(isLatest ? isLatestPapersSyncing : isPapersLiveSyncing);
+    }
+
     function renderPapersUI() {
+      renderPapersModeBar();
+      if (papersViewMode === "latest") {
+        renderLatestPapersFilters();
+        renderLatestPapersList();
+        return;
+      }
       renderPapersFilters();
       renderPapersList();
     }
@@ -18698,6 +19247,1913 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
       }
     }
 
+    /**
+     * ========================================================================
+     * 11.7B. LATEST PAPERS MODULE (FIREBASE SUBJECT & EXAM-WISE MULTI-PHOTO)
+     * ========================================================================
+     */
+    let isLatestPaperCompressing = false;
+    let latestPaperListenersBound = false;
+
+    function sanitizeLatestPaperDataUrl(url) {
+      const str = String(url || "").trim();
+      if (/^data:image\/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(str)) {
+        return str;
+      }
+      return "";
+    }
+
+    function normalizeLatestExamType(val) {
+      const clean = String(val || "").trim().toUpperCase().replace(/\s+/g, " ");
+      if (clean === "CAT1" || clean === "CAT-1" || clean === "CAT 1") return "CAT 1";
+      if (clean === "CAT2" || clean === "CAT-2" || clean === "CAT 2") return "CAT 2";
+      if (clean === "TEE") return "TEE";
+      return "CAT 1";
+    }
+
+    function normalizeLatestPaperMeta(id, raw) {
+      if (!raw || typeof raw !== "object") return null;
+      const cleanId = String(raw.id || id || "").trim();
+      const code = String(raw.subjectCode || "").trim().toUpperCase();
+      if (!cleanId || !code) return null;
+      const chunkDocIds = Array.isArray(raw.chunkDocIds)
+        ? raw.chunkDocIds.map(x => String(x || "").trim()).filter(Boolean)
+        : [];
+      const uploadedAt = Number(raw.uploadedAt || raw.createdAt || Date.now());
+      const updatedAt = Number(raw.updatedAt || uploadedAt);
+      return {
+        id: cleanId,
+        subjectCode: code,
+        subjectName: String(raw.subjectName || code).trim(),
+        examType: normalizeLatestExamType(raw.examType),
+        examDate: String(raw.examDate || "").trim(),
+        slotNote: String(raw.slotNote || "").trim(),
+        uploadedBy: String(raw.uploadedBy || "Student").trim(),
+        uploadedById: String(raw.uploadedById || "").trim().toLowerCase(),
+        uploadedDeviceId: String(raw.uploadedDeviceId || "").trim(),
+        uploadedAt,
+        updatedAt,
+        imageCount: Math.max(0, Number(raw.imageCount || 0)),
+        totalBytes: Math.max(0, Number(raw.totalBytes || 0)),
+        chunkDocIds
+      };
+    }
+
+    function getLatestPapersList() {
+      const list = Object.entries(latestPapersMap || {})
+        .map(([k, v]) => normalizeLatestPaperMeta(k, v))
+        .filter(p => p && p.imageCount > 0 && p.chunkDocIds.length > 0);
+      list.sort((a, b) => (b.updatedAt || b.uploadedAt || 0) - (a.updatedAt || a.uploadedAt || 0));
+      return list;
+    }
+
+    function hydrateLatestPapersFromCache() {
+      if (latestPapersLoadedFromCache) return false;
+      latestPapersLoadedFromCache = true;
+      try {
+        const raw = localStorage.getItem(LATEST_PAPERS_CACHE_KEY);
+        if (!raw) return false;
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.papers && typeof parsed.papers === "object") {
+          const nextMap = {};
+          Object.entries(parsed.papers).forEach(([k, v]) => {
+            const norm = normalizeLatestPaperMeta(k, v);
+            if (norm) nextMap[norm.id] = norm;
+          });
+          latestPapersMap = nextMap;
+          return true;
+        }
+      } catch (e) { }
+      return false;
+    }
+
+    function saveLatestPapersToCache() {
+      try {
+        localStorage.setItem(LATEST_PAPERS_CACHE_KEY, JSON.stringify({
+          updatedAt: Date.now(),
+          papers: latestPapersMap || {}
+        }));
+      } catch (e) { }
+    }
+
+    // Hydrate cached index immediately for instant UI render
+    hydrateLatestPapersFromCache();
+
+    async function initLatestPapers(forceReload = false) {
+      hydrateLatestPapersFromCache();
+      bindLatestViewerKeyboardShortcuts();
+
+      if (typeof isCurrentDeviceAuthorized === "function" && !isCurrentDeviceAuthorized()) {
+        if (activeTab === "papers") renderPapersUI();
+        return;
+      }
+
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        isLatestPapersLoading = false;
+        isLatestPapersSyncing = false;
+        if (activeTab === "papers") renderPapersUI();
+        return;
+      }
+
+      const firestore = (typeof getDb === "function") ? getDb() : null;
+      if (!firestore) {
+        latestPapersSyncError = new Error("Firestore unavailable");
+        isLatestPapersLoading = false;
+        isLatestPapersSyncing = false;
+        if (activeTab === "papers") renderPapersUI();
+        return;
+      }
+
+      if (!isFirebaseLatestPapersListenerActive) {
+        isFirebaseLatestPapersListenerActive = true;
+        isLatestPapersLoading = (getLatestPapersList().length === 0);
+        latestPapersSyncError = null;
+        if (activeTab === "papers") renderPapersUI();
+
+        try {
+          if (typeof ensureAnonymousAuth === "function") {
+            await ensureAnonymousAuth().catch(() => {});
+          }
+          const docRef = firestore
+            .collection(LATEST_PAPERS_INDEX_DOC_PATH.collection)
+            .doc(LATEST_PAPERS_INDEX_DOC_PATH.doc);
+
+          docRef.onSnapshot((docSnap) => {
+            isLatestPapersLoading = false;
+            latestPapersSyncError = null;
+            const data = (docSnap && docSnap.exists && typeof docSnap.data === "function") ? (docSnap.data() || {}) : {};
+            const rawPapers = (data && data.papers && typeof data.papers === "object") ? data.papers : {};
+            const nextMap = {};
+
+            Object.entries(rawPapers).forEach(([k, v]) => {
+              const norm = normalizeLatestPaperMeta(k, v);
+              if (!norm) return;
+              nextMap[norm.id] = norm;
+              const cachedImgs = latestPaperImagesCache.get(norm.id);
+              if (cachedImgs && cachedImgs.updatedAt !== norm.updatedAt) {
+                latestPaperImagesCache.delete(norm.id);
+              }
+            });
+
+            // Remove deleted cached image entries
+            Array.from(latestPaperImagesCache.keys()).forEach(cachedId => {
+              if (!nextMap[cachedId]) latestPaperImagesCache.delete(cachedId);
+            });
+
+            latestPapersMap = nextMap;
+            saveLatestPapersToCache();
+
+            if (currentLatestViewerPaperId) {
+              if (!nextMap[currentLatestViewerPaperId]) {
+                closeLatestPaperViewer();
+              } else {
+                refreshOpenLatestPaperViewerIfNeeded();
+              }
+            }
+
+            if (activeTab === "papers") {
+              renderPapersUI();
+            } else {
+              renderPapersModeBar();
+            }
+          }, (err) => {
+            isLatestPapersLoading = false;
+            latestPapersSyncError = err;
+            console.warn("Latest papers listener notice:", err);
+            if (activeTab === "papers") renderPapersUI();
+          });
+        } catch (err) {
+          isFirebaseLatestPapersListenerActive = false;
+          isLatestPapersLoading = false;
+          latestPapersSyncError = err;
+          if (activeTab === "papers") renderPapersUI();
+        }
+      }
+
+      if (forceReload) {
+        isLatestPapersSyncing = true;
+        renderPapersModeBar();
+        try {
+          if (typeof ensureAnonymousAuth === "function") {
+            await ensureAnonymousAuth().catch(() => {});
+          }
+          const docRef = firestore
+            .collection(LATEST_PAPERS_INDEX_DOC_PATH.collection)
+            .doc(LATEST_PAPERS_INDEX_DOC_PATH.doc);
+          const snap = await docRef.get({ source: "server" }).catch(() => docRef.get());
+          const data = (snap && snap.exists && typeof snap.data === "function") ? (snap.data() || {}) : {};
+          const rawPapers = (data && data.papers && typeof data.papers === "object") ? data.papers : {};
+          const nextMap = {};
+          Object.entries(rawPapers).forEach(([k, v]) => {
+            const norm = normalizeLatestPaperMeta(k, v);
+            if (norm) nextMap[norm.id] = norm;
+          });
+          latestPapersMap = nextMap;
+          latestPapersSyncError = null;
+          saveLatestPapersToCache();
+          if (typeof showReviewToast === "function") {
+            const count = getLatestPapersList().length;
+            showReviewToast(`Synced ${count} latest paper${count === 1 ? "" : "s"} from Firebase.`);
+          }
+        } catch (err) {
+          latestPapersSyncError = err;
+          if (typeof showReviewToast === "function") {
+            showReviewToast("Could not refresh latest papers from Firebase.");
+          }
+        } finally {
+          isLatestPapersSyncing = false;
+          isLatestPapersLoading = false;
+          renderPapersUI();
+        }
+      }
+    }
+
+    function getLatestPaperSubjectsCatalog() {
+      const map = new Map();
+      const myCourseCodes = getCurrentStudentCourseCodeSet();
+
+      const addSubject = (codeRaw, nameRaw) => {
+        const code = String(codeRaw || "").trim().toUpperCase();
+        const name = String(nameRaw || "").trim();
+        if (!code) return;
+        const existing = map.get(code);
+        if (!existing) {
+          map.set(code, {
+            code,
+            name: name || code,
+            isMyCourse: myCourseCodes.has(code)
+          });
+        } else {
+          if (name && (existing.name === existing.code || existing.name.length < name.length)) {
+            existing.name = name;
+          }
+          if (myCourseCodes.has(code)) existing.isMyCourse = true;
+        }
+      };
+
+      try {
+        const activeStudent = (typeof resolveWeeklyScheduleStudent === "function") ? resolveWeeklyScheduleStudent() : null;
+        if (activeStudent && Array.isArray(activeStudent.courses)) {
+          activeStudent.courses.forEach(c => addSubject(c && c.code, c && c.title));
+        }
+        if (typeof FRIENDS_DATA !== "undefined" && Array.isArray(FRIENDS_DATA)) {
+          FRIENDS_DATA.forEach(f => {
+            if (f && Array.isArray(f.courses)) {
+              f.courses.forEach(c => addSubject(c && c.code, c && c.title));
+            }
+          });
+        }
+      } catch (e) { }
+
+      if (Array.isArray(papersCatalog)) {
+        papersCatalog.forEach(p => addSubject(p && p.subjectCode, p && p.subjectName));
+      }
+
+      getLatestPapersList().forEach(p => addSubject(p.subjectCode, p.subjectName));
+
+      return Array.from(map.values()).sort((a, b) => {
+        if (a.isMyCourse !== b.isMyCourse) return a.isMyCourse ? -1 : 1;
+        return a.code.localeCompare(b.code);
+      });
+    }
+
+    function setLatestPapersExamFilter(examId) {
+      latestPapersExamFilter = (examId && examId !== "all") ? normalizeLatestExamType(examId) : "all";
+      renderPapersUI();
+    }
+
+    function toggleLatestPapersMyCourses() {
+      latestPapersOnlyMyCourses = !latestPapersOnlyMyCourses;
+      renderPapersUI();
+    }
+
+    function renderLatestPapersFilters() {
+      const bar = document.getElementById("papersFilterBar");
+      const badge = document.getElementById("papersCountBadge");
+      const list = getLatestPapersList();
+      const myCourseCodes = getCurrentStudentCourseCodeSet();
+
+      const totalPhotos = list.reduce((sum, p) => sum + Number(p.imageCount || 0), 0);
+
+      if (badge) {
+        if (isLatestPapersLoading && list.length === 0) {
+          badge.textContent = "Loading...";
+        } else {
+          badge.textContent = totalPhotos > 0
+            ? `${totalPhotos} Photo${totalPhotos === 1 ? "" : "s"}`
+            : "0 Photos";
+        }
+      }
+      if (!bar) return;
+
+      const counts = { all: list.length, "CAT 1": 0, "CAT 2": 0, "TEE": 0 };
+      let myCourseMatches = 0;
+      list.forEach(p => {
+        if (counts[p.examType] !== undefined) counts[p.examType] += 1;
+        if (myCourseCodes.has(p.subjectCode)) myCourseMatches += 1;
+      });
+
+      const examChips = [
+        { id: "all", label: "All", count: counts.all },
+        { id: "CAT 1", label: "CAT 1", count: counts["CAT 1"] },
+        { id: "CAT 2", label: "CAT 2", count: counts["CAT 2"] },
+        { id: "TEE", label: "TEE", count: counts.TEE }
+      ];
+
+      let html = "";
+      if (myCourseCodes.size > 0) {
+        html += `
+          <button type="button" onclick="toggleLatestPapersMyCourses()"
+            class="px-2.5 py-1 rounded-lg text-xs font-bold transition shrink-0 flex items-center gap-1.5 cursor-pointer ${latestPapersOnlyMyCourses
+              ? "bg-emerald-600 text-white shadow-xs"
+              : "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100"
+            }">
+            <i class="fa-solid fa-graduation-cap text-[10px]"></i>
+            <span>My Courses (${myCourseMatches})</span>
+          </button>
+        `;
+      }
+
+      html += examChips.map(c => `
+        <button type="button" onclick="setLatestPapersExamFilter('${c.id}')"
+          class="px-2.5 py-1 rounded-lg text-xs font-semibold transition shrink-0 flex items-center gap-1 cursor-pointer ${latestPapersExamFilter === c.id
+            ? "bg-brandBlue text-white shadow-xs font-bold"
+            : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
+          }">
+          <span>${c.label}</span>
+          <span class="text-[10px] opacity-75">${c.count}</span>
+        </button>
+      `).join("");
+
+      bar.innerHTML = html;
+    }
+
+    function canCurrentUserModifyLatestPaper(paper) {
+      if (!paper) return false;
+      if (typeof isCurrentUserAdmin === "function" && isCurrentUserAdmin()) return true;
+      const identity = (typeof getUserIdentity === "function") ? getUserIdentity() : null;
+      const myId = ((identity && identity.id) || "").trim().toLowerCase();
+      const myName = ((identity && identity.name) || "").trim().toLowerCase();
+      const myDeviceId = (typeof getOrCreateDeviceId === "function") ? getOrCreateDeviceId() : "";
+      if (myDeviceId && paper.uploadedDeviceId && paper.uploadedDeviceId === myDeviceId) return true;
+      if (myId && paper.uploadedById && paper.uploadedById.toLowerCase() === myId) return true;
+      if (myName && paper.uploadedBy && paper.uploadedBy.toLowerCase() === myName) return true;
+      return false;
+    }
+
+    function buildLatestPaperQuickUploadSubjectRowHtml(sub) {
+      const safeCodeJs = escapeWeeklyHtml(sub.code).replace(/'/g, "\\'");
+      const safeNameJs = escapeWeeklyHtml(sub.name).replace(/'/g, "\\'");
+      return `
+        <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 shrink-0">
+                ${escapeWeeklyHtml(sub.code)}
+              </span>
+              ${sub.isMyCourse ? `<span class="text-[9px] font-bold text-emerald-600 dark:text-emerald-400">Your Course</span>` : ""}
+            </div>
+            <p class="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate mt-0.5">
+              ${escapeWeeklyHtml(sub.name)}
+            </p>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            ${LATEST_PAPER_EXAMS.map(ex => `
+              <button type="button" onclick="openLatestPaperUploadModal({ subjectCode: '${safeCodeJs}', subjectName: '${safeNameJs}', examType: '${ex}' })"
+                class="px-2 py-1 rounded-lg bg-white dark:bg-slate-900 hover:bg-blue-50 dark:hover:bg-blue-950/60 border border-slate-200 dark:border-slate-700 hover:border-brandBlue text-[10px] font-bold text-brandBlue dark:text-blue-400 transition active:scale-95 cursor-pointer"
+                title="Upload ${ex} photos for ${escapeWeeklyHtml(sub.code)}">
+                +${ex}
+              </button>
+            `).join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderLatestPapersList() {
+      const container = document.getElementById("papersListContainer");
+      if (!container) return;
+
+      if (isLatestPapersLoading && getLatestPapersList().length === 0) {
+        container.innerHTML = `
+          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-8 text-center space-y-2.5">
+            <i class="fa-solid fa-spinner fa-spin text-2xl text-brandBlue"></i>
+            <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">Loading latest question papers from Firebase...</p>
+          </div>
+        `;
+        return;
+      }
+
+      const allLatest = getLatestPapersList();
+      const myCourseCodes = getCurrentStudentCourseCodeSet();
+      const q = latestPapersSearchQuery.trim().toLowerCase();
+
+      const filtered = allLatest.filter(p => {
+        if (latestPapersOnlyMyCourses && !myCourseCodes.has(p.subjectCode)) return false;
+        if (latestPapersExamFilter !== "all" && p.examType !== latestPapersExamFilter) return false;
+        if (q) {
+          const fmtDate = formatPaperDate(p.examDate);
+          const hay = `${p.subjectCode} ${p.subjectName} ${p.examType} ${p.slotNote} ${p.uploadedBy} ${p.examDate} ${fmtDate}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      // Group filtered papers subject-wise (and exam-wise within each subject)
+      const subjectMap = new Map();
+      filtered.forEach(p => {
+        const code = p.subjectCode || "OTHER";
+        if (!subjectMap.has(code)) {
+          subjectMap.set(code, {
+            code,
+            name: p.subjectName || code,
+            isMyCourse: myCourseCodes.has(code),
+            exams: { "CAT 1": [], "CAT 2": [], "TEE": [] },
+            totalPapers: 0,
+            totalPhotos: 0
+          });
+        }
+        const grp = subjectMap.get(code);
+        if ((!grp.name || grp.name === grp.code) && p.subjectName) grp.name = p.subjectName;
+        if (grp.exams[p.examType]) {
+          grp.exams[p.examType].push(p);
+        }
+        grp.totalPapers += 1;
+        grp.totalPhotos += Number(p.imageCount || 0);
+      });
+
+      const groups = Array.from(subjectMap.values()).sort((a, b) => {
+        if (a.isMyCourse !== b.isMyCourse) return a.isMyCourse ? -1 : 1;
+        return a.code.localeCompare(b.code);
+      });
+
+      const renderedSubjectCodes = new Set(groups.map(g => g.code));
+      const knownSubjects = getLatestPaperSubjectsCatalog();
+      const missingMySubjects = knownSubjects.filter(sub => {
+        if (!sub.isMyCourse || renderedSubjectCodes.has(sub.code)) return false;
+        if (q) {
+          const hay = `${sub.code} ${sub.name}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      let html = "";
+
+      if (groups.length === 0) {
+        const hasAnyUploaded = allLatest.length > 0;
+        const matchedCatalogSubjects = q
+          ? knownSubjects.filter(sub => `${sub.code} ${sub.name}`.toLowerCase().includes(q) && (!latestPapersOnlyMyCourses || sub.isMyCourse)).slice(0, 5)
+          : [];
+
+        html += `
+          <div class="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-6 text-center space-y-3 shadow-xs">
+            <div class="w-12 h-12 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-brandBlue dark:text-blue-400 flex items-center justify-center text-xl mx-auto">
+              <i class="fa-solid fa-images"></i>
+            </div>
+            <div class="space-y-1">
+              <h4 class="text-sm font-bold text-slate-900 dark:text-slate-100">
+                ${hasAnyUploaded ? "No matching latest papers" : "No Latest Paper Photos Yet"}
+              </h4>
+              <p class="text-xs text-slate-500 dark:text-slate-400 max-w-xs mx-auto">
+                ${hasAnyUploaded
+                  ? "Try clearing search, switching exam filter (CAT 1 / CAT 2 / TEE), or uploading photos for this subject."
+                  : "Upload multiple photos of your CAT 1, CAT 2, or TEE papers here to share subject-wise in Firebase."}
+              </p>
+            </div>
+            <div class="flex items-center justify-center gap-2 flex-wrap pt-1">
+              <button type="button" onclick="openLatestPaperUploadModal(${latestPapersExamFilter !== "all" ? `{ examType: '${latestPapersExamFilter}' }` : ""})"
+                class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brandBlue hover:bg-brandBlueHover text-white text-xs font-bold transition shadow-xs active:scale-95 cursor-pointer">
+                <i class="fa-solid fa-cloud-arrow-up text-[11px]"></i>
+                <span>Upload Paper Photos</span>
+              </button>
+              ${latestPapersSearchQuery ? `
+                <button type="button" onclick="clearPapersSearch()"
+                  class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-200 transition cursor-pointer">
+                  Clear Search
+                </button>
+              ` : ""}
+              ${!hasAnyUploaded ? `
+                <button type="button" onclick="setPapersViewMode('historical')"
+                  class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-200 transition cursor-pointer">
+                  <i class="fa-solid fa-clock-rotate-left text-[10px] mr-1"></i>View Historical
+                </button>
+              ` : ""}
+            </div>
+          </div>
+        `;
+
+        if (matchedCatalogSubjects.length > 0 && missingMySubjects.length === 0) {
+          html += `
+            <div class="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-3.5 shadow-xs space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+                  <i class="fa-solid fa-plus-circle text-brandBlue text-[11px]"></i>
+                  <span>Quick Upload for Matching Subjects</span>
+                </h3>
+              </div>
+              <div class="space-y-2">
+                ${matchedCatalogSubjects.map(buildLatestPaperQuickUploadSubjectRowHtml).join("")}
+              </div>
+            </div>
+          `;
+        }
+      } else {
+        const examsToRender = (latestPapersExamFilter !== "all")
+          ? [latestPapersExamFilter]
+          : LATEST_PAPER_EXAMS;
+
+        html += groups.map(group => {
+          const safeCodeJs = escapeWeeklyHtml(group.code).replace(/'/g, "\\'");
+          const safeNameJs = escapeWeeklyHtml(group.name).replace(/'/g, "\\'");
+
+          const examsHtml = examsToRender.map(examName => {
+            const entries = group.exams[examName] || [];
+            const typeClass = getPaperTypeStyle(examName);
+
+            if (entries.length === 0) {
+              return `
+                <div class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl border border-dashed border-slate-200 dark:border-slate-700/80 bg-slate-50/60 dark:bg-slate-800/30">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-md ${typeClass} shrink-0">
+                      ${escapeWeeklyHtml(examName)}
+                    </span>
+                    <span class="text-[11px] text-slate-400 dark:text-slate-500 truncate">No photos uploaded yet</span>
+                  </div>
+                  <button type="button" onclick="openLatestPaperUploadModal({ subjectCode: '${safeCodeJs}', subjectName: '${safeNameJs}', examType: '${examName}' })"
+                    class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-brandBlue text-[10px] font-bold text-brandBlue dark:text-blue-400 transition shrink-0 cursor-pointer">
+                    <i class="fa-solid fa-plus text-[9px]"></i>
+                    <span>Add</span>
+                  </button>
+                </div>
+              `;
+            }
+
+            return `
+              <div class="space-y-1.5">
+                ${entries.map(p => {
+                  const safePaperIdJs = escapeWeeklyHtml(p.id).replace(/'/g, "\\'");
+                  const dateLabel = formatPaperDate(p.examDate) || formatPaperDate(new Date(p.uploadedAt).toISOString().slice(0, 10));
+                  const canDelete = canCurrentUserModifyLatestPaper(p);
+                  return `
+                    <div class="flex items-center justify-between gap-2.5 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80">
+                      <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-brandBlue dark:text-blue-400 flex items-center justify-center shrink-0">
+                          <i class="fa-solid fa-images text-xs"></i>
+                        </div>
+                        <div class="min-w-0">
+                          <div class="flex items-center gap-1.5 flex-wrap">
+                            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md ${typeClass}">
+                              ${escapeWeeklyHtml(p.examType)}
+                            </span>
+                            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200">
+                              ${p.imageCount} ${p.imageCount === 1 ? "Photo" : "Photos"}
+                            </span>
+                            ${p.slotNote ? `
+                              <span class="text-[10px] font-semibold text-slate-500 dark:text-slate-400 truncate">
+                                • ${escapeWeeklyHtml(p.slotNote)}
+                              </span>
+                            ` : ""}
+                          </div>
+                          <p class="text-[11px] font-semibold text-slate-600 dark:text-slate-300 truncate mt-0.5">
+                            ${escapeWeeklyHtml(dateLabel)} • By ${escapeWeeklyHtml(p.uploadedBy || "Student")}
+                          </p>
+                        </div>
+                      </div>
+                      <div class="flex items-center gap-1.5 shrink-0">
+                        <button type="button" onclick="openLatestPaperUploadModal({ appendPaperId: '${safePaperIdJs}' })"
+                          title="Add more photos to this paper"
+                          class="w-7 h-7 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-brandBlue text-brandBlue dark:text-blue-400 flex items-center justify-center transition cursor-pointer active:scale-95">
+                          <i class="fa-solid fa-plus text-[10px]"></i>
+                        </button>
+                        ${canDelete ? `
+                          <button type="button" onclick="deleteLatestPaperById('${safePaperIdJs}')"
+                            title="Delete this paper"
+                            class="w-7 h-7 rounded-lg bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 hover:bg-rose-100 flex items-center justify-center transition cursor-pointer active:scale-95">
+                            <i class="fa-solid fa-trash text-[10px]"></i>
+                          </button>
+                        ` : ""}
+                        <button type="button" onclick="openLatestPaperViewer('${safePaperIdJs}')"
+                          class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-brandBlue hover:bg-brandBlueHover text-white text-[11px] font-bold transition shadow-2xs cursor-pointer active:scale-95">
+                          <i class="fa-solid fa-eye text-[10px]"></i>
+                          <span>View</span>
+                        </button>
+                      </div>
+                    </div>
+                  `;
+                }).join("")}
+              </div>
+            `;
+          }).join("");
+
+          return `
+            <div class="bg-white dark:bg-slate-900 border ${group.isMyCourse ? "border-emerald-300 dark:border-emerald-800/80" : "border-slate-200/90 dark:border-slate-800"} rounded-2xl p-3.5 shadow-xs space-y-2.5">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100">
+                      ${escapeWeeklyHtml(group.code)}
+                    </span>
+                    ${group.isMyCourse ? `
+                      <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 inline-flex items-center gap-1">
+                        <i class="fa-solid fa-check text-[9px]"></i> Your Course
+                      </span>
+                    ` : ""}
+                  </div>
+                  <h3 class="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 mt-1 leading-snug">
+                    ${escapeWeeklyHtml(group.name)}
+                  </h3>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0 pt-0.5">
+                  <span class="text-[10px] font-mono font-bold text-slate-400 dark:text-slate-500">
+                    ${group.totalPhotos} ${group.totalPhotos === 1 ? "photo" : "photos"}
+                  </span>
+                  <button type="button" onclick="openLatestPaperUploadModal({ subjectCode: '${safeCodeJs}', subjectName: '${safeNameJs}' })"
+                    title="Upload photos for ${escapeWeeklyHtml(group.code)}"
+                    class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 text-brandBlue dark:text-blue-400 border border-blue-200 dark:border-blue-800 text-[10px] font-bold transition cursor-pointer">
+                    <i class="fa-solid fa-cloud-arrow-up text-[9px]"></i>
+                    <span>Add</span>
+                  </button>
+                </div>
+              </div>
+              <div class="space-y-2">
+                ${examsHtml}
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      if (missingMySubjects.length > 0 && latestPapersExamFilter === "all") {
+        html += `
+          <div class="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-3.5 shadow-xs space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <h3 class="text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+                  <i class="fa-solid fa-graduation-cap text-emerald-600 text-[11px]"></i>
+                  <span>Your Subjects — Quick Upload</span>
+                </h3>
+                <p class="text-[10.5px] text-slate-400 dark:text-slate-500">
+                  Tap CAT 1, CAT 2, or TEE to upload paper photos directly for a subject.
+                </p>
+              </div>
+            </div>
+            <div class="space-y-2">
+              ${missingMySubjects.map(buildLatestPaperQuickUploadSubjectRowHtml).join("")}
+            </div>
+          </div>
+        `;
+      }
+
+      container.innerHTML = html;
+    }
+
+    function setLatestUploadError(msg) {
+      const box = document.getElementById("latestUploadErrorBox");
+      const textEl = document.getElementById("latestUploadErrorText");
+      if (!box || !textEl) return;
+      if (!msg) {
+        box.classList.add("hidden");
+        textEl.textContent = "";
+        return;
+      }
+      textEl.textContent = msg;
+      box.classList.remove("hidden");
+    }
+
+    function setLatestUploadProgress(msg) {
+      const box = document.getElementById("latestUploadProgressBox");
+      const textEl = document.getElementById("latestUploadProgressText");
+      if (!box || !textEl) return;
+      if (!msg) {
+        box.classList.add("hidden");
+        return;
+      }
+      textEl.textContent = msg;
+      box.classList.remove("hidden");
+    }
+
+    function setLatestUploadSubmittingState(submitting, customLabel) {
+      isLatestPaperUploading = !!submitting;
+      const submitBtn = document.getElementById("submitLatestUploadBtn");
+      const cancelBtn = document.getElementById("cancelLatestUploadBtn");
+      const closeBtn = document.getElementById("closeLatestUploadModalBtn");
+      const iconEl = document.getElementById("submitLatestUploadIcon");
+      const textEl = document.getElementById("submitLatestUploadText");
+      if (submitBtn) submitBtn.disabled = isLatestPaperUploading || isLatestPaperCompressing;
+      if (cancelBtn) cancelBtn.disabled = isLatestPaperUploading;
+      if (closeBtn) closeBtn.disabled = isLatestPaperUploading;
+      if (iconEl) {
+        iconEl.className = isLatestPaperUploading
+          ? "fa-solid fa-spinner fa-spin text-xs"
+          : "fa-solid fa-cloud-arrow-up text-xs";
+      }
+      if (textEl) {
+        if (customLabel) {
+          textEl.textContent = customLabel;
+        } else if (isLatestPaperUploading) {
+          textEl.textContent = "Uploading to Firebase...";
+        } else {
+          const count = latestUploadSelectedImages.length;
+          textEl.textContent = latestUploadAppendPaperId
+            ? (count > 0 ? `Add ${count} Photo${count === 1 ? "" : "s"}` : "Add Photos")
+            : (count > 0 ? `Save ${count} Photo${count === 1 ? "" : "s"}` : "Save Photos");
+        }
+      }
+    }
+
+    function setLatestUploadExamType(examType) {
+      latestUploadExamType = normalizeLatestExamType(examType);
+      const idMap = {
+        "CAT 1": "latestExamOptBtn-CAT_1",
+        "CAT 2": "latestExamOptBtn-CAT_2",
+        "TEE": "latestExamOptBtn-TEE"
+      };
+      Object.entries(idMap).forEach(([exam, btnId]) => {
+        const btn = document.getElementById(btnId);
+        if (!btn) return;
+        const active = (exam === latestUploadExamType);
+        btn.className = active
+          ? "py-2 px-2 rounded-xl border text-xs font-bold transition cursor-pointer bg-brandBlue border-brandBlue text-white shadow-xs"
+          : "py-2 px-2 rounded-xl border text-xs font-bold transition cursor-pointer bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700";
+      });
+    }
+
+    function renderLatestUploadCoursePillsAndDatalists() {
+      const catalog = getLatestPaperSubjectsCatalog();
+      const myCourses = catalog.filter(s => s.isMyCourse);
+
+      const wrapper = document.getElementById("latestUploadCoursePills");
+      const listEl = document.getElementById("latestUploadCoursePillsList");
+      if (wrapper && listEl) {
+        if (myCourses.length > 0) {
+          listEl.innerHTML = myCourses.map(c => {
+            const safeCodeJs = escapeWeeklyHtml(c.code).replace(/'/g, "\\'");
+            const safeNameJs = escapeWeeklyHtml(c.name).replace(/'/g, "\\'");
+            return `
+              <button type="button" onclick="prefillLatestUploadCourse('${safeCodeJs}', '${safeNameJs}')"
+                class="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-blue-50 dark:bg-slate-800 dark:hover:bg-blue-950/60 border border-slate-200 dark:border-slate-700 text-[10px] font-mono font-bold text-slate-700 dark:text-slate-200 hover:text-brandBlue shrink-0 transition cursor-pointer">
+                ${escapeWeeklyHtml(c.code)}
+              </button>
+            `;
+          }).join("");
+          wrapper.classList.remove("hidden");
+        } else {
+          wrapper.classList.add("hidden");
+          listEl.innerHTML = "";
+        }
+      }
+
+      const codesDl = document.getElementById("latestPaperCodesDatalist");
+      const namesDl = document.getElementById("latestPaperNamesDatalist");
+      if (codesDl) {
+        codesDl.innerHTML = catalog.map(s => `<option value="${escapeWeeklyHtml(s.code)}">${escapeWeeklyHtml(s.name)}</option>`).join("");
+      }
+      if (namesDl) {
+        namesDl.innerHTML = catalog.map(s => `<option value="${escapeWeeklyHtml(s.name)}">${escapeWeeklyHtml(s.code)}</option>`).join("");
+      }
+    }
+
+    function prefillLatestUploadCourse(code, title) {
+      const codeEl = document.getElementById("latestUploadCodeInput");
+      const nameEl = document.getElementById("latestUploadSubjectInput");
+      if (codeEl) codeEl.value = code || "";
+      if (nameEl) {
+        nameEl.value = title || "";
+        nameEl.dataset.autoFilled = "true";
+      }
+    }
+
+    function handleLatestUploadCodeInput(val) {
+      const clean = String(val || "").trim().toUpperCase();
+      const nameEl = document.getElementById("latestUploadSubjectInput");
+      if (!nameEl || !clean) return;
+      const catalog = getLatestPaperSubjectsCatalog();
+      const hit = catalog.find(s => s.code === clean);
+      if (hit && hit.name && (!nameEl.value.trim() || nameEl.dataset.autoFilled === "true")) {
+        nameEl.value = hit.name;
+        nameEl.dataset.autoFilled = "true";
+      }
+    }
+
+    function openLatestPaperUploadModal(opts = {}) {
+      const modal = document.getElementById("uploadLatestPaperModal");
+      if (!modal) return;
+      const options = (opts && typeof opts === "object") ? opts : {};
+
+      latestUploadSelectedImages = [];
+      isLatestPaperCompressing = false;
+      latestUploadAppendPaperId = options.appendPaperId ? String(options.appendPaperId) : null;
+
+      const form = document.getElementById("uploadLatestPaperForm");
+      if (form) form.reset();
+
+      const filesInput = document.getElementById("latestPaperFilesInput");
+      if (filesInput) filesInput.value = "";
+
+      const appendBanner = document.getElementById("latestUploadAppendBanner");
+      const metaFields = document.getElementById("latestUploadMetaFields");
+      const titleEl = document.getElementById("uploadLatestPaperModalTitle");
+      const subTitleEl = document.getElementById("uploadLatestPaperModalSubtitle");
+
+      const existingPaper = latestUploadAppendPaperId ? normalizeLatestPaperMeta(latestUploadAppendPaperId, latestPapersMap[latestUploadAppendPaperId]) : null;
+      if (latestUploadAppendPaperId && existingPaper) {
+        if (titleEl) titleEl.textContent = "Add More Paper Photos";
+        if (subTitleEl) subTitleEl.textContent = "Append additional pages to this paper in Firebase";
+        if (appendBanner) {
+          appendBanner.classList.remove("hidden");
+          const cBadge = document.getElementById("latestAppendCodeBadge");
+          const eBadge = document.getElementById("latestAppendExamBadge");
+          const countEl = document.getElementById("latestAppendExistingCount");
+          const sLabel = document.getElementById("latestAppendSubjectLabel");
+          if (cBadge) cBadge.textContent = existingPaper.subjectCode;
+          if (eBadge) {
+            eBadge.textContent = existingPaper.examType;
+            eBadge.className = `text-[10px] font-bold px-2 py-0.5 rounded ${getPaperTypeStyle(existingPaper.examType)}`;
+          }
+          if (countEl) countEl.textContent = `Currently ${existingPaper.imageCount} photo${existingPaper.imageCount === 1 ? "" : "s"}`;
+          if (sLabel) sLabel.textContent = existingPaper.subjectName;
+        }
+        if (metaFields) metaFields.classList.add("hidden");
+      } else {
+        latestUploadAppendPaperId = null;
+        if (titleEl) titleEl.textContent = "Upload Latest Paper Photos";
+        if (subTitleEl) subTitleEl.textContent = "Saved subject & exam-wise in Firebase • Multi-photo";
+        if (appendBanner) appendBanner.classList.add("hidden");
+        if (metaFields) metaFields.classList.remove("hidden");
+
+        renderLatestUploadCoursePillsAndDatalists();
+
+        const codeEl = document.getElementById("latestUploadCodeInput");
+        const nameEl = document.getElementById("latestUploadSubjectInput");
+        const dateEl = document.getElementById("latestUploadDateInput");
+        const noteEl = document.getElementById("latestUploadNoteInput");
+        if (codeEl) codeEl.value = options.subjectCode ? String(options.subjectCode).toUpperCase() : "";
+        if (nameEl) {
+          nameEl.value = options.subjectName ? String(options.subjectName) : "";
+          nameEl.dataset.autoFilled = "";
+        }
+        if (dateEl && typeof getTodayDateStr === "function") {
+          dateEl.value = getTodayDateStr();
+        }
+        if (noteEl) noteEl.value = "";
+        setLatestUploadExamType(options.examType || (latestPapersExamFilter !== "all" ? latestPapersExamFilter : "CAT 1"));
+      }
+
+      setLatestUploadError("");
+      setLatestUploadProgress("");
+      renderLatestUploadPreviewGrid();
+      setLatestUploadSubmittingState(false);
+
+      modal.classList.remove("hidden");
+      document.body.classList.add("overflow-hidden");
+    }
+
+    function closeLatestPaperUploadModal() {
+      if (isLatestPaperUploading) return;
+      const modal = document.getElementById("uploadLatestPaperModal");
+      if (!modal) return;
+      modal.classList.add("hidden");
+      latestUploadSelectedImages = [];
+      latestUploadAppendPaperId = null;
+      const viewerModal = document.getElementById("latestPaperViewerModal");
+      const previewModal = document.getElementById("paperPreviewModal");
+      if ((!viewerModal || viewerModal.classList.contains("hidden")) && (!previewModal || previewModal.classList.contains("hidden"))) {
+        document.body.classList.remove("overflow-hidden");
+      }
+    }
+
+    function handleLatestPaperUploadBackdropClick(event) {
+      if (event && event.target && event.target.id === "uploadLatestPaperModal") {
+        closeLatestPaperUploadModal();
+      }
+    }
+
+    function triggerLatestPaperFilePicker() {
+      if (isLatestPaperUploading || isLatestPaperCompressing) return;
+      const input = document.getElementById("latestPaperFilesInput");
+      if (input) input.click();
+    }
+
+    function readBlobAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        try {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ""));
+          reader.onerror = () => reject(new Error("Failed to read file"));
+          reader.readAsDataURL(file);
+        } catch (err) {
+          reject(err);
+        }
+      });
+    }
+
+    function loadHtmlImageFromFile(file) {
+      return new Promise(async (resolve, reject) => {
+        let objUrl = null;
+        try {
+          if (typeof URL !== "undefined" && typeof URL.createObjectURL === "function") {
+            objUrl = URL.createObjectURL(file);
+          }
+          const src = objUrl || (await readBlobAsDataUrl(file));
+          const img = new Image();
+          img.onload = () => {
+            if (objUrl && typeof URL.revokeObjectURL === "function") {
+              try { URL.revokeObjectURL(objUrl); } catch (e) { }
+            }
+            resolve(img);
+          };
+          img.onerror = async () => {
+            if (objUrl && typeof URL.revokeObjectURL === "function") {
+              try { URL.revokeObjectURL(objUrl); } catch (e) { }
+              objUrl = null;
+              try {
+                const fallbackUrl = await readBlobAsDataUrl(file);
+                const img2 = new Image();
+                img2.onload = () => resolve(img2);
+                img2.onerror = () => reject(new Error(`Could not decode image: ${file.name || "photo"}`));
+                img2.src = fallbackUrl;
+                return;
+              } catch (e) { }
+            }
+            reject(new Error(`Could not decode image: ${file.name || "photo"}`));
+          };
+          img.src = src;
+        } catch (err) {
+          if (objUrl && typeof URL.revokeObjectURL === "function") {
+            try { URL.revokeObjectURL(objUrl); } catch (e) { }
+          }
+          reject(err);
+        }
+      });
+    }
+
+    function getByteSizeOfString(str) {
+      try {
+        if (typeof TextEncoder !== "undefined") {
+          return new TextEncoder().encode(str).length;
+        }
+        if (typeof Blob !== "undefined") {
+          return new Blob([str]).size;
+        }
+      } catch (e) { }
+      return String(str || "").length;
+    }
+
+    async function compressLatestPaperImage(file) {
+      const name = String((file && file.name) || "photo.jpg");
+      const isImage = (file && file.type && file.type.startsWith("image/")) || /\.(png|jpe?g|webp|gif|bmp|heic|heif)$/i.test(name);
+      if (!isImage) {
+        throw new Error(`Unsupported file "${name}". Only image photos are allowed here.`);
+      }
+
+      const img = await loadHtmlImageFromFile(file);
+      const origW = Number(img.naturalWidth || img.width || 0);
+      const origH = Number(img.naturalHeight || img.height || 0);
+      if (!origW || !origH) {
+        throw new Error(`Invalid image dimensions for "${name}".`);
+      }
+
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext ? canvas.getContext("2d") : null;
+      if (!ctx) {
+        throw new Error("Canvas image compression is unavailable in this browser.");
+      }
+
+      const passes = [
+        { maxDim: 1600, quality: 0.78, targetBytes: 245000 },
+        { maxDim: 1500, quality: 0.68, targetBytes: 260000 },
+        { maxDim: 1280, quality: 0.60, targetBytes: 275000 },
+        { maxDim: 1080, quality: 0.52, targetBytes: 540000 }
+      ];
+
+      let bestDataUrl = "";
+      let bestW = origW;
+      let bestH = origH;
+      let bestBytes = Infinity;
+
+      for (const pass of passes) {
+        const scale = Math.min(1, pass.maxDim / Math.max(origW, origH));
+        const w = Math.max(1, Math.round(origW * scale));
+        const h = Math.max(1, Math.round(origH * scale));
+        canvas.width = w;
+        canvas.height = h;
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+
+        const dataUrl = canvas.toDataURL("image/jpeg", pass.quality);
+        const byteSize = getByteSizeOfString(dataUrl);
+        if (byteSize < bestBytes) {
+          bestDataUrl = dataUrl;
+          bestW = w;
+          bestH = h;
+          bestBytes = byteSize;
+        }
+        if (byteSize <= pass.targetBytes) {
+          break;
+        }
+      }
+
+      canvas.width = 1;
+      canvas.height = 1;
+
+      if (!bestDataUrl || bestBytes > 560000) {
+        throw new Error(`Image "${name}" is still too large after compression (${Math.round(bestBytes / 1024)} KB).`);
+      }
+
+      return {
+        id: "img_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
+        dataUrl: bestDataUrl,
+        width: bestW,
+        height: bestH,
+        byteSize: bestBytes,
+        name
+      };
+    }
+
+    async function handleLatestPaperFilesSelected(input) {
+      const files = Array.from((input && input.files) || []);
+      if (input) input.value = "";
+      if (files.length === 0) return;
+
+      const remainingSlots = Math.max(0, 25 - latestUploadSelectedImages.length);
+      if (remainingSlots <= 0) {
+        setLatestUploadError("Maximum 25 photos can be added in one upload.");
+        return;
+      }
+
+      const toProcess = files.slice(0, remainingSlots);
+      isLatestPaperCompressing = true;
+      setLatestUploadError("");
+      setLatestUploadSubmittingState(false);
+
+      const errors = [];
+      for (let i = 0; i < toProcess.length; i++) {
+        setLatestUploadProgress(`Compressing photo ${i + 1} of ${toProcess.length}...`);
+        try {
+          const compressed = await compressLatestPaperImage(toProcess[i]);
+          latestUploadSelectedImages.push(compressed);
+          renderLatestUploadPreviewGrid();
+        } catch (err) {
+          errors.push(err && err.message ? err.message : `Failed on ${toProcess[i].name}`);
+        }
+      }
+
+      if (files.length > remainingSlots) {
+        errors.push(`Only the first ${remainingSlots} photo(s) were added (max 25 per upload).`);
+      }
+
+      isLatestPaperCompressing = false;
+      setLatestUploadProgress("");
+      if (errors.length > 0) {
+        setLatestUploadError(errors[0]);
+      }
+      renderLatestUploadPreviewGrid();
+      setLatestUploadSubmittingState(false);
+    }
+
+    function moveLatestSelectedImage(index, delta) {
+      const target = index + delta;
+      if (index < 0 || index >= latestUploadSelectedImages.length || target < 0 || target >= latestUploadSelectedImages.length) return;
+      const tmp = latestUploadSelectedImages[index];
+      latestUploadSelectedImages[index] = latestUploadSelectedImages[target];
+      latestUploadSelectedImages[target] = tmp;
+      renderLatestUploadPreviewGrid();
+    }
+
+    function removeLatestSelectedImage(index) {
+      if (index < 0 || index >= latestUploadSelectedImages.length) return;
+      latestUploadSelectedImages.splice(index, 1);
+      renderLatestUploadPreviewGrid();
+      setLatestUploadSubmittingState(false);
+    }
+
+    function clearLatestUploadSelectedImages() {
+      latestUploadSelectedImages = [];
+      setLatestUploadError("");
+      renderLatestUploadPreviewGrid();
+      setLatestUploadSubmittingState(false);
+    }
+
+    function renderLatestUploadPreviewGrid() {
+      const grid = document.getElementById("latestUploadPreviewGrid");
+      const summary = document.getElementById("latestUploadPreviewSummary");
+      const countText = document.getElementById("latestUploadSelectedCountText");
+      const addMoreBtn = document.getElementById("latestAddMorePhotosBtn");
+      const pickZone = document.getElementById("latestPaperPickZoneBtn");
+      const count = latestUploadSelectedImages.length;
+
+      if (count === 0) {
+        if (grid) { grid.innerHTML = ""; grid.classList.add("hidden"); }
+        if (summary) summary.classList.add("hidden");
+        if (addMoreBtn) addMoreBtn.classList.add("hidden");
+        if (pickZone) pickZone.classList.remove("hidden");
+        return;
+      }
+
+      const totalKb = Math.round(latestUploadSelectedImages.reduce((s, img) => s + Number(img.byteSize || 0), 0) / 1024);
+      if (countText) {
+        countText.textContent = `${count} photo${count === 1 ? "" : "s"} selected (${totalKb} KB total)`;
+      }
+      if (summary) summary.classList.remove("hidden");
+      if (addMoreBtn) addMoreBtn.classList.remove("hidden");
+      if (pickZone) pickZone.classList.add("hidden");
+
+      if (grid) {
+        grid.classList.remove("hidden");
+        grid.innerHTML = latestUploadSelectedImages.map((img, idx) => {
+          const kb = Math.max(1, Math.round(Number(img.byteSize || 0) / 1024));
+          const safeSrc = sanitizeLatestPaperDataUrl(img.dataUrl);
+          return `
+            <div class="relative rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800">
+              <img src="${safeSrc}" alt="Page ${idx + 1}" class="w-full object-cover" style="height: 92px;" />
+              <div class="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-slate-900/75 text-white text-[9px] font-bold">
+                P${idx + 1} • ${kb}KB
+              </div>
+              <button type="button" onclick="removeLatestSelectedImage(${idx})" aria-label="Remove Page ${idx + 1}"
+                class="absolute top-1 right-1 w-5 h-5 rounded-full bg-rose-600 text-white flex items-center justify-center text-[10px] shadow cursor-pointer">
+                <i class="fa-solid fa-xmark"></i>
+              </button>
+              ${count > 1 ? `
+                <div class="flex items-center justify-between gap-1 px-1.5 py-1 bg-white/95 dark:bg-slate-900/95 border-t border-slate-200 dark:border-slate-700">
+                  <button type="button" onclick="moveLatestSelectedImage(${idx}, -1)" ${idx === 0 ? "disabled" : ""}
+                    class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[9px] font-bold disabled:opacity-30 cursor-pointer"
+                    title="Move earlier">
+                    <i class="fa-solid fa-chevron-left"></i>
+                  </button>
+                  <span class="text-[9px] font-bold text-slate-500 dark:text-slate-400">Page ${idx + 1}</span>
+                  <button type="button" onclick="moveLatestSelectedImage(${idx}, 1)" ${idx === count - 1 ? "disabled" : ""}
+                    class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[9px] font-bold disabled:opacity-30 cursor-pointer"
+                    title="Move later">
+                    <i class="fa-solid fa-chevron-right"></i>
+                  </button>
+                </div>
+              ` : ""}
+            </div>
+          `;
+        }).join("");
+      }
+    }
+
+    function packLatestPaperImageChunks(paperId, metaBase, imagesList) {
+      const cleanImages = (Array.isArray(imagesList) ? imagesList : []).map((img, idx) => ({
+        id: String(img.id || ("img_" + idx)),
+        dataUrl: String(img.dataUrl || ""),
+        width: Number(img.width || 0),
+        height: Number(img.height || 0),
+        byteSize: Number(img.byteSize || getByteSizeOfString(img.dataUrl || "")),
+        name: String(img.name || `page_${idx + 1}.jpg`)
+      })).filter(img => img.dataUrl);
+
+      const chunks = [];
+      let currentImages = [];
+      let chunkIdx = 0;
+
+      const buildChunkDoc = (idxNum, imgsArr) => ({
+        docId: `latest_papers_pkg_${paperId}_${idxNum}`,
+        docData: {
+          docType: "latest_paper_chunk",
+          paperId,
+          chunkIndex: idxNum,
+          subjectCode: metaBase.subjectCode,
+          subjectName: metaBase.subjectName,
+          examType: metaBase.examType,
+          uploadedBy: metaBase.uploadedBy,
+          uploadedById: metaBase.uploadedById,
+          createdAt: metaBase.updatedAt || Date.now(),
+          images: imgsArr
+        }
+      });
+
+      for (const img of cleanImages) {
+        const candidate = [...currentImages, img];
+        const candidateChunk = buildChunkDoc(chunkIdx, candidate);
+        const estBytes = getFirestoreDocEstimatedBytes(candidateChunk.docData);
+
+        if (currentImages.length > 0 && estBytes > LATEST_PAPER_CHUNK_MAX_BYTES) {
+          chunks.push(buildChunkDoc(chunkIdx, currentImages));
+          chunkIdx += 1;
+          currentImages = [img];
+        } else {
+          currentImages = candidate;
+        }
+      }
+
+      if (currentImages.length > 0) {
+        chunks.push(buildChunkDoc(chunkIdx, currentImages));
+      }
+
+      return chunks;
+    }
+
+    async function submitLatestPaperUpload() {
+      if (isLatestPaperUploading || isLatestPaperCompressing) return;
+
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        setLatestUploadError("You are offline. Connect to the internet to store photos in Firebase.");
+        return;
+      }
+      if (typeof isCurrentDeviceAuthorized === "function" && !isCurrentDeviceAuthorized()) {
+        setLatestUploadError("This device is not authorized to upload to Firebase.");
+        return;
+      }
+
+      if (latestUploadSelectedImages.length === 0) {
+        setLatestUploadError("Please select at least 1 paper photo.");
+        return;
+      }
+
+      const firestore = (typeof getDb === "function") ? getDb() : null;
+      if (!firestore) {
+        setLatestUploadError("Firestore is not initialized right now.");
+        return;
+      }
+
+      const identity = (typeof getUserIdentity === "function") ? getUserIdentity() : null;
+      const myName = String((identity && identity.name) || "Student").trim();
+      const myId = String((identity && identity.id) || myName).trim().toLowerCase();
+      const myDeviceId = (typeof getOrCreateDeviceId === "function") ? getOrCreateDeviceId() : "";
+      const now = Date.now();
+
+      const existingPaper = latestUploadAppendPaperId
+        ? normalizeLatestPaperMeta(latestUploadAppendPaperId, latestPapersMap[latestUploadAppendPaperId])
+        : null;
+
+      let subjectCode = "";
+      let subjectName = "";
+      let examType = "CAT 1";
+      let examDate = "";
+      let slotNote = "";
+
+      if (existingPaper) {
+        subjectCode = existingPaper.subjectCode;
+        subjectName = existingPaper.subjectName;
+        examType = existingPaper.examType;
+        examDate = existingPaper.examDate;
+        slotNote = existingPaper.slotNote;
+      } else {
+        const codeEl = document.getElementById("latestUploadCodeInput");
+        const nameEl = document.getElementById("latestUploadSubjectInput");
+        const dateEl = document.getElementById("latestUploadDateInput");
+        const noteEl = document.getElementById("latestUploadNoteInput");
+
+        subjectCode = String((codeEl && codeEl.value) || "").trim().toUpperCase();
+        subjectName = String((nameEl && nameEl.value) || "").trim();
+        examType = normalizeLatestExamType(latestUploadExamType);
+        examDate = String((dateEl && dateEl.value) || "").trim();
+        slotNote = String((noteEl && noteEl.value) || "").trim();
+
+        if (!subjectCode) { setLatestUploadError("Subject code is required."); return; }
+        if (!subjectName) { setLatestUploadError("Subject name is required."); return; }
+        if (!examDate) { setLatestUploadError("Exam date is required."); return; }
+      }
+
+      setLatestUploadError("");
+      setLatestUploadSubmittingState(true);
+
+      try {
+        if (typeof ensureAnonymousAuth === "function") {
+          await ensureAnonymousAuth();
+        }
+
+        const paperId = existingPaper
+          ? existingPaper.id
+          : ("lp_" + now + "_" + Math.random().toString(36).slice(2, 7));
+
+        let combinedImages = [...latestUploadSelectedImages];
+        let oldChunkIds = [];
+        if (existingPaper) {
+          setLatestUploadProgress("Loading existing paper pages...");
+          const existingImgs = await loadLatestPaperImages(existingPaper, true);
+          combinedImages = [...existingImgs, ...latestUploadSelectedImages];
+          oldChunkIds = [...existingPaper.chunkDocIds];
+        }
+
+        const paperMeta = {
+          id: paperId,
+          subjectCode,
+          subjectName,
+          examType,
+          examDate,
+          slotNote,
+          uploadedBy: existingPaper ? existingPaper.uploadedBy : myName,
+          uploadedById: existingPaper ? existingPaper.uploadedById : myId,
+          uploadedDeviceId: existingPaper ? existingPaper.uploadedDeviceId : myDeviceId,
+          uploadedAt: existingPaper ? existingPaper.uploadedAt : now,
+          updatedAt: now,
+          imageCount: combinedImages.length,
+          totalBytes: combinedImages.reduce((s, im) => s + Number(im.byteSize || 0), 0),
+          chunkDocIds: []
+        };
+
+        const chunks = packLatestPaperImageChunks(paperId, paperMeta, combinedImages);
+        paperMeta.chunkDocIds = chunks.map(c => c.docId);
+
+        for (let i = 0; i < chunks.length; i++) {
+          setLatestUploadProgress(`Saving photos to Firebase (${i + 1}/${chunks.length})...`);
+          await firestore
+            .collection(LATEST_PAPERS_INDEX_DOC_PATH.collection)
+            .doc(chunks[i].docId)
+            .set(chunks[i].docData);
+        }
+
+        setLatestUploadProgress("Updating subject & exam index...");
+        await firestore
+          .collection(LATEST_PAPERS_INDEX_DOC_PATH.collection)
+          .doc(LATEST_PAPERS_INDEX_DOC_PATH.doc)
+          .set({
+            docType: "latest_papers_index",
+            lastUpdated: now,
+            papers: {
+              [paperId]: paperMeta
+            }
+          }, { merge: true });
+
+        // Clean up any stale surplus chunk docs if chunk count decreased
+        const newChunkSet = new Set(paperMeta.chunkDocIds);
+        for (const oldChunkId of oldChunkIds) {
+          if (!newChunkSet.has(oldChunkId)) {
+            await firestore
+              .collection(LATEST_PAPERS_INDEX_DOC_PATH.collection)
+              .doc(oldChunkId)
+              .delete()
+              .catch(() => {});
+          }
+        }
+
+        latestPapersMap[paperId] = paperMeta;
+        latestPaperImagesCache.set(paperId, { updatedAt: paperMeta.updatedAt, images: combinedImages });
+        saveLatestPapersToCache();
+
+        const addedCount = latestUploadSelectedImages.length;
+        setLatestUploadProgress("");
+        setLatestUploadSubmittingState(false);
+        closeLatestPaperUploadModal();
+        renderPapersUI();
+
+        if (typeof showReviewToast === "function") {
+          showReviewToast(`✅ Saved ${addedCount} photo${addedCount === 1 ? "" : "s"} for ${subjectCode} (${examType}) in Firebase!`);
+        }
+
+        if (existingPaper) {
+          openLatestPaperViewer(paperId, Math.max(0, combinedImages.length - addedCount));
+        }
+      } catch (err) {
+        console.error("Latest paper upload error:", err);
+        setLatestUploadProgress("");
+        setLatestUploadError("Upload failed: " + (err && err.message ? err.message : "Could not save to Firebase."));
+        setLatestUploadSubmittingState(false);
+      }
+    }
+
+    async function loadLatestPaperImages(paper, forceFetch = false) {
+      if (!paper || !paper.id) return [];
+      const cached = latestPaperImagesCache.get(paper.id);
+      if (!forceFetch && cached && cached.updatedAt === paper.updatedAt && Array.isArray(cached.images) && cached.images.length > 0) {
+        return cached.images;
+      }
+
+      if (!forceFetch && latestPaperImageLoadPromises.has(paper.id)) {
+        return latestPaperImageLoadPromises.get(paper.id);
+      }
+
+      const promise = (async () => {
+        const firestore = (typeof getDb === "function") ? getDb() : null;
+        if (!firestore) throw new Error("Firestore unavailable");
+        if (typeof ensureAnonymousAuth === "function") {
+          await ensureAnonymousAuth().catch(() => {});
+        }
+
+        const chunkIds = Array.isArray(paper.chunkDocIds) ? paper.chunkDocIds : [];
+        if (chunkIds.length === 0) return [];
+
+        const snaps = await Promise.all(
+          chunkIds.map(docId =>
+            firestore.collection(LATEST_PAPERS_INDEX_DOC_PATH.collection).doc(docId).get()
+          )
+        );
+
+        const chunkRecords = snaps
+          .map(snap => (snap && snap.exists && typeof snap.data === "function") ? snap.data() : null)
+          .filter(Boolean)
+          .sort((a, b) => Number(a.chunkIndex || 0) - Number(b.chunkIndex || 0));
+
+        const images = [];
+        chunkRecords.forEach(chunk => {
+          const arr = Array.isArray(chunk.images) ? chunk.images : [];
+          arr.forEach(img => {
+            const safeUrl = sanitizeLatestPaperDataUrl(img && img.dataUrl);
+            if (safeUrl) images.push({ ...img, dataUrl: safeUrl });
+          });
+        });
+
+        if (images.length > 0) {
+          latestPaperImagesCache.set(paper.id, { updatedAt: paper.updatedAt, images });
+        }
+        return images;
+      })();
+
+      latestPaperImageLoadPromises.set(paper.id, promise);
+      try {
+        return await promise;
+      } finally {
+        latestPaperImageLoadPromises.delete(paper.id);
+      }
+    }
+
+    function bindLatestViewerKeyboardShortcuts() {
+      if (latestPaperListenersBound || typeof document === "undefined") return;
+      latestPaperListenersBound = true;
+      document.addEventListener("keydown", (e) => {
+        const viewerModal = document.getElementById("latestPaperViewerModal");
+        const uploadModal = document.getElementById("uploadLatestPaperModal");
+        if (e.key === "Escape") {
+          if (uploadModal && !uploadModal.classList.contains("hidden")) {
+            closeLatestPaperUploadModal();
+            return;
+          }
+          if (viewerModal && !viewerModal.classList.contains("hidden")) {
+            closeLatestPaperViewer();
+            return;
+          }
+        }
+        if (viewerModal && !viewerModal.classList.contains("hidden") && currentLatestViewerLayout === "single") {
+          if (e.key === "ArrowLeft") {
+            stepLatestViewerPage(-1);
+          } else if (e.key === "ArrowRight") {
+            stepLatestViewerPage(1);
+          }
+        }
+      });
+    }
+
+    async function openLatestPaperViewer(paperId, initialPage = 0) {
+      const modal = document.getElementById("latestPaperViewerModal");
+      const paper = normalizeLatestPaperMeta(paperId, latestPapersMap[paperId]);
+      if (!modal || !paper) return;
+
+      bindLatestViewerKeyboardShortcuts();
+      currentLatestViewerPaperId = paper.id;
+      currentLatestViewerPageIndex = Math.max(0, Number(initialPage || 0));
+      currentLatestViewerZoomed = false;
+      currentLatestViewerImages = [];
+      isLatestViewerLoadingImages = true;
+      latestViewerErrorMsg = null;
+
+      modal.classList.remove("hidden");
+      document.body.classList.add("overflow-hidden");
+      renderLatestPaperViewerUI(paper);
+
+      try {
+        const imgs = await loadLatestPaperImages(paper, false);
+        if (currentLatestViewerPaperId !== paper.id) return;
+        currentLatestViewerImages = imgs;
+        if (currentLatestViewerPageIndex >= imgs.length) {
+          currentLatestViewerPageIndex = Math.max(0, imgs.length - 1);
+        }
+        if (imgs.length === 0) {
+          latestViewerErrorMsg = (typeof navigator !== "undefined" && navigator.onLine === false)
+            ? "You're offline and these photos aren't cached yet."
+            : "Photos could not be found in Firebase.";
+        }
+      } catch (err) {
+        if (currentLatestViewerPaperId !== paper.id) return;
+        latestViewerErrorMsg = (err && err.message) ? err.message : "Failed to load paper photos.";
+      } finally {
+        if (currentLatestViewerPaperId === paper.id) {
+          isLatestViewerLoadingImages = false;
+          const freshPaper = normalizeLatestPaperMeta(paper.id, latestPapersMap[paper.id]) || paper;
+          renderLatestPaperViewerUI(freshPaper);
+        }
+      }
+    }
+
+    async function refreshOpenLatestPaperViewerIfNeeded() {
+      if (!currentLatestViewerPaperId) return;
+      const paper = normalizeLatestPaperMeta(currentLatestViewerPaperId, latestPapersMap[currentLatestViewerPaperId]);
+      if (!paper) return;
+      const cached = latestPaperImagesCache.get(paper.id);
+      if (cached && cached.updatedAt === paper.updatedAt && Array.isArray(cached.images)) {
+        currentLatestViewerImages = cached.images;
+        if (currentLatestViewerPageIndex >= currentLatestViewerImages.length) {
+          currentLatestViewerPageIndex = Math.max(0, currentLatestViewerImages.length - 1);
+        }
+        renderLatestPaperViewerUI(paper);
+        return;
+      }
+      isLatestViewerLoadingImages = true;
+      renderLatestPaperViewerUI(paper);
+      try {
+        const imgs = await loadLatestPaperImages(paper, true);
+        if (currentLatestViewerPaperId === paper.id) {
+          currentLatestViewerImages = imgs;
+          isLatestViewerLoadingImages = false;
+          renderLatestPaperViewerUI(paper);
+        }
+      } catch (e) {
+        isLatestViewerLoadingImages = false;
+        renderLatestPaperViewerUI(paper);
+      }
+    }
+
+    function renderLatestPaperViewerUI(paperArg) {
+      const paper = paperArg || (currentLatestViewerPaperId ? normalizeLatestPaperMeta(currentLatestViewerPaperId, latestPapersMap[currentLatestViewerPaperId]) : null);
+      if (!paper) return;
+
+      const codeEl = document.getElementById("latestViewerCodeBadge");
+      const examEl = document.getElementById("latestViewerExamBadge");
+      const pageCounterEl = document.getElementById("latestViewerPageCounter");
+      const titleEl = document.getElementById("latestViewerTitle");
+      const metaEl = document.getElementById("latestViewerMetaText");
+      const toolbarEl = document.getElementById("latestViewerToolbar");
+      const singleBtn = document.getElementById("latestViewerModeSingleBtn");
+      const stackBtn = document.getElementById("latestViewerModeStackBtn");
+      const singleCtrls = document.getElementById("latestViewerSingleControls");
+      const zoomLabel = document.getElementById("latestViewerZoomLabel");
+      const prevBtn = document.getElementById("latestViewerPrevBtn");
+      const nextBtn = document.getElementById("latestViewerNextBtn");
+      const bodyEl = document.getElementById("latestViewerBody");
+      const stripEl = document.getElementById("latestViewerThumbStrip");
+      const removePageBtn = document.getElementById("latestViewerRemovePageBtn");
+      const deleteBtn = document.getElementById("latestViewerDeleteBtn");
+      const openBtn = document.getElementById("latestViewerOpenTabBtn");
+      const downloadBtn = document.getElementById("latestViewerDownloadBtn");
+      const downloadLabel = document.getElementById("latestViewerDownloadLabel");
+
+      const totalPages = currentLatestViewerImages.length || paper.imageCount || 1;
+      const clampedIdx = Math.max(0, Math.min(totalPages - 1, currentLatestViewerPageIndex));
+      currentLatestViewerPageIndex = clampedIdx;
+
+      if (codeEl) codeEl.textContent = paper.subjectCode;
+      if (examEl) {
+        examEl.textContent = paper.examType;
+        examEl.className = `text-[10px] font-bold px-2 py-0.5 rounded-full ${getPaperTypeStyle(paper.examType)}`;
+      }
+      if (pageCounterEl) {
+        pageCounterEl.textContent = (currentLatestViewerLayout === "stack")
+          ? `${totalPages} ${totalPages === 1 ? "Page" : "Pages"}`
+          : `Page ${clampedIdx + 1} / ${totalPages}`;
+      }
+      if (titleEl) titleEl.textContent = paper.subjectName || paper.subjectCode;
+      if (metaEl) {
+        const parts = [];
+        if (paper.examDate) parts.push(formatPaperDate(paper.examDate));
+        if (paper.slotNote) parts.push(paper.slotNote);
+        if (paper.uploadedBy) parts.push(`By ${paper.uploadedBy}`);
+        metaEl.textContent = parts.join(" • ");
+      }
+
+      const hasImages = currentLatestViewerImages.length > 0 && !isLatestViewerLoadingImages && !latestViewerErrorMsg;
+      if (toolbarEl) {
+        if (hasImages) toolbarEl.classList.remove("hidden");
+        else toolbarEl.classList.add("hidden");
+      }
+      if (singleBtn && stackBtn) {
+        const activeCls = "px-2.5 py-1 rounded-lg text-[10.5px] font-bold transition cursor-pointer bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs";
+        const idleCls = "px-2.5 py-1 rounded-lg text-[10.5px] font-bold transition cursor-pointer text-slate-500 dark:text-slate-400";
+        singleBtn.className = (currentLatestViewerLayout === "single") ? activeCls : idleCls;
+        stackBtn.className = (currentLatestViewerLayout === "stack") ? activeCls : idleCls;
+      }
+      if (singleCtrls) {
+        if (currentLatestViewerLayout === "single") singleCtrls.classList.remove("hidden");
+        else singleCtrls.classList.add("hidden");
+      }
+      if (zoomLabel) zoomLabel.textContent = currentLatestViewerZoomed ? "Fit" : "Zoom";
+      if (prevBtn) {
+        prevBtn.disabled = (clampedIdx <= 0);
+        prevBtn.classList.toggle("opacity-40", clampedIdx <= 0);
+      }
+      if (nextBtn) {
+        nextBtn.disabled = (clampedIdx >= totalPages - 1);
+        nextBtn.classList.toggle("opacity-40", clampedIdx >= totalPages - 1);
+      }
+
+      if (bodyEl) {
+        if (isLatestViewerLoadingImages) {
+          bodyEl.innerHTML = `
+            <div class="text-center p-8 space-y-2.5">
+              <i class="fa-solid fa-spinner fa-spin text-2xl text-brandBlue"></i>
+              <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">Loading ${paper.imageCount} paper photo${paper.imageCount === 1 ? "" : "s"}...</p>
+            </div>
+          `;
+        } else if (latestViewerErrorMsg) {
+          bodyEl.innerHTML = `
+            <div class="text-center p-6 space-y-2.5">
+              <div class="w-10 h-10 rounded-full bg-rose-50 dark:bg-rose-950/60 text-rose-600 flex items-center justify-center mx-auto">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+              </div>
+              <p class="text-xs font-bold text-slate-800 dark:text-slate-100">${escapeWeeklyHtml(latestViewerErrorMsg)}</p>
+            </div>
+          `;
+        } else if (currentLatestViewerLayout === "stack") {
+          bodyEl.className = "flex-1 overflow-auto bg-slate-100 dark:bg-slate-950 p-3 space-y-3";
+          bodyEl.innerHTML = currentLatestViewerImages.map((img, idx) => `
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-2 border border-slate-200 dark:border-slate-800 shadow-xs space-y-1.5 mx-auto" style="max-width: 780px;">
+              <div class="flex items-center justify-between px-1">
+                <span class="text-[10px] font-bold text-slate-500 dark:text-slate-400">Page ${idx + 1} of ${currentLatestViewerImages.length}</span>
+                <button type="button" onclick="jumpLatestViewerPage(${idx}, true)" class="text-[10px] font-bold text-brandBlue hover:underline cursor-pointer">
+                  Focus Page
+                </button>
+              </div>
+              <img src="${sanitizeLatestPaperDataUrl(img.dataUrl)}" alt="${escapeWeeklyHtml(paper.subjectCode)} Page ${idx + 1}"
+                class="rounded-xl mx-auto w-full" style="object-fit: contain;" />
+            </div>
+          `).join("");
+        } else {
+          const activeImg = currentLatestViewerImages[clampedIdx];
+          bodyEl.className = currentLatestViewerZoomed
+            ? "flex-1 overflow-auto bg-slate-100 dark:bg-slate-950 p-3"
+            : "flex-1 overflow-auto bg-slate-100 dark:bg-slate-950 p-3 flex items-center justify-center";
+          bodyEl.innerHTML = `
+            <img src="${sanitizeLatestPaperDataUrl(activeImg.dataUrl)}"
+              onclick="toggleLatestViewerZoom()"
+              alt="${escapeWeeklyHtml(paper.subjectCode)} ${escapeWeeklyHtml(paper.examType)} Page ${clampedIdx + 1}"
+              class="rounded-xl shadow-sm mx-auto transition"
+              style="${currentLatestViewerZoomed ? "width: 170%; max-width: none; cursor: zoom-out;" : "max-height: 58vh; max-width: 100%; object-fit: contain; cursor: zoom-in;"}" />
+          `;
+        }
+      }
+
+      if (stripEl) {
+        if (hasImages && currentLatestViewerImages.length > 1) {
+          stripEl.classList.remove("hidden");
+          stripEl.innerHTML = currentLatestViewerImages.map((img, idx) => {
+            const active = (idx === clampedIdx && currentLatestViewerLayout === "single");
+            return `
+              <button type="button" onclick="jumpLatestViewerPage(${idx}, true)"
+                class="relative rounded-xl overflow-hidden shrink-0 border-2 transition cursor-pointer ${active ? "border-brandBlue shadow-sm" : "border-slate-200 dark:border-slate-700 opacity-75 hover:opacity-100"}"
+                style="width: 54px; height: 64px;">
+                <img src="${sanitizeLatestPaperDataUrl(img.dataUrl)}" alt="Thumb ${idx + 1}" class="w-full h-full object-cover" />
+                <span class="absolute bottom-0 inset-x-0 bg-slate-900/75 text-white text-[9px] font-bold text-center">
+                  ${idx + 1}
+                </span>
+              </button>
+            `;
+          }).join("");
+        } else {
+          stripEl.innerHTML = "";
+          stripEl.classList.add("hidden");
+        }
+      }
+
+      const canModify = canCurrentUserModifyLatestPaper(paper);
+      if (deleteBtn) {
+        if (canModify) deleteBtn.classList.remove("hidden");
+        else deleteBtn.classList.add("hidden");
+      }
+      if (removePageBtn) {
+        if (canModify && hasImages && currentLatestViewerImages.length > 1 && currentLatestViewerLayout === "single") {
+          removePageBtn.classList.remove("hidden");
+        } else {
+          removePageBtn.classList.add("hidden");
+        }
+      }
+      if (openBtn) openBtn.disabled = !hasImages || currentLatestViewerLayout !== "single";
+      if (downloadBtn) downloadBtn.disabled = !hasImages;
+      if (downloadLabel) {
+        downloadLabel.textContent = (currentLatestViewerLayout === "stack" && totalPages > 1)
+          ? `Save All (${totalPages})`
+          : "Download";
+      }
+    }
+
+    function setLatestViewerLayout(layout) {
+      currentLatestViewerLayout = (layout === "stack") ? "stack" : "single";
+      currentLatestViewerZoomed = false;
+      renderLatestPaperViewerUI();
+    }
+
+    function toggleLatestViewerZoom() {
+      currentLatestViewerZoomed = !currentLatestViewerZoomed;
+      renderLatestPaperViewerUI();
+    }
+
+    function stepLatestViewerPage(delta) {
+      const next = currentLatestViewerPageIndex + delta;
+      if (next < 0 || next >= currentLatestViewerImages.length) return;
+      currentLatestViewerPageIndex = next;
+      currentLatestViewerZoomed = false;
+      renderLatestPaperViewerUI();
+    }
+
+    function jumpLatestViewerPage(idx, forceSingle = false) {
+      if (idx < 0 || idx >= currentLatestViewerImages.length) return;
+      currentLatestViewerPageIndex = idx;
+      if (forceSingle) currentLatestViewerLayout = "single";
+      currentLatestViewerZoomed = false;
+      renderLatestPaperViewerUI();
+    }
+
+    function openAddMorePagesForCurrentViewer() {
+      const paperId = currentLatestViewerPaperId;
+      if (!paperId) return;
+      closeLatestPaperViewer();
+      openLatestPaperUploadModal({ appendPaperId: paperId });
+    }
+
+    function dataUrlToBlob(dataUrl) {
+      const parts = String(dataUrl || "").split(",");
+      const mimeMatch = (parts[0] || "").match(/:(.*?);/);
+      const mime = mimeMatch ? mimeMatch[1] : "image/jpeg";
+      const binStr = atob(parts[1] || "");
+      const len = binStr.length;
+      const arr = new Uint8Array(len);
+      for (let i = 0; i < len; i++) arr[i] = binStr.charCodeAt(i);
+      return new Blob([arr], { type: mime });
+    }
+
+    function openCurrentLatestPhotoInNewTab() {
+      const img = currentLatestViewerImages[currentLatestViewerPageIndex];
+      if (!img || !img.dataUrl) return;
+      try {
+        const blob = dataUrlToBlob(img.dataUrl);
+        const blobUrl = URL.createObjectURL(blob);
+        activeLatestBlobUrls.push(blobUrl);
+        window.open(blobUrl, "_blank", "noopener,noreferrer");
+      } catch (e) {
+        if (typeof showReviewToast === "function") showReviewToast("Could not open photo in new tab.");
+      }
+    }
+
+    function triggerImageDataUrlDownload(dataUrl, fileName) {
+      try {
+        const blob = dataUrlToBlob(dataUrl);
+        const blobUrl = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = blobUrl;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => { try { URL.revokeObjectURL(blobUrl); } catch (e) { } }, 5000);
+      } catch (e) { }
+    }
+
+    function downloadCurrentLatestPhoto() {
+      const paper = currentLatestViewerPaperId ? normalizeLatestPaperMeta(currentLatestViewerPaperId, latestPapersMap[currentLatestViewerPaperId]) : null;
+      if (!paper || currentLatestViewerImages.length === 0) return;
+      const cleanExam = paper.examType.replace(/\s+/g, "");
+      if (currentLatestViewerLayout === "stack" && currentLatestViewerImages.length > 1) {
+        currentLatestViewerImages.forEach((img, idx) => {
+          setTimeout(() => {
+            triggerImageDataUrlDownload(img.dataUrl, `${paper.subjectCode}_${cleanExam}_Page${idx + 1}.jpg`);
+          }, idx * 250);
+        });
+        return;
+      }
+      const img = currentLatestViewerImages[currentLatestViewerPageIndex];
+      if (!img) return;
+      triggerImageDataUrlDownload(img.dataUrl, `${paper.subjectCode}_${cleanExam}_Page${currentLatestViewerPageIndex + 1}.jpg`);
+    }
+
+    async function removeCurrentPageFromLatestPaper() {
+      const paper = currentLatestViewerPaperId ? normalizeLatestPaperMeta(currentLatestViewerPaperId, latestPapersMap[currentLatestViewerPaperId]) : null;
+      if (!paper || !canCurrentUserModifyLatestPaper(paper)) return;
+      if (currentLatestViewerImages.length <= 1) return;
+
+      const pageNum = currentLatestViewerPageIndex + 1;
+      if (!confirm(`Remove Page ${pageNum} from ${paper.subjectCode} (${paper.examType})?`)) return;
+
+      const firestore = (typeof getDb === "function") ? getDb() : null;
+      if (!firestore) return;
+
+      try {
+        if (typeof ensureAnonymousAuth === "function") await ensureAnonymousAuth();
+        const nextImages = currentLatestViewerImages.filter((_, idx) => idx !== currentLatestViewerPageIndex);
+        const now = Date.now();
+        const oldChunkIds = [...paper.chunkDocIds];
+        const nextMeta = {
+          ...paper,
+          updatedAt: now,
+          imageCount: nextImages.length,
+          totalBytes: nextImages.reduce((s, im) => s + Number(im.byteSize || 0), 0)
+        };
+        const chunks = packLatestPaperImageChunks(paper.id, nextMeta, nextImages);
+        nextMeta.chunkDocIds = chunks.map(c => c.docId);
+
+        for (const chunk of chunks) {
+          await firestore.collection(LATEST_PAPERS_INDEX_DOC_PATH.collection).doc(chunk.docId).set(chunk.docData);
+        }
+        await firestore.collection(LATEST_PAPERS_INDEX_DOC_PATH.collection).doc(LATEST_PAPERS_INDEX_DOC_PATH.doc).set({
+          docType: "latest_papers_index",
+          lastUpdated: now,
+          papers: { [paper.id]: nextMeta }
+        }, { merge: true });
+
+        const nextChunkSet = new Set(nextMeta.chunkDocIds);
+        for (const oldChunkId of oldChunkIds) {
+          if (!nextChunkSet.has(oldChunkId)) {
+            await firestore.collection(LATEST_PAPERS_INDEX_DOC_PATH.collection).doc(oldChunkId).delete().catch(() => {});
+          }
+        }
+
+        latestPapersMap[paper.id] = nextMeta;
+        latestPaperImagesCache.set(paper.id, { updatedAt: nextMeta.updatedAt, images: nextImages });
+        saveLatestPapersToCache();
+
+        currentLatestViewerImages = nextImages;
+        if (currentLatestViewerPageIndex >= nextImages.length) {
+          currentLatestViewerPageIndex = Math.max(0, nextImages.length - 1);
+        }
+        renderLatestPaperViewerUI(nextMeta);
+        renderPapersUI();
+        if (typeof showReviewToast === "function") showReviewToast(`Removed Page ${pageNum}.`);
+      } catch (err) {
+        alert("Failed to remove page: " + (err && err.message ? err.message : err));
+      }
+    }
+
+    async function deleteLatestPaperById(paperId) {
+      const paper = normalizeLatestPaperMeta(paperId, latestPapersMap[paperId]);
+      if (!paper || !canCurrentUserModifyLatestPaper(paper)) return;
+
+      if (!confirm(`Delete ${paper.subjectCode} (${paper.examType}, ${paper.imageCount} photo${paper.imageCount === 1 ? "" : "s"}) from Latest Papers?`)) return;
+
+      const firestore = (typeof getDb === "function") ? getDb() : null;
+      if (!firestore) return;
+
+      try {
+        if (typeof ensureAnonymousAuth === "function") await ensureAnonymousAuth();
+        const now = Date.now();
+        const docRef = firestore.collection(LATEST_PAPERS_INDEX_DOC_PATH.collection).doc(LATEST_PAPERS_INDEX_DOC_PATH.doc);
+        const fv = (typeof firebase !== "undefined" && firebase.firestore && firebase.firestore.FieldValue)
+          ? firebase.firestore.FieldValue
+          : null;
+
+        if (fv && fv.delete && typeof docRef.update === "function") {
+          await docRef.update({
+            [`papers.${paper.id}`]: fv.delete(),
+            lastUpdated: now
+          });
+        } else {
+          const nextPapers = { ...latestPapersMap };
+          delete nextPapers[paper.id];
+          await docRef.set({
+            docType: "latest_papers_index",
+            lastUpdated: now,
+            papers: nextPapers
+          });
+        }
+
+        for (const chunkId of (paper.chunkDocIds || [])) {
+          await firestore.collection(LATEST_PAPERS_INDEX_DOC_PATH.collection).doc(chunkId).delete().catch(() => {});
+        }
+
+        delete latestPapersMap[paper.id];
+        latestPaperImagesCache.delete(paper.id);
+        saveLatestPapersToCache();
+
+        if (currentLatestViewerPaperId === paper.id) {
+          closeLatestPaperViewer();
+        }
+        renderPapersUI();
+        if (typeof showReviewToast === "function") {
+          showReviewToast(`Deleted ${paper.subjectCode} (${paper.examType}) from Latest Papers.`);
+        }
+      } catch (err) {
+        alert("Failed to delete paper: " + (err && err.message ? err.message : err));
+      }
+    }
+
+    async function deleteCurrentLatestPaper() {
+      if (!currentLatestViewerPaperId) return;
+      await deleteLatestPaperById(currentLatestViewerPaperId);
+    }
+
+    function closeLatestPaperViewer() {
+      const modal = document.getElementById("latestPaperViewerModal");
+      if (!modal) return;
+      modal.classList.add("hidden");
+      currentLatestViewerPaperId = null;
+      currentLatestViewerImages = [];
+      currentLatestViewerZoomed = false;
+      isLatestViewerLoadingImages = false;
+      latestViewerErrorMsg = null;
+
+      while (activeLatestBlobUrls.length > 0) {
+        const u = activeLatestBlobUrls.pop();
+        try { URL.revokeObjectURL(u); } catch (e) { }
+      }
+
+      const bodyEl = document.getElementById("latestViewerBody");
+      if (bodyEl) bodyEl.innerHTML = "";
+      const stripEl = document.getElementById("latestViewerThumbStrip");
+      if (stripEl) { stripEl.innerHTML = ""; stripEl.classList.add("hidden"); }
+
+      const uploadLatestModal = document.getElementById("uploadLatestPaperModal");
+      const previewModal = document.getElementById("paperPreviewModal");
+      if ((!uploadLatestModal || uploadLatestModal.classList.contains("hidden")) && (!previewModal || previewModal.classList.contains("hidden"))) {
+        document.body.classList.remove("overflow-hidden");
+      }
+    }
+
+    function handleLatestPaperViewerBackdropClick(event) {
+      if (event && event.target && event.target.id === "latestPaperViewerModal") {
+        closeLatestPaperViewer();
+      }
+    }
+
 
     function updateThemeToggleIcon() {
       const isDark = document.documentElement.classList.contains("dark");
@@ -19655,6 +22111,9 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
       }
       if (typeof fetchPapersModeration === "function" && activeTab === "papers") {
         fetchPapersModeration();
+      }
+      if (typeof initLatestPapers === "function" && activeTab === "papers" && papersViewMode === "latest") {
+        initLatestPapers();
       }
     }
 
@@ -21682,6 +24141,7 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
           renderTeacherFinder();
         } else if (activeTab === "papers") {
           initPapersTab();
+          if (papersViewMode === "latest") initLatestPapers();
         }
       } else {
         if (activeTab === "mess") renderMessMenuUI();
