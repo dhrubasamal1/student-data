@@ -1087,15 +1087,11 @@
             class="py-2 px-2 sm:px-3 rounded-xl text-[11px] sm:text-xs font-bold transition flex items-center justify-center gap-1.5 min-w-0 bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm cursor-pointer">
             <i class="fa-solid fa-images text-[10px] sm:text-[11px] shrink-0 text-brandBlue dark:text-blue-400"></i>
             <span class="truncate">Latest Papers</span>
-            <span id="papersModeLatestBadge"
-              class="hidden px-1.5 py-0.5 rounded-md text-[9px] font-black shrink-0 bg-blue-100 dark:bg-blue-950/70 text-brandBlue dark:text-blue-300">0</span>
           </button>
           <button type="button" id="papersModeHistoricalBtn" onclick="setPapersViewMode('historical')"
             class="py-2 px-2 sm:px-3 rounded-xl text-[11px] sm:text-xs font-bold transition flex items-center justify-center gap-1.5 min-w-0 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer">
             <i class="fa-solid fa-clock-rotate-left text-[10px] sm:text-[11px] shrink-0"></i>
             <span class="truncate">Historical Papers</span>
-            <span id="papersModeHistoricalBadge"
-              class="hidden px-1.5 py-0.5 rounded-md text-[9px] font-black shrink-0 bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-300">0</span>
           </button>
         </div>
 
@@ -18284,8 +18280,6 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
     function renderPapersModeBar() {
       const latestBtn = document.getElementById("papersModeLatestBtn");
       const historicalBtn = document.getElementById("papersModeHistoricalBtn");
-      const latestBadge = document.getElementById("papersModeLatestBadge");
-      const historicalBadge = document.getElementById("papersModeHistoricalBadge");
       const uploadBtn = document.getElementById("papersUploadBtn");
       const uploadBtnText = document.getElementById("papersUploadBtnText");
       const refreshBtn = document.getElementById("papersRefreshBtn");
@@ -18303,26 +18297,6 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
           : "py-2 px-2 sm:px-3 rounded-xl text-[11px] sm:text-xs font-bold transition flex items-center justify-center gap-1.5 min-w-0 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer";
       }
 
-      const latestList = getLatestPapersList();
-      if (latestBadge) {
-        if (latestList.length > 0) {
-          latestBadge.textContent = String(latestList.length);
-          latestBadge.classList.remove("hidden");
-        } else {
-          latestBadge.classList.add("hidden");
-        }
-      }
-
-      const historicalList = getVisiblePapersCatalog();
-      if (historicalBadge) {
-        if (historicalList.length > 0) {
-          historicalBadge.textContent = String(historicalList.length);
-          historicalBadge.classList.remove("hidden");
-        } else {
-          historicalBadge.classList.add("hidden");
-        }
-      }
-
       if (uploadBtn) {
         if (isLatest) {
           uploadBtn.classList.remove("hidden");
@@ -18332,7 +18306,7 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
         }
       }
       if (uploadBtnText) {
-        uploadBtnText.textContent = "Upload Photos";
+        uploadBtnText.textContent = "Upload";
       }
       if (refreshBtn) {
         refreshBtn.title = isLatest
@@ -19686,35 +19660,6 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
       return false;
     }
 
-    function buildLatestPaperQuickUploadSubjectRowHtml(sub) {
-      const safeCodeJs = escapeWeeklyHtml(sub.code).replace(/'/g, "\\'");
-      const safeNameJs = escapeWeeklyHtml(sub.name).replace(/'/g, "\\'");
-      return `
-        <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80">
-          <div class="min-w-0">
-            <div class="flex items-center gap-1.5">
-              <span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 shrink-0">
-                ${escapeWeeklyHtml(sub.code)}
-              </span>
-              ${sub.isMyCourse ? `<span class="text-[9px] font-bold text-emerald-600 dark:text-emerald-400">Your Course</span>` : ""}
-            </div>
-            <p class="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate mt-0.5">
-              ${escapeWeeklyHtml(sub.name)}
-            </p>
-          </div>
-          <div class="flex items-center gap-1 shrink-0">
-            ${LATEST_PAPER_EXAMS.map(ex => `
-              <button type="button" onclick="openLatestPaperUploadModal({ subjectCode: '${safeCodeJs}', subjectName: '${safeNameJs}', examType: '${ex}' })"
-                class="px-2 py-1 rounded-lg bg-white dark:bg-slate-900 hover:bg-blue-50 dark:hover:bg-blue-950/60 border border-slate-200 dark:border-slate-700 hover:border-brandBlue text-[10px] font-bold text-brandBlue dark:text-blue-400 transition active:scale-95 cursor-pointer"
-                title="Upload ${ex} photos for ${escapeWeeklyHtml(sub.code)}">
-                +${ex}
-              </button>
-            `).join("")}
-          </div>
-        </div>
-      `;
-    }
-
     function renderLatestPapersList() {
       const container = document.getElementById("papersListContainer");
       if (!container) return;
@@ -19738,13 +19683,13 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
         if (latestPapersExamFilter !== "all" && p.examType !== latestPapersExamFilter) return false;
         if (q) {
           const fmtDate = formatPaperDate(p.examDate);
-          const hay = `${p.subjectCode} ${p.subjectName} ${p.examType} ${p.slotNote} ${p.uploadedBy} ${p.examDate} ${fmtDate}`.toLowerCase();
+          const hay = `${p.subjectCode} ${p.subjectName} ${p.examType} ${p.slotNote} ${p.examDate} ${fmtDate}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
       });
 
-      // Group filtered papers subject-wise (and exam-wise within each subject)
+      // Group filtered papers subject-wise and exam-wise (CAT 1, CAT 2, TEE)
       const subjectMap = new Map();
       filtered.forEach(p => {
         const code = p.subjectCode || "OTHER";
@@ -19754,7 +19699,6 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
             name: p.subjectName || code,
             isMyCourse: myCourseCodes.has(code),
             exams: { "CAT 1": [], "CAT 2": [], "TEE": [] },
-            totalPapers: 0,
             totalPhotos: 0
           });
         }
@@ -19763,7 +19707,6 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
         if (grp.exams[p.examType]) {
           grp.exams[p.examType].push(p);
         }
-        grp.totalPapers += 1;
         grp.totalPhotos += Number(p.imageCount || 0);
       });
 
@@ -19772,225 +19715,116 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
         return a.code.localeCompare(b.code);
       });
 
-      const renderedSubjectCodes = new Set(groups.map(g => g.code));
-      const knownSubjects = getLatestPaperSubjectsCatalog();
-      const missingMySubjects = knownSubjects.filter(sub => {
-        if (!sub.isMyCourse || renderedSubjectCodes.has(sub.code)) return false;
-        if (q) {
-          const hay = `${sub.code} ${sub.name}`.toLowerCase();
-          if (!hay.includes(q)) return false;
-        }
-        return true;
-      });
-
-      let html = "";
-
       if (groups.length === 0) {
         const hasAnyUploaded = allLatest.length > 0;
-        const matchedCatalogSubjects = q
-          ? knownSubjects.filter(sub => `${sub.code} ${sub.name}`.toLowerCase().includes(q) && (!latestPapersOnlyMyCourses || sub.isMyCourse)).slice(0, 5)
-          : [];
-
-        html += `
-          <div class="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-6 text-center space-y-3 shadow-xs">
+        container.innerHTML = `
+          <div class="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-7 text-center space-y-3 shadow-xs">
             <div class="w-12 h-12 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-brandBlue dark:text-blue-400 flex items-center justify-center text-xl mx-auto">
               <i class="fa-solid fa-images"></i>
             </div>
             <div class="space-y-1">
               <h4 class="text-sm font-bold text-slate-900 dark:text-slate-100">
-                ${hasAnyUploaded ? "No matching latest papers" : "No Latest Paper Photos Yet"}
+                ${hasAnyUploaded ? "No matching papers found" : "No Latest Question Papers Yet"}
               </h4>
               <p class="text-xs text-slate-500 dark:text-slate-400 max-w-xs mx-auto">
                 ${hasAnyUploaded
-                  ? "Try clearing search, switching exam filter (CAT 1 / CAT 2 / TEE), or uploading photos for this subject."
-                  : "Upload multiple photos of your CAT 1, CAT 2, or TEE papers here to share subject-wise in Firebase."}
+                  ? "Try clearing your search or switching the exam filter."
+                  : "Upload or click photos of CAT 1, CAT 2, or TEE papers using the Upload button above."}
               </p>
             </div>
-            <div class="flex items-center justify-center gap-2 flex-wrap pt-1">
-              <button type="button" onclick="openLatestPaperUploadModal(${latestPapersExamFilter !== "all" ? `{ examType: '${latestPapersExamFilter}' }` : ""})"
-                class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brandBlue hover:bg-brandBlueHover text-white text-xs font-bold transition shadow-xs active:scale-95 cursor-pointer">
-                <i class="fa-solid fa-cloud-arrow-up text-[11px]"></i>
-                <span>Upload Paper Photos</span>
+            ${latestPapersSearchQuery ? `
+              <button type="button" onclick="clearPapersSearch()"
+                class="px-3.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold text-brandBlue hover:underline cursor-pointer">
+                Clear Search
               </button>
-              ${latestPapersSearchQuery ? `
-                <button type="button" onclick="clearPapersSearch()"
-                  class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-200 transition cursor-pointer">
-                  Clear Search
-                </button>
-              ` : ""}
-              ${!hasAnyUploaded ? `
-                <button type="button" onclick="setPapersViewMode('historical')"
-                  class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-200 transition cursor-pointer">
-                  <i class="fa-solid fa-clock-rotate-left text-[10px] mr-1"></i>View Historical
-                </button>
-              ` : ""}
-            </div>
+            ` : ""}
           </div>
         `;
+        return;
+      }
 
-        if (matchedCatalogSubjects.length > 0 && missingMySubjects.length === 0) {
-          html += `
-            <div class="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-3.5 shadow-xs space-y-2.5">
-              <div class="flex items-center justify-between gap-2">
-                <h3 class="text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
-                  <i class="fa-solid fa-plus-circle text-brandBlue text-[11px]"></i>
-                  <span>Quick Upload for Matching Subjects</span>
-                </h3>
-              </div>
-              <div class="space-y-2">
-                ${matchedCatalogSubjects.map(buildLatestPaperQuickUploadSubjectRowHtml).join("")}
-              </div>
-            </div>
-          `;
-        }
-      } else {
-        const examsToRender = (latestPapersExamFilter !== "all")
-          ? [latestPapersExamFilter]
-          : LATEST_PAPER_EXAMS;
+      const examsToRender = (latestPapersExamFilter !== "all")
+        ? [latestPapersExamFilter]
+        : LATEST_PAPER_EXAMS;
 
-        html += groups.map(group => {
-          const safeCodeJs = escapeWeeklyHtml(group.code).replace(/'/g, "\\'");
-          const safeNameJs = escapeWeeklyHtml(group.name).replace(/'/g, "\\'");
+      container.innerHTML = groups.map(group => {
+        const rowsHtml = [];
+        examsToRender.forEach(examName => {
+          const entries = group.exams[examName] || [];
+          const typeClass = getPaperTypeStyle(examName);
+          entries.forEach(p => {
+            const safePaperIdJs = escapeWeeklyHtml(p.id).replace(/'/g, "\\'");
+            const dateLabel = formatPaperDate(p.examDate) || formatPaperDate(new Date(p.uploadedAt).toISOString().slice(0, 10));
+            const subtitleParts = [];
+            if (dateLabel) subtitleParts.push(dateLabel);
+            if (p.slotNote) subtitleParts.push(p.slotNote);
+            const canDelete = canCurrentUserModifyLatestPaper(p);
 
-          const examsHtml = examsToRender.map(examName => {
-            const entries = group.exams[examName] || [];
-            const typeClass = getPaperTypeStyle(examName);
-
-            if (entries.length === 0) {
-              return `
-                <div class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl border border-dashed border-slate-200 dark:border-slate-700/80 bg-slate-50/60 dark:bg-slate-800/30">
-                  <div class="flex items-center gap-2 min-w-0">
-                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-md ${typeClass} shrink-0">
-                      ${escapeWeeklyHtml(examName)}
-                    </span>
-                    <span class="text-[11px] text-slate-400 dark:text-slate-500 truncate">No photos uploaded yet</span>
-                  </div>
-                  <button type="button" onclick="openLatestPaperUploadModal({ subjectCode: '${safeCodeJs}', subjectName: '${safeNameJs}', examType: '${examName}' })"
-                    class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-brandBlue text-[10px] font-bold text-brandBlue dark:text-blue-400 transition shrink-0 cursor-pointer">
-                    <i class="fa-solid fa-plus text-[9px]"></i>
-                    <span>Add</span>
-                  </button>
-                </div>
-              `;
-            }
-
-            return `
-              <div class="space-y-1.5">
-                ${entries.map(p => {
-                  const safePaperIdJs = escapeWeeklyHtml(p.id).replace(/'/g, "\\'");
-                  const dateLabel = formatPaperDate(p.examDate) || formatPaperDate(new Date(p.uploadedAt).toISOString().slice(0, 10));
-                  const canDelete = canCurrentUserModifyLatestPaper(p);
-                  return `
-                    <div class="flex items-center justify-between gap-2.5 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80">
-                      <div class="flex items-center gap-2.5 min-w-0">
-                        <div class="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-brandBlue dark:text-blue-400 flex items-center justify-center shrink-0">
-                          <i class="fa-solid fa-images text-xs"></i>
-                        </div>
-                        <div class="min-w-0">
-                          <div class="flex items-center gap-1.5 flex-wrap">
-                            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md ${typeClass}">
-                              ${escapeWeeklyHtml(p.examType)}
-                            </span>
-                            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200">
-                              ${p.imageCount} ${p.imageCount === 1 ? "Photo" : "Photos"}
-                            </span>
-                            ${p.slotNote ? `
-                              <span class="text-[10px] font-semibold text-slate-500 dark:text-slate-400 truncate">
-                                • ${escapeWeeklyHtml(p.slotNote)}
-                              </span>
-                            ` : ""}
-                          </div>
-                          <p class="text-[11px] font-semibold text-slate-600 dark:text-slate-300 truncate mt-0.5">
-                            ${escapeWeeklyHtml(dateLabel)} • By ${escapeWeeklyHtml(p.uploadedBy || "Student")}
-                          </p>
-                        </div>
-                      </div>
-                      <div class="flex items-center gap-1.5 shrink-0">
-                        <button type="button" onclick="openLatestPaperUploadModal({ appendPaperId: '${safePaperIdJs}' })"
-                          title="Add more photos to this paper"
-                          class="w-7 h-7 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-brandBlue text-brandBlue dark:text-blue-400 flex items-center justify-center transition cursor-pointer active:scale-95">
-                          <i class="fa-solid fa-plus text-[10px]"></i>
-                        </button>
-                        ${canDelete ? `
-                          <button type="button" onclick="deleteLatestPaperById('${safePaperIdJs}')"
-                            title="Delete this paper"
-                            class="w-7 h-7 rounded-lg bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 hover:bg-rose-100 flex items-center justify-center transition cursor-pointer active:scale-95">
-                            <i class="fa-solid fa-trash text-[10px]"></i>
-                          </button>
-                        ` : ""}
-                        <button type="button" onclick="openLatestPaperViewer('${safePaperIdJs}')"
-                          class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-brandBlue hover:bg-brandBlueHover text-white text-[11px] font-bold transition shadow-2xs cursor-pointer active:scale-95">
-                          <i class="fa-solid fa-eye text-[10px]"></i>
-                          <span>View</span>
-                        </button>
-                      </div>
+            rowsHtml.push(`
+              <div class="flex items-center justify-between gap-2.5 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <span class="text-[10px] font-bold px-2 py-1 rounded-lg ${typeClass} shrink-0">
+                    ${escapeWeeklyHtml(p.examType)}
+                  </span>
+                  <div class="min-w-0">
+                    <div class="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">
+                      ${p.imageCount} ${p.imageCount === 1 ? "Photo" : "Photos"}
                     </div>
-                  `;
-                }).join("")}
-              </div>
-            `;
-          }).join("");
-
-          return `
-            <div class="bg-white dark:bg-slate-900 border ${group.isMyCourse ? "border-emerald-300 dark:border-emerald-800/80" : "border-slate-200/90 dark:border-slate-800"} rounded-2xl p-3.5 shadow-xs space-y-2.5">
-              <div class="flex items-start justify-between gap-2">
-                <div class="min-w-0">
-                  <div class="flex items-center gap-1.5 flex-wrap">
-                    <span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100">
-                      ${escapeWeeklyHtml(group.code)}
-                    </span>
-                    ${group.isMyCourse ? `
-                      <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 inline-flex items-center gap-1">
-                        <i class="fa-solid fa-check text-[9px]"></i> Your Course
-                      </span>
+                    ${subtitleParts.length > 0 ? `
+                      <p class="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                        ${escapeWeeklyHtml(subtitleParts.join(" • "))}
+                      </p>
                     ` : ""}
                   </div>
-                  <h3 class="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 mt-1 leading-snug">
-                    ${escapeWeeklyHtml(group.name)}
-                  </h3>
                 </div>
-                <div class="flex items-center gap-1.5 shrink-0 pt-0.5">
-                  <span class="text-[10px] font-mono font-bold text-slate-400 dark:text-slate-500">
-                    ${group.totalPhotos} ${group.totalPhotos === 1 ? "photo" : "photos"}
-                  </span>
-                  <button type="button" onclick="openLatestPaperUploadModal({ subjectCode: '${safeCodeJs}', subjectName: '${safeNameJs}' })"
-                    title="Upload photos for ${escapeWeeklyHtml(group.code)}"
-                    class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 text-brandBlue dark:text-blue-400 border border-blue-200 dark:border-blue-800 text-[10px] font-bold transition cursor-pointer">
-                    <i class="fa-solid fa-cloud-arrow-up text-[9px]"></i>
-                    <span>Add</span>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  ${canDelete ? `
+                    <button type="button" onclick="deleteLatestPaperById('${safePaperIdJs}')"
+                      title="Delete paper"
+                      aria-label="Delete paper"
+                      class="w-7 h-7 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/60 flex items-center justify-center transition cursor-pointer active:scale-95">
+                      <i class="fa-solid fa-trash text-[10px]"></i>
+                    </button>
+                  ` : ""}
+                  <button type="button" onclick="openLatestPaperViewer('${safePaperIdJs}')"
+                    class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-brandBlue hover:bg-brandBlueHover text-white text-[11px] font-bold transition shadow-2xs cursor-pointer active:scale-95">
+                    <i class="fa-solid fa-eye text-[10px]"></i>
+                    <span>View</span>
                   </button>
                 </div>
               </div>
-              <div class="space-y-2">
-                ${examsHtml}
-              </div>
-            </div>
-          `;
-        }).join("");
-      }
+            `);
+          });
+        });
 
-      if (missingMySubjects.length > 0 && latestPapersExamFilter === "all") {
-        html += `
-          <div class="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-3.5 shadow-xs space-y-2.5">
-            <div class="flex items-center justify-between gap-2">
+        return `
+          <div class="bg-white dark:bg-slate-900 border ${group.isMyCourse ? "border-emerald-300 dark:border-emerald-800/80" : "border-slate-200/90 dark:border-slate-800"} rounded-2xl p-3.5 shadow-xs space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
-                <h3 class="text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
-                  <i class="fa-solid fa-graduation-cap text-emerald-600 text-[11px]"></i>
-                  <span>Your Subjects — Quick Upload</span>
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100">
+                    ${escapeWeeklyHtml(group.code)}
+                  </span>
+                  ${group.isMyCourse ? `
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 inline-flex items-center gap-1">
+                      <i class="fa-solid fa-check text-[9px]"></i> Your Course
+                    </span>
+                  ` : ""}
+                </div>
+                <h3 class="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 mt-1 leading-snug">
+                  ${escapeWeeklyHtml(group.name)}
                 </h3>
-                <p class="text-[10.5px] text-slate-400 dark:text-slate-500">
-                  Tap CAT 1, CAT 2, or TEE to upload paper photos directly for a subject.
-                </p>
               </div>
+              <span class="text-[10px] font-mono font-bold text-slate-400 dark:text-slate-500 shrink-0 pt-0.5">
+                ${group.totalPhotos} ${group.totalPhotos === 1 ? "photo" : "photos"}
+              </span>
             </div>
             <div class="space-y-2">
-              ${missingMySubjects.map(buildLatestPaperQuickUploadSubjectRowHtml).join("")}
+              ${rowsHtml.join("")}
             </div>
           </div>
         `;
-      }
-
-      container.innerHTML = html;
+      }).join("");
     }
 
     function setLatestUploadError(msg) {
@@ -21076,7 +20910,6 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
         const parts = [];
         if (paper.examDate) parts.push(formatPaperDate(paper.examDate));
         if (paper.slotNote) parts.push(paper.slotNote);
-        if (paper.uploadedBy) parts.push(`By ${paper.uploadedBy}`);
         metaEl.textContent = parts.join(" • ");
       }
 
