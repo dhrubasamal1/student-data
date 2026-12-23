@@ -1655,7 +1655,7 @@
           </div>
 
           <!-- ============================================== -->
-          <!-- COMMON INPUTS: NOTE & UPI ID                   -->
+          <!-- COMMON INPUT: NOTE                              -->
           <!-- ============================================== -->
           <!-- Note / Description -->
           <div>
@@ -1671,23 +1671,6 @@
               <button type="button" onclick="setQuickPayLaterNote('Auto / Cab')" class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900">🚖 Auto</button>
               <button type="button" onclick="setQuickPayLaterNote('Printout')" class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900">🖨️ Printout</button>
               <button type="button" onclick="setQuickPayLaterNote('Borrowed Cash')" class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900">💵 Cash</button>
-            </div>
-          </div>
-
-          <!-- Lender's UPI ID (for receiving direct Pay Now payments) -->
-          <div>
-            <div class="flex items-center justify-between mb-1">
-              <label id="payLaterUpiInputLabel" class="block text-[11px] font-bold text-slate-700 dark:text-slate-300">
-                Your UPI ID <span class="font-normal text-slate-400">(Optional)</span>
-              </label>
-              <span class="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold">Enables Pay Now button</span>
-            </div>
-            <div class="relative">
-              <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400 text-xs">
-                <i class="fa-solid fa-qrcode"></i>
-              </span>
-              <input type="text" id="payLaterUpiInput" placeholder="e.g. mobile@upi, name@okaxis, etc."
-                class="w-full pl-8 pr-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs font-medium focus:outline-none focus:border-emerald-500" />
             </div>
           </div>
 
@@ -1710,144 +1693,6 @@
             </div>
           </div>
         </form>
-      </div>
-    </div>
-
-    <!-- ===================================================================== -->
-    <!-- PAY NOW VIA UPI MODAL                                                 -->
-    <!-- ===================================================================== -->
-    <div id="payNowModal"
-      class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-end sm:items-center justify-center p-4 fluid-modal-backdrop">
-      <div
-        class="fluid-modal-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-sm w-full p-4 sm:p-5 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto no-scrollbar">
-        
-        <!-- Modal Header -->
-        <div class="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
-          <div class="flex items-center gap-2.5">
-            <div
-              class="w-8 h-8 rounded-xl bg-gradient-to-tr from-amber-500 to-emerald-600 text-white flex items-center justify-center text-xs font-bold shadow-xs">
-              <i class="fa-solid fa-wallet"></i>
-            </div>
-            <div>
-              <h3 class="text-sm font-bold text-slate-900 dark:text-white">Pay via UPI</h3>
-              <p class="text-[10px] text-slate-500 dark:text-slate-400">Copy UPI ID and pay in your UPI app</p>
-            </div>
-          </div>
-          <button onclick="closePayNowModal()" aria-label="Close Modal"
-            class="w-7 h-7 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
-            <i class="fa-solid fa-xmark text-xs"></i>
-          </button>
-        </div>
-
-        <div class="space-y-3.5">
-          <!-- Payment Mode Selection (Full Pay vs Custom Pay) -->
-          <div>
-            <div class="flex items-center justify-between mb-1.5">
-              <label class="block text-[11px] font-bold text-slate-700 dark:text-slate-300">
-                Amount to Pay
-              </label>
-              <span id="payNowTotalDueBadge" class="text-[10px] font-extrabold text-emerald-600 dark:text-emerald-400">Total Due: ₹0</span>
-            </div>
-            <div class="grid grid-cols-2 gap-2">
-              <button type="button" id="payNowFullOptionBtn" onclick="setPayNowMode('full')"
-                class="p-2.5 rounded-xl border text-left transition relative flex flex-col justify-between border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/30">
-                <div class="flex items-center justify-between">
-                  <span class="text-xs font-bold text-slate-900 dark:text-white">Full Pay</span>
-                  <i id="payNowFullCheckIcon" class="fa-solid fa-circle-check text-emerald-600 text-xs"></i>
-                </div>
-                <div id="payNowFullAmountDisplay" class="text-base font-black text-emerald-600 dark:text-emerald-400 mt-1">₹0</div>
-                <div class="text-[9px] text-slate-400">Full remaining balance</div>
-              </button>
-
-              <button type="button" id="payNowCustomOptionBtn" onclick="setPayNowMode('custom')"
-                class="p-2.5 rounded-xl border text-left transition relative flex flex-col justify-between border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800">
-                <div class="flex items-center justify-between">
-                  <span class="text-xs font-bold text-slate-900 dark:text-white">Custom Pay</span>
-                  <i id="payNowCustomCheckIcon" class="fa-regular fa-circle text-slate-300 text-xs"></i>
-                </div>
-                <div class="text-base font-black text-slate-700 dark:text-slate-300 mt-1">Partial</div>
-                <div class="text-[9px] text-slate-400">Pay a portion now</div>
-              </button>
-            </div>
-          </div>
-
-          <!-- Custom Amount Input (Hidden when Full Pay selected) -->
-          <div id="payNowCustomInputContainer" class="hidden space-y-1.5">
-            <label class="block text-[11px] font-bold text-slate-700 dark:text-slate-300">
-              Enter Custom Amount (₹)
-            </label>
-            <div class="relative">
-              <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none font-bold text-emerald-600 dark:text-emerald-400 text-sm">₹</span>
-              <input type="number" id="payNowCustomAmountInput" min="1" step="any" placeholder="0" oninput="handlePayNowCustomAmountChange()"
-                class="w-full pl-8 pr-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-base font-bold focus:outline-none focus:border-emerald-500" />
-            </div>
-            <p id="payNowRemainingPreview" class="text-[10px] text-slate-400 font-medium"></p>
-          </div>
-
-          <!-- Hero UPI ID Sharing Box -->
-          <div class="p-3.5 rounded-2xl bg-gradient-to-br from-slate-50 to-emerald-50/40 dark:from-slate-800/80 dark:to-emerald-950/20 border border-emerald-200/80 dark:border-emerald-800/60 space-y-3">
-            <div class="flex items-center justify-between">
-              <span class="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Friend's UPI ID</span>
-              <span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-300/60">
-                P2P Ready
-              </span>
-            </div>
-
-            <!-- Receiver Card -->
-            <div class="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80 space-y-2">
-              <div class="flex items-center justify-between text-xs">
-                <span class="text-slate-500 dark:text-slate-400">Receiver:</span>
-                <strong id="payNowPayeeName" class="text-slate-900 dark:text-white font-bold text-sm">Friend</strong>
-              </div>
-              <div class="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
-                <div class="min-w-0">
-                  <div class="text-[10px] text-slate-400 uppercase font-semibold">UPI ID</div>
-                  <div id="payNowPayeeUpi" class="font-mono font-black text-xs sm:text-sm text-emerald-600 dark:text-emerald-400 truncate select-all">upi@id</div>
-                </div>
-                <button type="button" id="payNowQuickCopyIconBtn" onclick="copyPayNowUpiId()"
-                  class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-slate-600 dark:text-slate-300 hover:text-emerald-600 transition shrink-0"
-                  title="Copy UPI ID">
-                  <i class="fa-regular fa-copy text-sm"></i>
-                </button>
-              </div>
-            </div>
-
-            <!-- Prominent Primary Copy Button -->
-            <button type="button" id="payNowCopyBtn" onclick="copyPayNowUpiId()"
-              class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition flex items-center justify-center gap-2 shadow-sm active:scale-95">
-              <i class="fa-regular fa-copy text-sm"></i>
-              <span id="payNowCopyBtnText">Copy UPI ID</span>
-            </button>
-
-            <!-- 3-Step Simple Guide -->
-            <div class="text-[11px] text-slate-600 dark:text-slate-300 space-y-1.5 pt-2 border-t border-emerald-200/60 dark:border-emerald-800/50">
-              <div class="flex items-start gap-2">
-                <span class="w-4 h-4 rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-bold flex items-center justify-center text-[10px] shrink-0 mt-0.5">1</span>
-                <span>Tap <strong>Copy UPI ID</strong> above.</span>
-              </div>
-              <div class="flex items-start gap-2">
-                <span class="w-4 h-4 rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-bold flex items-center justify-center text-[10px] shrink-0 mt-0.5">2</span>
-                <span>Open GPay, PhonePe, or Paytm and pay <strong id="payNowAmountInstruction" class="text-emerald-600 dark:text-emerald-400">₹0</strong> to this UPI ID.</span>
-              </div>
-              <div class="flex items-start gap-2">
-                <span class="w-4 h-4 rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-bold flex items-center justify-center text-[10px] shrink-0 mt-0.5">3</span>
-                <span>Return here and tap <strong>"I Have Paid"</strong> below.</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Confirm Payment Button -->
-          <div class="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
-            <button type="button" onclick="confirmPayNowCompleted()"
-              class="w-full py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-slate-100 text-xs font-bold transition flex items-center justify-center gap-2 shadow-sm active:scale-95">
-              <i class="fa-solid fa-circle-check text-emerald-400 dark:text-emerald-600"></i>
-              <span id="payNowCompletedBtnText">I Have Completed This Payment</span>
-            </button>
-            <p class="text-[10px] text-slate-400 text-center">
-              Sends a confirmation request to your friend. The due will close once they confirm receipt.
-            </p>
-          </div>
-        </div>
       </div>
     </div>
 
@@ -11577,29 +11422,22 @@
         const reviewsCount = reviews.length;
         const portal = (t.portalData && t.portalData.count > 0) ? t.portalData : null;
         const portalCount = portal ? portal.count : 0;
-        const totalCombinedCount = reviewsCount + portalCount;
+        const hasAnyReviews = reviewsCount > 0 || portalCount > 0;
 
-        let combinedAvgRating = 0;
-        let topClassAvg = null;
+        let localAvgRating = 0;
+        let localTopClassAvg = null;
         let behaviorGoodPercent = 100;
         let lateAllowedPercent = 100;
         const avgCounts = { low: 0, medium: 0, high: 0 };
-        const combinedAvgCounts = {
-          low: portal ? (portal.classAvgCounts.low || 0) : 0,
-          medium: portal ? (portal.classAvgCounts.medium || 0) : 0,
-          high: portal ? (portal.classAvgCounts.high || 0) : 0
-        };
         let goodCount = 0;
         let allowedCount = 0;
 
-        const localRatingSum = reviews.reduce((sum, r) => sum + (Number(r.rating) || 5), 0);
-        const portalRatingSum = portal ? (Number(portal.sumRating) || 0) : 0;
-
         if (reviewsCount > 0) {
+          const localRatingSum = reviews.reduce((sum, r) => sum + (Number(r.rating) || 5), 0);
+          localAvgRating = localRatingSum / reviewsCount;
           reviews.forEach(r => {
             if (r.classAvg && avgCounts[r.classAvg] !== undefined) {
               avgCounts[r.classAvg]++;
-              combinedAvgCounts[r.classAvg]++;
             }
             if (r.behavior === "good") goodCount++;
             if (r.lateEntry === "allowed") allowedCount++;
@@ -11607,31 +11445,25 @@
 
           behaviorGoodPercent = Math.round((goodCount / reviewsCount) * 100);
           lateAllowedPercent = Math.round((allowedCount / reviewsCount) * 100);
-        }
 
-        if (totalCombinedCount > 0) {
-          combinedAvgRating = (localRatingSum + portalRatingSum) / totalCombinedCount;
-          const totalCombinedClassAvgVotes = combinedAvgCounts.low + combinedAvgCounts.medium + combinedAvgCounts.high;
-          if (totalCombinedClassAvgVotes > 0) {
-            if (combinedAvgCounts.high >= combinedAvgCounts.medium && combinedAvgCounts.high >= combinedAvgCounts.low) {
-              topClassAvg = "High";
-            } else if (combinedAvgCounts.low > combinedAvgCounts.medium && combinedAvgCounts.low > combinedAvgCounts.high) {
-              topClassAvg = "Low";
+          const totalLocalClassAvgVotes = avgCounts.low + avgCounts.medium + avgCounts.high;
+          if (totalLocalClassAvgVotes > 0) {
+            if (avgCounts.high >= avgCounts.medium && avgCounts.high >= avgCounts.low) {
+              localTopClassAvg = "High";
+            } else if (avgCounts.low > avgCounts.medium && avgCounts.low > avgCounts.high) {
+              localTopClassAvg = "Low";
             } else {
-              topClassAvg = "Medium";
+              localTopClassAvg = "Medium";
             }
           }
         }
 
         const portalScoreTier = portal ? portal.overallScore : "";
-        const portalTierBadgeCls = portalScoreTier === "GOOD"
-          ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900/50"
+        const portalTierTextCls = portalScoreTier === "GOOD"
+          ? "text-emerald-600 dark:text-emerald-400"
           : (portalScoreTier === "AVERAGE"
-            ? "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-900/50"
-            : "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-900/50");
-        const ratingBreakdownTooltip = (reviewsCount > 0 && portalCount > 0)
-          ? `${reviewsCount} Squad + ${portalCount} Rate-Teacher Portal`
-          : (portalCount > 0 ? `${portalCount} Rate-Teacher Portal ratings` : `${reviewsCount} Squad reviews`);
+            ? "text-amber-600 dark:text-amber-400"
+            : "text-rose-600 dark:text-rose-400");
 
         const isExpanded = expandedTeacherReviews.has(safeTeacherKey);
         const isStudentsExpanded = expandedTeacherStudents.has(safeTeacherKey);
@@ -11759,55 +11591,34 @@
 
             <!-- Faculty Reviews & Ratings Section -->
             <div class="mt-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
-              <!-- Summary Strip -->
+              <!-- Summary Strip (Our Reviews & Rate-Teacher Portal kept strictly separate) -->
               <div class="flex items-center justify-between gap-2 flex-wrap">
                 <div class="flex items-center gap-1.5 flex-wrap">
-                  ${totalCombinedCount > 0 ? `
-                    <div class="flex items-center gap-1 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/50 px-2 py-0.5 rounded-full text-xs font-bold text-amber-700 dark:text-amber-300" title="${escapeHtmlText(ratingBreakdownTooltip)}">
-                      <i class="fa-solid fa-star text-amber-500 text-[10px]"></i>
-                      <span>${combinedAvgRating.toFixed(1)}</span>
-                      <span class="text-[10px] text-amber-600/80 dark:text-amber-400/80 font-normal">(${totalCombinedCount})</span>
-                    </div>
-                    <!-- 1. Class Avg Badge (Combined Squad + Portal) -->
-                    ${topClassAvg ? `
-                      <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900/50" title="Combined Class Average">
-                        <i class="fa-solid fa-chart-simple text-[9px] mr-1"></i>Avg: ${topClassAvg}
-                      </span>
-                    ` : ''}
-                    <!-- 2. Squad Behavior & Late Entry Badges (when Squad reviews exist) -->
+                  ${hasAnyReviews ? `
                     ${reviewsCount > 0 ? `
-                      <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${behaviorGoodPercent >= 50 ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900/50' : 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-900/50'} border" title="Squad Faculty Behavior">
-                        ${behaviorGoodPercent >= 50 ? '<i class="fa-solid fa-face-smile mr-1 text-[9px]"></i>Good' : '<i class="fa-solid fa-face-frown mr-1 text-[9px]"></i>Bad'}
-                      </span>
-                      <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${lateAllowedPercent >= 50 ? 'bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-900/50' : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-900/50'} border" title="Squad Late Class Entry">
-                        <i class="fa-solid fa-door-open text-[9px] mr-1"></i>Late: ${lateAllowedPercent >= 50 ? 'Allowed' : 'Not Allowed'}
+                      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-900/50" title="Our reviews">
+                        <i class="fa-solid fa-star text-amber-500 text-[10px]"></i>
+                        <span>Our ${localAvgRating.toFixed(1)}</span>
+                        <span class="text-[10px] text-amber-600/80 dark:text-amber-400/80 font-normal">(${reviewsCount})</span>
                       </span>
                     ` : ''}
-                    <!-- 3. Rate-Teacher Portal Indicator -->
                     ${portalCount > 0 ? `
-                      ${reviewsCount === 0 ? `
-                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${portalTierBadgeCls}" title="Rate-Teacher Portal Overall Tier">
-                          ${escapeHtmlText(portalScoreTier)}
-                        </span>
-                      ` : ''}
-                      <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-900/60" title="Community ratings from vitbpl-rate-teacher.vercel.app">
-                        <i class="fa-solid fa-globe text-[9px] mr-1"></i>Portal ${portal.avgRating.toFixed(1)} (${portalCount})
+                      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-900/60" title="Rate-Teacher Portal ratings">
+                        <i class="fa-solid fa-globe text-[10px]"></i>
+                        <span>Portal ${portal.avgRating.toFixed(1)}</span>
+                        <span class="text-[10px] text-indigo-600 dark:text-indigo-400 font-normal">(${portalCount})</span>
                       </span>
                     ` : ''}
                   ` : `
-                    <div class="flex items-center gap-1 text-[11px] text-slate-400 dark:text-slate-500 font-medium">
-                      <i class="fa-regular fa-star text-slate-300 dark:text-slate-600"></i>
-                      <span>No reviews yet</span>
-                    </div>
+                    <span class="text-[11px] text-slate-400 dark:text-slate-500 font-medium">No reviews yet</span>
                   `}
                 </div>
 
                 <div class="flex items-center gap-1.5 ml-auto">
-                  ${totalCombinedCount > 0 ? `
+                  ${hasAnyReviews ? `
                     <button onclick="toggleTeacherReviews('${safeTeacherKey}')"
                       class="px-2.5 py-1 rounded-full text-[11px] font-bold transition border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1">
-                      <i class="fa-regular fa-comments text-[10px]"></i>
-                      <span>${isExpanded ? 'Hide' : 'Reviews'} (${totalCombinedCount})</span>
+                      <span>${isExpanded ? 'Hide' : 'View Reviews'}</span>
                       <i class="fa-solid ${isExpanded ? 'fa-chevron-up' : 'fa-chevron-down'} text-[9px]"></i>
                     </button>
                   ` : ''}
@@ -11819,133 +11630,90 @@
                 </div>
               </div>
 
-              ${isExpanded && totalCombinedCount > 0 ? `
-                <!-- Expanded Reviews Tray -->
-                <div class="bg-slate-50 dark:bg-slate-800/50 rounded-2xl p-3 border border-slate-100 dark:border-slate-800 space-y-2.5 ${lastAnimatedTeacherReviewsKey === safeTeacherKey ? 'fluid-enter' : ''}">
+              ${isExpanded && hasAnyReviews ? `
+                <!-- Expanded Reviews (Our Reviews & Portal Reviews separated cleanly) -->
+                <div class="space-y-2.5 ${lastAnimatedTeacherReviewsKey === safeTeacherKey ? 'fluid-enter' : ''}">
                   ${reviewsCount > 0 ? `
-                    <div class="space-y-2">
-                      ${portalCount > 0 ? `
-                        <div class="flex items-center justify-between text-[10px] font-bold text-slate-600 dark:text-slate-300 px-0.5">
-                          <span class="inline-flex items-center gap-1">
-                            <i class="fa-solid fa-users text-brandBlue text-[9px]"></i>
-                            Squad Reviews (${reviewsCount})
-                          </span>
-                          <span class="text-[9px] font-semibold text-slate-400 dark:text-slate-500">Live Firebase</span>
+                    <div class="bg-slate-50 dark:bg-slate-800/50 rounded-xl p-3 border border-slate-200/80 dark:border-slate-700/70 space-y-2.5">
+                      <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-200/70 dark:border-slate-700/70">
+                        <div class="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-100">
+                          <i class="fa-solid fa-users text-brandBlue text-[11px]"></i>
+                          <span>Our Reviews</span>
+                          <span class="text-[11px] font-normal text-slate-500 dark:text-slate-400">(${reviewsCount})</span>
                         </div>
-                      ` : ''}
-                      <!-- Stats Breakdown Row -->
-                      <div class="grid grid-cols-3 gap-1.5 text-center bg-white dark:bg-slate-900/80 p-2 rounded-xl border border-slate-200/60 dark:border-slate-700/60 text-[10px]">
-                        <div>
-                          <div class="text-slate-400 dark:text-slate-500">1. Class Avg</div>
-                          <div class="font-bold text-slate-800 dark:text-slate-200 mt-0.5">
-                            <span class="text-rose-500">${avgCounts.low}L</span> /
-                            <span class="text-blue-500">${avgCounts.medium}M</span> /
-                            <span class="text-emerald-500">${avgCounts.high}H</span>
-                          </div>
-                        </div>
-                        <div>
-                          <div class="text-slate-400 dark:text-slate-500">2. Behavior</div>
-                          <div class="font-bold ${behaviorGoodPercent >= 50 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'} mt-0.5">
-                            ${behaviorGoodPercent}% Good
-                          </div>
-                        </div>
-                        <div>
-                          <div class="text-slate-400 dark:text-slate-500">3. Late Entry</div>
-                          <div class="font-bold ${lateAllowedPercent >= 50 ? 'text-sky-600 dark:text-sky-400' : 'text-amber-600 dark:text-amber-400'} mt-0.5">
-                            ${lateAllowedPercent}% Allowed
-                          </div>
+                        <div class="flex items-center gap-1 text-xs font-bold text-amber-600 dark:text-amber-400">
+                          <i class="fa-solid fa-star text-[10px]"></i>
+                          <span>${localAvgRating.toFixed(1)}</span>
                         </div>
                       </div>
 
-                      <!-- Reviews Feed -->
-                      <div class="space-y-2 max-h-60 overflow-y-auto no-scrollbar">
-                        ${reviews.map(r => `
-                          <div class="bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-700/80 rounded-xl p-2.5 text-xs shadow-2xs space-y-1.5">
-                            <div class="flex items-center justify-between">
-                              <div class="flex items-center gap-1.5">
-                                <span class="font-bold text-slate-900 dark:text-slate-100 text-[11px]">${escapeHtmlText(r.reviewerName || 'Student Review')}</span>
-                                <span class="text-[10px] text-slate-400 dark:text-slate-500">• ${formatReviewTime(r.timestamp)}</span>
-                              </div>
-                              <!-- Star Rating -->
-                              <div class="flex items-center text-amber-400 text-[10px]">
-                                ${Array.from({ length: 5 }, (_, i) => `<i class="${i < (r.rating || 5) ? 'fa-solid' : 'fa-regular'} fa-star"></i>`).join("")}
-                              </div>
-                            </div>
+                      <div class="flex items-center flex-wrap gap-2 text-[11px] text-slate-600 dark:text-slate-300">
+                        ${localTopClassAvg ? `<span>Avg: <strong class="text-slate-800 dark:text-slate-100">${localTopClassAvg}</strong></span><span class="text-slate-300 dark:text-slate-600">•</span>` : ''}
+                        <span>Behavior: <strong class="${behaviorGoodPercent >= 50 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${behaviorGoodPercent}% Good</strong></span>
+                        <span class="text-slate-300 dark:text-slate-600">•</span>
+                        <span>Late: <strong class="${lateAllowedPercent >= 50 ? 'text-sky-600 dark:text-sky-400' : 'text-amber-600 dark:text-amber-400'}">${lateAllowedPercent}% Allowed</strong></span>
+                      </div>
 
-                            <!-- Criteria Badges -->
-                            <div class="flex items-center gap-1 flex-wrap text-[10px]">
-                              ${r.classAvg ? `
-                                <span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-medium">
-                                  Avg: <strong class="capitalize">${escapeHtmlText(r.classAvg)}</strong>
-                                </span>
+                      <div class="space-y-2 max-h-56 overflow-y-auto no-scrollbar">
+                        ${reviews.map(r => {
+                          const avgLabel = r.classAvg ? (String(r.classAvg).charAt(0).toUpperCase() + String(r.classAvg).slice(1)) : "";
+                          const behLabel = String(r.behavior || "good").toLowerCase() === "good" ? "Good" : "Bad";
+                          const lateLabel = r.lateEntry === "allowed" ? "Allowed" : "Not Allowed";
+                          return `
+                            <div class="bg-white dark:bg-slate-900 rounded-lg p-2.5 border border-slate-200/70 dark:border-slate-700/70 space-y-1 text-xs">
+                              <div class="flex items-center justify-between gap-2">
+                                <div class="text-[11px] font-bold text-slate-900 dark:text-slate-100 truncate">
+                                  ${escapeHtmlText(r.reviewerName || 'Student')}
+                                  <span class="font-normal text-[10px] text-slate-400 dark:text-slate-500 ml-1">• ${formatReviewTime(r.timestamp)}</span>
+                                </div>
+                                <div class="flex items-center gap-0.5 text-amber-400 text-[10px] shrink-0">
+                                  <i class="fa-solid fa-star"></i>
+                                  <span class="font-bold text-slate-700 dark:text-slate-200 ml-0.5">${Number(r.rating) || 5}</span>
+                                </div>
+                              </div>
+                              <div class="text-[10px] text-slate-500 dark:text-slate-400">
+                                ${avgLabel ? `Avg: ${escapeHtmlText(avgLabel)} · ` : ''}Behavior: ${behLabel} · Late: ${lateLabel}
+                              </div>
+                              ${r.comment ? `
+                                <p class="text-[11px] text-slate-700 dark:text-slate-200 leading-relaxed pt-0.5">
+                                  "${escapeHtmlText(r.comment)}"
+                                </p>
                               ` : ''}
-                              <span class="px-1.5 py-0.5 rounded ${r.behavior === 'good' ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300' : 'bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300'} font-medium">
-                                Behavior: <strong class="capitalize">${escapeHtmlText(r.behavior || 'good')}</strong>
-                              </span>
-                              <span class="px-1.5 py-0.5 rounded ${r.lateEntry === 'allowed' ? 'bg-sky-100 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300' : 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300'} font-medium">
-                                Late: <strong class="capitalize">${r.lateEntry === 'allowed' ? 'Allowed' : 'Not Allowed'}</strong>
-                              </span>
                             </div>
-
-                            ${r.comment ? `
-                              <p class="text-[11px] text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/40 p-2 rounded-lg font-medium">
-                                "${escapeHtmlText(r.comment)}"
-                              </p>
-                            ` : ''}
-                          </div>
-                        `).join("")}
+                          `;
+                        }).join("")}
                       </div>
                     </div>
                   ` : ''}
 
                   ${portalCount > 0 ? `
-                    <div class="bg-white dark:bg-slate-900/80 rounded-xl p-2.5 border border-indigo-200 dark:border-indigo-900/60 space-y-2">
-                      <div class="flex items-center justify-between gap-2 flex-wrap">
-                        <div class="flex items-center gap-1.5 flex-wrap text-[10px]">
-                          <span class="font-bold text-indigo-700 dark:text-indigo-300 inline-flex items-center gap-1">
-                            <i class="fa-solid fa-globe text-[9px]"></i>
-                            Rate-Teacher Portal
-                          </span>
-                          <span class="text-slate-500 dark:text-slate-400 font-semibold">(${portalCount} ${portalCount === 1 ? 'rating' : 'ratings'})</span>
-                          <span class="px-1.5 py-0.5 rounded-full text-[9px] font-bold border ${portalTierBadgeCls}">
-                            ${escapeHtmlText(portalScoreTier)} • ★ ${portal.avgRating.toFixed(1)}
-                          </span>
+                    <div class="bg-white dark:bg-slate-900/80 rounded-xl p-3 border border-indigo-200/80 dark:border-indigo-900/60 space-y-2">
+                      <div class="flex items-center justify-between gap-2 pb-1.5 border-b border-indigo-200 dark:border-indigo-900/50">
+                        <div class="flex items-center gap-1.5 text-xs font-bold text-indigo-700 dark:text-indigo-300">
+                          <i class="fa-solid fa-globe text-[11px]"></i>
+                          <span>Rate-Teacher Portal</span>
+                          <span class="text-[11px] font-normal text-slate-500 dark:text-slate-400">(${portalCount})</span>
                         </div>
-                        <a href="${EXTERNAL_PORTAL_SITE_URL}/teacher/${encodeURIComponent(portal.id)}" target="_blank" rel="noopener noreferrer"
-                          class="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline inline-flex items-center gap-1 shrink-0">
-                          <span>View on Portal</span>
-                          <i class="fa-solid fa-arrow-up-right-from-square text-[9px]"></i>
-                        </a>
-                      </div>
-
-                      <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-center text-[10px]">
-                        <div class="bg-slate-50 dark:bg-slate-800/60 rounded-lg p-1.5 border border-slate-100 dark:border-slate-700/60">
-                          <div class="text-slate-400 dark:text-slate-500">Teaching</div>
-                          <div class="font-bold text-slate-800 dark:text-slate-200 mt-0.5">${portal.teaching.toFixed(1)}/5</div>
-                        </div>
-                        <div class="bg-slate-50 dark:bg-slate-800/60 rounded-lg p-1.5 border border-slate-100 dark:border-slate-700/60">
-                          <div class="text-slate-400 dark:text-slate-500">Evaluation</div>
-                          <div class="font-bold text-slate-800 dark:text-slate-200 mt-0.5">${portal.evaluation.toFixed(1)}/5</div>
-                        </div>
-                        <div class="bg-slate-50 dark:bg-slate-800/60 rounded-lg p-1.5 border border-slate-100 dark:border-slate-700/60">
-                          <div class="text-slate-400 dark:text-slate-500">Behaviour</div>
-                          <div class="font-bold text-slate-800 dark:text-slate-200 mt-0.5">${portal.behaviour.toFixed(1)}/5</div>
-                        </div>
-                        <div class="bg-slate-50 dark:bg-slate-800/60 rounded-lg p-1.5 border border-slate-100 dark:border-slate-700/60">
-                          <div class="text-slate-400 dark:text-slate-500">Internals</div>
-                          <div class="font-bold text-slate-800 dark:text-slate-200 mt-0.5">${portal.internals.toFixed(1)}/5</div>
+                        <div class="flex items-center gap-2 shrink-0">
+                          <span class="text-xs font-bold text-indigo-700 dark:text-indigo-300">★ ${portal.avgRating.toFixed(1)}</span>
+                          ${portalScoreTier ? `<span class="text-[10px] font-bold ${portalTierTextCls}">${escapeHtmlText(portalScoreTier)}</span>` : ''}
+                          <a href="${EXTERNAL_PORTAL_SITE_URL}/teacher/${encodeURIComponent(portal.id)}" target="_blank" rel="noopener noreferrer"
+                            class="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline inline-flex items-center gap-1">
+                            <span>Open</span>
+                            <i class="fa-solid fa-arrow-up-right-from-square text-[9px]"></i>
+                          </a>
                         </div>
                       </div>
 
-                      <div class="flex items-center justify-between gap-2 flex-wrap text-[10px] pt-0.5">
-                        <div class="font-semibold text-slate-600 dark:text-slate-300">
-                          Class Avg:
-                          <span class="text-rose-500 font-bold">${portal.classAvgCounts.low}L</span> /
-                          <span class="text-blue-500 font-bold">${portal.classAvgCounts.medium}M</span> /
-                          <span class="text-emerald-500 font-bold">${portal.classAvgCounts.high}H</span>
-                          ${portal.topClassAvg ? `<span class="text-slate-400 dark:text-slate-500 ml-1">(${portal.topClassAvg})</span>` : ''}
-                        </div>
-                        <span class="text-[9px] text-slate-400 dark:text-slate-500">Read-only · Not stored in Firebase</span>
+                      <div class="flex items-center flex-wrap gap-2 text-[11px] text-slate-600 dark:text-slate-300">
+                        <span>Teaching <strong class="text-slate-800 dark:text-slate-100">${portal.teaching.toFixed(1)}</strong></span>
+                        <span class="text-slate-300 dark:text-slate-600">•</span>
+                        <span>Evaluation <strong class="text-slate-800 dark:text-slate-100">${portal.evaluation.toFixed(1)}</strong></span>
+                        <span class="text-slate-300 dark:text-slate-600">•</span>
+                        <span>Behaviour <strong class="text-slate-800 dark:text-slate-100">${portal.behaviour.toFixed(1)}</strong></span>
+                        <span class="text-slate-300 dark:text-slate-600">•</span>
+                        <span>Internals <strong class="text-slate-800 dark:text-slate-100">${portal.internals.toFixed(1)}</strong></span>
+                        ${portal.topClassAvg ? `<span class="text-slate-300 dark:text-slate-600">•</span><span>Avg <strong class="text-slate-800 dark:text-slate-100">${escapeHtmlText(portal.topClassAvg)}</strong></span>` : ''}
                       </div>
                     </div>
                   ` : ''}
@@ -13016,8 +12784,6 @@
     let payLaterHistoryFilter = "all"; // 'all', 'adjusted', 'payments', or 'dues'
     let payLaterHistoryScope = "personal"; // 'personal' or 'others' (Admin-only)
     let isPayLaterModalProxyMode = false;
-    let activePayNowRecord = null;
-    let activePayNowMode = "full"; // 'full' or 'custom'
     const PAY_ME_LATER_HISTORY_LIMIT = 50;
     const PAY_ME_LATER_HISTORY_STORAGE_LIMIT = 250;
 
@@ -13251,7 +13017,117 @@
       return PAY_ME_LATER_HISTORY;
     }
 
+    let hasRunPayLaterUpiFirebaseScrub = false;
+    const PAY_ME_LATER_RECORD_UPI_KEYS = ["lenderUpi", "upiId", "upi"];
+    const PAY_ME_LATER_TOP_LEVEL_UPI_KEYS = ["userUpis", "upis", "upiMap", "proxyUpis", "upiIds"];
+
+    function clearLegacyLocalPayLaterUpiCache() {
+      try {
+        localStorage.removeItem("vitb_user_upi_id");
+        localStorage.removeItem("vitb_paylater_proxy_upi_map");
+      } catch (e) { }
+    }
+
+    function isPayLaterUpiKey(key) {
+      return PAY_ME_LATER_RECORD_UPI_KEYS.includes(key) || /upi/i.test(String(key || ""));
+    }
+
+    function hasPayLaterUpiKeysInEntry(entry) {
+      return Boolean(entry && typeof entry === "object" && Object.keys(entry).some(isPayLaterUpiKey));
+    }
+
+    function stripPayLaterUpiKeysFromObject(entry) {
+      if (!entry || typeof entry !== "object") return {};
+      const clone = { ...entry };
+      Object.keys(clone).forEach(k => {
+        if (isPayLaterUpiKey(k)) delete clone[k];
+      });
+      return clone;
+    }
+
+    function buildCleanPayLaterRecord(r) {
+      const rec = stripPayLaterUpiKeysFromObject(r);
+      return {
+        id: String(rec.id || ""),
+        lenderId: String(rec.lenderId || "").toLowerCase(),
+        lenderName: String(rec.lenderName || ""),
+        borrowerId: String(rec.borrowerId || "").toLowerCase(),
+        borrowerName: String(rec.borrowerName || ""),
+        amount: Number(rec.amount || 0),
+        originalAmount: Number(rec.originalAmount || rec.amount || 0),
+        shares: Number(rec.shares || 1),
+        note: String(rec.note || ""),
+        createdAt: Number(rec.createdAt || Date.now()),
+        status: String(rec.status || (rec.paymentClaimedAt ? "awaiting_confirmation" : "unpaid")),
+        paymentClaimedAt: rec.paymentClaimedAt ? Number(rec.paymentClaimedAt) : null,
+        paymentClaimedBy: rec.paymentClaimedBy ? String(rec.paymentClaimedBy) : null,
+        paymentClaimedAmount: (rec.paymentClaimedAmount != null && !isNaN(rec.paymentClaimedAmount)) ? Number(rec.paymentClaimedAmount) : null,
+        addedByProxy: Boolean(rec.addedByProxy),
+        createdById: rec.createdById ? String(rec.createdById).toLowerCase() : "",
+        createdByName: rec.createdByName ? String(rec.createdByName) : "",
+        payments: Array.isArray(rec.payments) ? rec.payments.map(p => ({
+          amount: Number(p.amount || 0),
+          paidAt: Number(p.paidAt || Date.now()),
+          payerName: String(p.payerName || ""),
+          type: String(p.type || "full")
+        })) : []
+      };
+    }
+
+    function detectPayLaterFirebaseUpiFields(data) {
+      if (!data || typeof data !== "object") {
+        return { hasRecordUpis: false, hasHistoryUpis: false, topLevelUpiKeys: [] };
+      }
+      const hasRecordUpis = Array.isArray(data.records) && data.records.some(hasPayLaterUpiKeysInEntry);
+      const hasHistoryUpis = Array.isArray(data.history) && data.history.some(hasPayLaterUpiKeysInEntry);
+      const topLevelSet = new Set(PAY_ME_LATER_TOP_LEVEL_UPI_KEYS);
+      const topLevelUpiKeys = Object.keys(data).filter(k => topLevelSet.has(k) || /upi/i.test(k));
+      return { hasRecordUpis, hasHistoryUpis, topLevelUpiKeys };
+    }
+
+    async function scrubPayLaterUpisFromFirebase(docRef, cleanedItems, cleanedHistory, topLevelUpiKeys, hasHistoryUpis) {
+      if (!docRef || hasRunPayLaterUpiFirebaseScrub) return false;
+      if (typeof isCurrentDeviceAuthorized === "function" && !isCurrentDeviceAuthorized()) {
+        return false;
+      }
+      hasRunPayLaterUpiFirebaseScrub = true;
+      if (typeof ensureAnonymousAuth === "function") {
+        try { await ensureAnonymousAuth(); } catch (e) { }
+      }
+
+      const patch = {
+        records: (cleanedItems || []).map(buildCleanPayLaterRecord),
+        updatedAt: Date.now()
+      };
+      if (hasHistoryUpis) {
+        patch.history = prunePayLaterHistory(cleanedHistory || [], PAY_ME_LATER_HISTORY_LIMIT);
+      }
+
+      const deleteFieldValue = (typeof firebase !== "undefined" && firebase.firestore && firebase.firestore.FieldValue && typeof firebase.firestore.FieldValue.delete === "function")
+        ? firebase.firestore.FieldValue.delete()
+        : null;
+      if (deleteFieldValue && Array.isArray(topLevelUpiKeys)) {
+        topLevelUpiKeys.forEach(k => {
+          patch[k] = deleteFieldValue;
+        });
+      }
+
+      try {
+        if (typeof docRef.update === "function") {
+          await docRef.update(patch);
+        } else {
+          await docRef.set(patch, { merge: true });
+        }
+        return true;
+      } catch (err) {
+        hasRunPayLaterUpiFirebaseScrub = false;
+        console.warn("Failed to scrub legacy UPI fields from Pay Me Later doc:", err);
+        return false;
+      }
+    }
+
     function initFirebasePayLaterRequests() {
+      clearLegacyLocalPayLaterUpiCache();
       if (typeof isCurrentDeviceAuthorized === "function" && !isCurrentDeviceAuthorized()) return;
       if (isFirebasePayLaterListenerActive) return;
       const firestore = getDb();
@@ -13277,26 +13153,33 @@
             let hasExplicitHistory = false;
             if (doc && doc.exists) {
               const data = doc.data();
+              const upiAudit = detectPayLaterFirebaseUpiFields(data);
               if (data && Array.isArray(data.records)) {
-                items = data.records.map(r => ({
-                  ...r,
-                  amount: Number(r.amount || 0),
-                  originalAmount: Number(r.originalAmount || r.amount || 0),
-                  shares: Number(r.shares || 1),
-                  createdAt: Number(r.createdAt || Date.now()),
-                  status: String(r.status || (r.paymentClaimedAt ? "awaiting_confirmation" : (r.amount <= 0 ? "paid" : "unpaid"))),
-                  paymentClaimedAt: r.paymentClaimedAt ? Number(r.paymentClaimedAt) : null,
-                  paymentClaimedBy: r.paymentClaimedBy ? String(r.paymentClaimedBy) : null,
-                  paymentClaimedAmount: (r.paymentClaimedAmount != null && !isNaN(r.paymentClaimedAmount)) ? Number(r.paymentClaimedAmount) : null,
-                  addedByProxy: Boolean(r.addedByProxy),
-                  createdById: r.createdById ? String(r.createdById).toLowerCase() : "",
-                  createdByName: r.createdByName ? String(r.createdByName) : "",
-                  payments: Array.isArray(r.payments) ? r.payments : []
-                }));
+                items = data.records.map(raw => {
+                  const r = stripPayLaterUpiKeysFromObject(raw);
+                  return {
+                    ...r,
+                    amount: Number(r.amount || 0),
+                    originalAmount: Number(r.originalAmount || r.amount || 0),
+                    shares: Number(r.shares || 1),
+                    createdAt: Number(r.createdAt || Date.now()),
+                    status: String(r.status || (r.paymentClaimedAt ? "awaiting_confirmation" : (r.amount <= 0 ? "paid" : "unpaid"))),
+                    paymentClaimedAt: r.paymentClaimedAt ? Number(r.paymentClaimedAt) : null,
+                    paymentClaimedBy: r.paymentClaimedBy ? String(r.paymentClaimedBy) : null,
+                    paymentClaimedAmount: (r.paymentClaimedAmount != null && !isNaN(r.paymentClaimedAmount)) ? Number(r.paymentClaimedAmount) : null,
+                    addedByProxy: Boolean(r.addedByProxy),
+                    createdById: r.createdById ? String(r.createdById).toLowerCase() : "",
+                    createdByName: r.createdByName ? String(r.createdByName) : "",
+                    payments: Array.isArray(r.payments) ? r.payments : []
+                  };
+                });
               }
               if (data && Array.isArray(data.history)) {
                 hasExplicitHistory = true;
                 historyItems = prunePayLaterHistory(data.history, PAY_ME_LATER_HISTORY_LIMIT);
+              }
+              if (!hasRunPayLaterUpiFirebaseScrub && (upiAudit.hasRecordUpis || upiAudit.hasHistoryUpis || upiAudit.topLevelUpiKeys.length > 0)) {
+                scrubPayLaterUpisFromFirebase(doc.ref, items, historyItems, upiAudit.topLevelUpiKeys, upiAudit.hasHistoryUpis);
               }
             }
 
@@ -13341,33 +13224,8 @@
         try { await ensureAnonymousAuth(); } catch (e) { }
       }
 
-      // Deep clean every record to ensure valid Firestore primitive types (NO undefined values allowed)
-      const cleanRecords = (recordsList || []).map(r => ({
-        id: String(r.id || ""),
-        lenderId: String(r.lenderId || "").toLowerCase(),
-        lenderName: String(r.lenderName || ""),
-        lenderUpi: String(r.lenderUpi || ""),
-        borrowerId: String(r.borrowerId || "").toLowerCase(),
-        borrowerName: String(r.borrowerName || ""),
-        amount: Number(r.amount || 0),
-        originalAmount: Number(r.originalAmount || r.amount || 0),
-        shares: Number(r.shares || 1),
-        note: String(r.note || ""),
-        createdAt: Number(r.createdAt || Date.now()),
-        status: String(r.status || (r.paymentClaimedAt ? "awaiting_confirmation" : "unpaid")),
-        paymentClaimedAt: r.paymentClaimedAt ? Number(r.paymentClaimedAt) : null,
-        paymentClaimedBy: r.paymentClaimedBy ? String(r.paymentClaimedBy) : null,
-        paymentClaimedAmount: (r.paymentClaimedAmount != null && !isNaN(r.paymentClaimedAmount)) ? Number(r.paymentClaimedAmount) : null,
-        addedByProxy: Boolean(r.addedByProxy),
-        createdById: r.createdById ? String(r.createdById).toLowerCase() : "",
-        createdByName: r.createdByName ? String(r.createdByName) : "",
-        payments: Array.isArray(r.payments) ? r.payments.map(p => ({
-          amount: Number(p.amount || 0),
-          paidAt: Number(p.paidAt || Date.now()),
-          payerName: String(p.payerName || ""),
-          type: String(p.type || "full")
-        })) : []
-      }));
+      // Deep clean every record to ensure valid Firestore primitive types (NO undefined values or UPI IDs)
+      const cleanRecords = (recordsList || []).map(buildCleanPayLaterRecord);
 
       ensurePayLaterHistoryLoadedFromCache();
       const cleanHistory = prunePayLaterHistory(
@@ -13458,36 +13316,6 @@
     let payLaterMultiSelectedFriends = new Map(); // id -> { id, name }
     let payLaterMultiSplitType = "total"; // 'total' or 'per_person'
 
-    function getPayLaterProxyUpiMap() {
-      try {
-        const raw = localStorage.getItem("vitb_paylater_proxy_upi_map");
-        const parsed = raw ? JSON.parse(raw) : {};
-        return (parsed && typeof parsed === "object") ? parsed : {};
-      } catch (e) {
-        return {};
-      }
-    }
-
-    function getPayLaterProxyUpi(lenderId) {
-      const cleanId = String(lenderId || "").trim().toLowerCase();
-      if (!cleanId) return "";
-      const map = getPayLaterProxyUpiMap();
-      if (map[cleanId]) return map[cleanId];
-      const existing = PAY_ME_LATER_LIST.find(r => r && getPayLaterPersonKey(r.lenderId, r.lenderName) === cleanId && r.lenderUpi);
-      return existing ? String(existing.lenderUpi || "") : "";
-    }
-
-    function savePayLaterProxyUpi(lenderId, upi) {
-      const cleanId = String(lenderId || "").trim().toLowerCase();
-      const cleanUpi = String(upi || "").trim();
-      if (!cleanId || !cleanUpi) return;
-      try {
-        const map = getPayLaterProxyUpiMap();
-        map[cleanId] = cleanUpi;
-        localStorage.setItem("vitb_paylater_proxy_upi_map", JSON.stringify(map));
-      } catch (e) { }
-    }
-
     function getPayLaterEffectiveLender() {
       const identity = getUserIdentity();
       const myId = (identity && identity.id) ? identity.id.toLowerCase() : (localStorage.getItem("vitb_user_id") || "").toLowerCase();
@@ -13564,16 +13392,6 @@
           : "Your share (paid by you):";
       }
 
-      const upiLabel = document.getElementById("payLaterUpiInputLabel");
-      if (upiLabel) {
-        if (isProxy) {
-          const prefix = lenderName ? (escapePayLaterHtml(lenderName) + "'s UPI ID") : "Payer's UPI ID";
-          upiLabel.innerHTML = `${prefix} <span class="font-normal text-slate-400">(Optional)</span>`;
-        } else {
-          upiLabel.innerHTML = 'Your UPI ID <span class="font-normal text-slate-400">(Optional)</span>';
-        }
-      }
-
       const submitText = document.getElementById("submitPayLaterBtnText");
       if (submitText && !editingPayLaterRecordId && payLaterEntryMode === "single") {
         if (isProxy) {
@@ -13605,11 +13423,6 @@
             payLaterMultiSelectedFriends.delete(key);
           }
         });
-      }
-
-      const upiInput = document.getElementById("payLaterUpiInput");
-      if (upiInput && !editingPayLaterRecordId) {
-        upiInput.value = lenderId ? getPayLaterProxyUpi(lenderId) : "";
       }
 
       updatePayLaterModalDynamicLabels();
@@ -13876,12 +13689,8 @@
         (summary.isProxy && summary.lenderName ? ("💳 Paid by: " + summary.lenderName + "\n") : "") +
         "💰 Total Bill: ₹" + summary.totalBill + "\n" +
         "👤 Per Individual Share: ₹" + summary.perPerson + "\n" +
-        "👥 Split Breakdown:\n • " + summary.names.join("\n • ") + "\n\n";
-
-      if (summary.upiId) {
-        text += "📲 Pay directly via UPI: " + summary.upiId + "\n(or open Campus Saathi Pay Me Later)\n\n";
-      }
-      text += "Please clear your share when possible. Thank you! 😊";
+        "👥 Split Breakdown:\n • " + summary.names.join("\n • ") + "\n\n" +
+        "Please clear your share when possible. Thank you! 😊";
 
       const url = "https://wa.me/?text=" + encodeURIComponent(text);
       window.open(url, "_blank");
@@ -13986,11 +13795,6 @@
       const noteInput = document.getElementById("payLaterNoteInput");
       if (noteInput) noteInput.value = "";
 
-      const upiInput = document.getElementById("payLaterUpiInput");
-      if (upiInput) {
-        upiInput.value = isPayLaterModalProxyMode ? "" : (localStorage.getItem("vitb_user_upi_id") || "");
-      }
-
       updatePayLaterModalDynamicLabels();
       renderMultiPayFriendsList();
       setPayLaterEntryMode(mode || "single");
@@ -14028,8 +13832,8 @@
       if (titleEl) titleEl.textContent = isProxyEdit ? "Edit Friend's Due" : "Edit Payment Request";
       const subEl = document.getElementById("payLaterModalSubtitle");
       if (subEl) subEl.textContent = isProxyEdit
-        ? "Admin Mode: Update payer, borrower, amount, note, or UPI ID"
-        : "Update friend, amount, note, or UPI ID";
+        ? "Admin Mode: Update payer, borrower, amount, or note"
+        : "Update friend, amount, or note";
       const headerIcon = document.getElementById("payLaterModalHeaderIcon");
       if (headerIcon) headerIcon.className = "fa-solid fa-pen-to-square";
       const headerBadge = document.getElementById("payLaterModalHeaderBadge");
@@ -14095,13 +13899,6 @@
 
       const noteInput = document.getElementById("payLaterNoteInput");
       if (noteInput) noteInput.value = record.note || "";
-
-      const upiInput = document.getElementById("payLaterUpiInput");
-      if (upiInput) {
-        upiInput.value = isProxyEdit
-          ? (record.lenderUpi || getPayLaterProxyUpi(effectiveLenderId) || "")
-          : (record.lenderUpi || localStorage.getItem("vitb_user_upi_id") || "");
-      }
 
       updatePayLaterModalDynamicLabels();
       setPayLaterEntryMode("single");
@@ -14191,12 +13988,10 @@
       const myId = (identity && identity.id) || localStorage.getItem("vitb_user_id") || "dhruba";
       const myKey = getPayLaterPersonKey(myId, myName);
       const noteInput = document.getElementById("payLaterNoteInput");
-      const upiInput = document.getElementById("payLaterUpiInput");
       const submitBtn = document.getElementById("submitPayLaterBtn");
       const btnText = document.getElementById("submitPayLaterBtnText");
 
       const note = noteInput ? noteInput.value.trim() : "";
-      const upiId = upiInput ? upiInput.value.trim() : "";
 
       if (editingPayLaterRecordId) {
         const targetIndex = PAY_ME_LATER_LIST.findIndex(r => r && r.id === editingPayLaterRecordId);
@@ -14224,9 +14019,6 @@
           }
           nextLenderId = effectiveLender.id;
           nextLenderName = effectiveLender.name;
-          if (upiId) savePayLaterProxyUpi(nextLenderId, upiId);
-        } else if (upiId) {
-          try { localStorage.setItem("vitb_user_upi_id", upiId); } catch (e) { }
         }
 
         const borrowerSelect = document.getElementById("payLaterBorrowerSelect");
@@ -14277,7 +14069,6 @@
           amount: amount,
           originalAmount: alreadyPaid > 0 ? roundCurrency(alreadyPaid + amount) : amount,
           note: nextNoteText,
-          lenderUpi: isProxyEdit ? (upiId || getPayLaterProxyUpi(nextLenderId) || "") : (upiId || localStorage.getItem("vitb_user_upi_id") || ""),
           addedByProxy: Boolean(existing.addedByProxy || isProxyEdit),
           createdById: existing.createdById || myId,
           createdByName: existing.createdByName || myName
@@ -14358,15 +14149,6 @@
       }
       const lenderId = isProxyCreate ? effectiveLender.id : myId;
       const lenderName = isProxyCreate ? effectiveLender.name : myName;
-      const lenderUpi = isProxyCreate
-        ? (upiId || getPayLaterProxyUpi(lenderId) || "")
-        : (upiId || localStorage.getItem("vitb_user_upi_id") || "");
-
-      if (isProxyCreate) {
-        if (upiId) savePayLaterProxyUpi(lenderId, upiId);
-      } else if (upiId) {
-        try { localStorage.setItem("vitb_user_upi_id", upiId); } catch (e) { }
-      }
 
       if (payLaterEntryMode === "single") {
         const borrowerSelect = document.getElementById("payLaterBorrowerSelect");
@@ -14404,7 +14186,6 @@
           id: "pml_" + Date.now() + "_" + Math.random().toString(36).substr(2, 6),
           lenderId: lenderId,
           lenderName: lenderName,
-          lenderUpi: lenderUpi,
           borrowerId: borrowerId,
           borrowerName: borrowerName,
           amount: amount,
@@ -14509,7 +14290,6 @@
             id: "pml_" + (Date.now() + idx) + "_" + Math.random().toString(36).substr(2, 6),
             lenderId: lenderId,
             lenderName: lenderName,
-            lenderUpi: lenderUpi,
             borrowerId: friend.id,
             borrowerName: friend.name,
             amount: friendAmount,
@@ -14564,7 +14344,6 @@
                 totalBill: totalBill,
                 perPerson: perPerson,
                 names: splitSummaryNames,
-                upiId: lenderUpi,
                 isProxy: isProxyCreate,
                 lenderName: lenderName
               });
@@ -14616,7 +14395,6 @@
             borrowerKey,
             lenderId: item.lenderId || lenderKey,
             lenderName: item.lenderName || "Friend",
-            lenderUpi: item.lenderUpi || "",
             borrowerId: item.borrowerId || borrowerKey,
             borrowerName: item.borrowerName || "Friend",
             shares: Number(item.shares || 1),
@@ -14632,7 +14410,6 @@
         }
 
         const grp = groupMap.get(pairKey);
-        if (!grp.lenderUpi && item.lenderUpi) grp.lenderUpi = item.lenderUpi;
         if (Number(item.shares || 1) > grp.shares) grp.shares = Number(item.shares || 1);
 
         const amt = Number(item.amount || 0);
@@ -14761,7 +14538,7 @@
       } else {
         promptMsg = isClaimed
           ? "Confirm that you received ₹" + claimedAmount + " from " + borrowerName + "?\n\nThis will verify payment and settle the claimed due(s)."
-          : "Confirm that you received payment of ₹" + claimedAmount + " from " + borrowerName + " (cash / direct UPI)?\n\nThis will permanently settle all dues with " + borrowerName + ".";
+          : "Confirm that you received payment of ₹" + claimedAmount + " from " + borrowerName + "?\n\nThis will permanently settle all dues with " + borrowerName + ".";
       }
 
       if (!confirm(promptMsg)) return;
@@ -14828,7 +14605,7 @@
         remainingAfter: remainingGroupTotal,
         note: settledSummaryNote,
         itemsSummary: itemsSummaryText,
-        method: isClaimed ? "UPI / Claim Confirmed" : "Cash / Direct Received",
+        method: isClaimed ? "Claim Confirmed" : "Cash / Direct Received",
         actorId: myId,
         actorName: myName,
         byProxy: isAdminProxy
@@ -14898,7 +14675,7 @@
         amount: amt,
         remainingAfter: 0,
         note: record.note || "Money borrowed",
-        method: record.paymentClaimedAt ? "UPI / Claim Confirmed" : "Cash / Direct Received",
+        method: record.paymentClaimedAt ? "Claim Confirmed" : "Cash / Direct Received",
         actorId: myId,
         actorName: myName,
         byProxy: isAdminProxy
@@ -15321,7 +15098,7 @@
       }
     }
 
-    function sendPayLaterReminderWhatsApp(docIdOrName, amount, note, upiId) {
+    function sendPayLaterReminderWhatsApp(docIdOrName, amount, note) {
       const grp = findPayLaterGroupOrRecord(docIdOrName);
       const identity = getUserIdentity();
       const myId = (identity && identity.id) || localStorage.getItem("vitb_user_id") || "";
@@ -15333,329 +15110,12 @@
       const dueNote = grp
         ? grp.records.map(r => (r.note || "Due") + " (₹" + Number(r.amount || 0) + ")").join(", ")
         : note;
-      const lenderUpi = grp ? grp.lenderUpi : upiId;
       const lenderTag = (grp && myKey && grp.lenderKey !== myKey && grp.lenderName) ? (" owed to " + grp.lenderName) : "";
 
       let text = "Hey " + (friendName || "friend") + "! Friendly reminder to clear ₹" + dueAmount + lenderTag + (dueNote ? (" (" + dueNote + ")") : "") + " on Pay Me Later (Campus Saathi).";
-      if (lenderUpi) {
-        text += " You can pay directly via UPI: " + lenderUpi;
-      }
       text += " Thank you! 😊";
       const url = "https://wa.me/?text=" + encodeURIComponent(text);
       window.open(url, "_blank");
-    }
-
-    function promptSetMyUpiId() {
-      const current = localStorage.getItem("vitb_user_upi_id") || "";
-      const input = prompt("Enter your UPI ID to receive direct Pay Now payments (e.g. mobile@upi, username@okaxis):", current);
-      if (input !== null) {
-        const cleaned = input.trim();
-        localStorage.setItem("vitb_user_upi_id", cleaned);
-        if (cleaned) {
-          showReviewToast("UPI ID saved: " + cleaned);
-          // Also update active records where I am the lender
-          const identity = getUserIdentity();
-          const myId = (identity && identity.id) || localStorage.getItem("vitb_user_id") || "";
-          const myName = (identity && identity.name) || localStorage.getItem("vitb_user_name") || "";
-          const myKey = getPayLaterPersonKey(myId, myName);
-          let modified = false;
-          PAY_ME_LATER_LIST.forEach(item => {
-            if (myKey && getPayLaterPersonKey(item.lenderId, item.lenderName) === myKey) {
-              if (!item.lenderUpi || item.lenderUpi !== cleaned) {
-                item.lenderUpi = cleaned;
-                modified = true;
-              }
-            }
-          });
-          if (modified) {
-            syncPayLaterRecordsToFirebase(PAY_ME_LATER_LIST);
-          }
-        } else {
-          showReviewToast("UPI ID cleared.");
-        }
-        renderPayLaterUI();
-      }
-    }
-
-    function openPayNowModal(pairKeyOrDocId) {
-      const grp = findPayLaterGroupOrRecord(pairKeyOrDocId);
-      if (!grp) return;
-
-      if (grp.unclaimedRecords.length === 0 || grp.unclaimedAmount <= 0) {
-        alert("Payment confirmation has already been sent to " + (grp.lenderName || "lender") + "! Waiting for them to confirm receipt.");
-        return;
-      }
-
-      // If lender hasn't added UPI ID, prompt borrower to enter it
-      if (!grp.lenderUpi) {
-        const entered = prompt(grp.lenderName + " hasn't added their UPI ID yet.\n\nEnter " + grp.lenderName + "'s UPI ID if you know it (e.g. 9876543210@paytm, name@okaxis):");
-        if (!entered || !entered.trim()) {
-          alert("UPI ID is required to launch Pay Now. You can still pay manually or ask " + grp.lenderName + " for their UPI ID.");
-          return;
-        }
-        const upiClean = entered.trim();
-        grp.lenderUpi = upiClean;
-        grp.records.forEach(r => { r.lenderUpi = upiClean; });
-        syncPayLaterRecordsToFirebase(PAY_ME_LATER_LIST);
-      }
-
-      activePayNowRecord = {
-        id: grp.pairKey,
-        pairKey: grp.pairKey,
-        lenderName: grp.lenderName,
-        lenderUpi: grp.lenderUpi,
-        amount: grp.unclaimedAmount,
-        recordIds: grp.unclaimedRecords.map(r => r.id)
-      };
-      activePayNowMode = "full";
-
-      const modal = document.getElementById("payNowModal");
-      if (!modal) return;
-
-      const payeeName = document.getElementById("payNowPayeeName");
-      if (payeeName) payeeName.textContent = activePayNowRecord.lenderName;
-
-      const payeeUpi = document.getElementById("payNowPayeeUpi");
-      if (payeeUpi) payeeUpi.textContent = activePayNowRecord.lenderUpi;
-
-      const totalBadge = document.getElementById("payNowTotalDueBadge");
-      if (totalBadge) totalBadge.textContent = "Remaining Due: ₹" + activePayNowRecord.amount;
-
-      const fullAmountDisplay = document.getElementById("payNowFullAmountDisplay");
-      if (fullAmountDisplay) fullAmountDisplay.textContent = "₹" + activePayNowRecord.amount;
-
-      const customInput = document.getElementById("payNowCustomAmountInput");
-      if (customInput) customInput.value = "";
-
-      setPayNowMode("full");
-      modal.classList.remove("hidden");
-    }
-
-    function closePayNowModal() {
-      const modal = document.getElementById("payNowModal");
-      if (modal) modal.classList.add("hidden");
-      activePayNowRecord = null;
-    }
-
-    function copyPayNowUpiId() {
-      if (!activePayNowRecord || !activePayNowRecord.lenderUpi) return;
-      const upi = activePayNowRecord.lenderUpi.trim();
-      const copyBtnText = document.getElementById("payNowCopyBtnText");
-      const quickCopyBtn = document.getElementById("payNowQuickCopyIconBtn");
-
-      const onSuccess = () => {
-        showReviewToast("📋 UPI ID copied: " + upi);
-        if (copyBtnText) copyBtnText.textContent = "Copied to Clipboard! ✓";
-        if (quickCopyBtn) quickCopyBtn.innerHTML = '<i class="fa-solid fa-check text-emerald-600 text-sm"></i>';
-        setTimeout(() => {
-          if (copyBtnText) copyBtnText.textContent = "Copy UPI ID";
-          if (quickCopyBtn) quickCopyBtn.innerHTML = '<i class="fa-regular fa-copy text-sm"></i>';
-        }, 2500);
-      };
-
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(upi).then(onSuccess).catch(() => {
-          fallbackCopyText(upi);
-          onSuccess();
-        });
-      } else {
-        fallbackCopyText(upi);
-        onSuccess();
-      }
-    }
-
-    function fallbackCopyText(text) {
-      try {
-        const textarea = document.createElement("textarea");
-        textarea.value = text;
-        textarea.style.position = "fixed";
-        textarea.style.opacity = "0";
-        document.body.appendChild(textarea);
-        textarea.focus();
-        textarea.select();
-        document.execCommand("copy");
-        document.body.removeChild(textarea);
-      } catch (err) {}
-    }
-
-    function setPayNowMode(mode) {
-      activePayNowMode = mode;
-      const fullBtn = document.getElementById("payNowFullOptionBtn");
-      const customBtn = document.getElementById("payNowCustomOptionBtn");
-      const fullIcon = document.getElementById("payNowFullCheckIcon");
-      const customIcon = document.getElementById("payNowCustomCheckIcon");
-      const customContainer = document.getElementById("payNowCustomInputContainer");
-      const customInput = document.getElementById("payNowCustomAmountInput");
-
-      if (mode === "full") {
-        if (fullBtn) {
-          fullBtn.className = "p-2.5 rounded-xl border text-left transition relative flex flex-col justify-between border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/30";
-        }
-        if (customBtn) {
-          customBtn.className = "p-2.5 rounded-xl border text-left transition relative flex flex-col justify-between border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800";
-        }
-        if (fullIcon) fullIcon.className = "fa-solid fa-circle-check text-emerald-600 text-xs";
-        if (customIcon) customIcon.className = "fa-regular fa-circle text-slate-300 text-xs";
-        if (customContainer) customContainer.classList.add("hidden");
-      } else {
-        if (fullBtn) {
-          fullBtn.className = "p-2.5 rounded-xl border text-left transition relative flex flex-col justify-between border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800";
-        }
-        if (customBtn) {
-          customBtn.className = "p-2.5 rounded-xl border text-left transition relative flex flex-col justify-between border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/30";
-        }
-        if (fullIcon) fullIcon.className = "fa-regular fa-circle text-slate-300 text-xs";
-        if (customIcon) customIcon.className = "fa-solid fa-circle-check text-emerald-600 text-xs";
-        if (customContainer) {
-          customContainer.classList.remove("hidden");
-          animateFluidEnter(customContainer);
-        }
-        if (customInput && !customInput.value && activePayNowRecord) {
-          customInput.value = Math.min(50, activePayNowRecord.amount);
-        }
-      }
-      updatePayNowLinkAndPreview();
-    }
-
-    function handlePayNowCustomAmountChange() {
-      updatePayNowLinkAndPreview();
-    }
-
-    function getPayNowSelectedAmount() {
-      if (!activePayNowRecord) return 0;
-      if (activePayNowMode === "full") {
-        return activePayNowRecord.amount;
-      }
-      const customInput = document.getElementById("payNowCustomAmountInput");
-      const val = parseFloat(customInput ? customInput.value : 0);
-      return isNaN(val) ? 0 : val;
-    }
-
-    function renderPayNowQrCode(upiQrUri) {
-      // Kept for backward compatibility
-    }
-
-    function updatePayNowLinkAndPreview() {
-      if (!activePayNowRecord) return;
-      const amount = getPayNowSelectedAmount();
-      const preview = document.getElementById("payNowRemainingPreview");
-      const remainingAfter = Math.max(0, activePayNowRecord.amount - amount);
-      const displayAmountStr = "₹" + amount.toFixed(amount % 1 === 0 ? 0 : 2);
-
-      const instructionEl = document.getElementById("payNowAmountInstruction");
-      if (instructionEl) {
-        instructionEl.textContent = displayAmountStr;
-      }
-
-      const completedBtnText = document.getElementById("payNowCompletedBtnText");
-      if (completedBtnText) {
-        completedBtnText.textContent = "I Have Paid " + displayAmountStr;
-      }
-
-      if (preview) {
-        if (activePayNowMode === "custom") {
-          if (amount > activePayNowRecord.amount) {
-            preview.innerHTML = '<span class="text-rose-500 font-bold">Amount exceeds remaining due of ₹' + activePayNowRecord.amount + '</span>';
-          } else if (amount <= 0) {
-            preview.innerHTML = '<span class="text-rose-500 font-bold">Please enter an amount greater than ₹0</span>';
-          } else {
-            preview.innerHTML = 'Remaining balance after this payment: <strong class="text-emerald-600 dark:text-emerald-400">₹' + remainingAfter.toFixed(2) + '</strong>';
-          }
-        } else {
-          preview.innerHTML = "";
-        }
-      }
-    }
-
-    function handleLaunchUpiApp() {
-      // Kept for backward compatibility
-    }
-
-    async function confirmPayNowCompleted() {
-      if (!activePayNowRecord) return;
-      const amount = getPayNowSelectedAmount();
-      if (amount <= 0) {
-        alert("Please enter a valid amount.");
-        return;
-      }
-      if (amount > activePayNowRecord.amount) {
-        alert("Amount cannot exceed ₹" + activePayNowRecord.amount);
-        return;
-      }
-
-      const identity = getUserIdentity();
-      const myId = (identity && identity.id) || localStorage.getItem("vitb_user_id") || "";
-      const myName = (identity && identity.name) || localStorage.getItem("vitb_user_name") || "Friend";
-      const targetIds = Array.isArray(activePayNowRecord.recordIds) && activePayNowRecord.recordIds.length > 0
-        ? activePayNowRecord.recordIds
-        : [activePayNowRecord.id];
-
-      // Locate matching unclaimed records sorted oldest-first for clean FIFO allocation
-      const candidates = PAY_ME_LATER_LIST
-        .filter(item => targetIds.includes(item.id) && item.status !== "awaiting_confirmation" && !item.paymentClaimedAt && Number(item.amount || 0) > 0)
-        .sort((a, b) => Number(a.createdAt || 0) - Number(b.createdAt || 0));
-
-      const now = Date.now();
-      let remainingToAllocate = roundCurrency(amount);
-      const allocatedRecords = [];
-
-      if (candidates.length > 0) {
-        candidates.forEach(rec => {
-          if (remainingToAllocate <= 0) return;
-          const recAmt = Number(rec.amount || 0);
-          const alloc = roundCurrency(Math.min(recAmt, remainingToAllocate));
-          if (alloc <= 0) return;
-
-          rec.status = "awaiting_confirmation";
-          rec.paymentClaimedAt = now;
-          rec.paymentClaimedBy = myName;
-          rec.paymentClaimedAmount = alloc;
-          rec.payments = rec.payments || [];
-          rec.payments.push({
-            amount: alloc,
-            paidAt: now,
-            payerName: myName,
-            type: (alloc >= recAmt) ? "full" : "partial"
-          });
-          allocatedRecords.push(rec);
-          remainingToAllocate = roundCurrency(remainingToAllocate - alloc);
-        });
-      }
-
-      const lenderDisplay = activePayNowRecord.lenderName || "friend";
-      const allocatedTotal = roundCurrency(amount - remainingToAllocate);
-      let updatedHistory = PAY_ME_LATER_HISTORY;
-      if (allocatedTotal > 0 && allocatedRecords.length > 0) {
-        const firstRec = allocatedRecords[0];
-        updatedHistory = prependPayLaterHistoryEntries({
-          id: "pmlh_claim_" + now + "_" + Math.random().toString(36).substr(2, 6),
-          type: "payment_claimed",
-          createdAt: now,
-          lenderId: firstRec.lenderId || "",
-          lenderName: firstRec.lenderName || lenderDisplay,
-          borrowerId: firstRec.borrowerId || myId,
-          borrowerName: firstRec.borrowerName || myName,
-          amount: allocatedTotal,
-          note: summarizePayLaterRecordsNotes(allocatedRecords),
-          method: activePayNowMode === "custom" ? "Pay Now (Partial UPI)" : "Pay Now (Full UPI)",
-          claimTimestamp: now,
-          actorId: myId,
-          actorName: myName
-        });
-      }
-
-      const completedBtnText = document.getElementById("payNowCompletedBtnText");
-      if (completedBtnText) {
-        completedBtnText.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>Saving to Firebase...';
-      }
-
-      const success = await syncPayLaterRecordsToFirebase(PAY_ME_LATER_LIST, updatedHistory);
-      if (success) {
-        showReviewToast("📨 Payment confirmation sent to " + lenderDisplay + "! Due will close once they confirm receipt.");
-      }
-
-      closePayNowModal();
-      renderPayLaterUI();
     }
 
     function setPayLaterFilter(filter) {
@@ -16014,8 +15474,8 @@
           <div class="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-2">
             <div class="text-[10px] text-slate-400 dark:text-slate-500 truncate">
               ${canManageAsProxy
-                ? (item.lenderUpi ? ('UPI: ' + escapePayLaterHtml(item.lenderUpi)) : (hasProxyAddedRecord ? 'Proxy entry' : 'Pending due'))
-                : (isLender ? ('Lent by You' + (item.lenderUpi ? (' • UPI: ' + escapePayLaterHtml(item.lenderUpi)) : '')) : ('Lent by ' + lenderSafe + (item.lenderUpi ? (' • UPI: ' + escapePayLaterHtml(item.lenderUpi)) : '')))
+                ? (hasProxyAddedRecord ? 'Proxy entry' : 'Pending due')
+                : (isLender ? 'Lent by You' : ('Lent by ' + lenderSafe))
               }
             </div>
 
@@ -16047,16 +15507,6 @@
                   title="${canManageAsProxy ? ('Mark payment received for ' + lenderSafe + ' and settle due') : 'Confirm payment received in cash or direct transfer and settle due'}">
                   <i class="fa-solid fa-circle-check text-[10px]"></i>
                   <span>Mark Received</span>
-                </button>
-              ` : ''}
-
-              <!-- Pay Now Button (Only for Borrower who owes money) -->
-              ${isBorrower && !isPaid && hasUnclaimed ? `
-                <button onclick="openPayNowModal('${safePairKey}')"
-                  class="px-2.5 py-1 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-[11px] font-bold transition flex items-center gap-1 shadow-2xs active:scale-95"
-                  title="Preset amount & launch UPI app">
-                  <i class="fa-solid fa-bolt text-amber-300 text-[10px]"></i>
-                  <span>Pay Now</span>
                 </button>
               ` : ''}
 
@@ -16334,7 +15784,6 @@
         const identity = getUserIdentity();
         const myName = (identity && identity.name) || localStorage.getItem("vitb_user_name") || "";
         const myId = (identity && identity.id) || localStorage.getItem("vitb_user_id") || "";
-        const myUpi = localStorage.getItem("vitb_user_upi_id") || "";
         const isAdmin = isPayLaterAdmin();
 
         if (!isAdmin && payLaterWorkspaceMode === "proxy") {
@@ -16541,15 +15990,6 @@
                     ${isProxyView ? "Admin Proxy Mode • Manage others dues" : isHistoryView ? "Payment History • Last 50 transactions" : "Campus expense & debt tracker"}
                   </p>
                 </div>
-              </div>
-
-              <div class="flex items-center gap-1.5 shrink-0">
-                <button onclick="promptSetMyUpiId()"
-                  title="Set or update your default UPI ID"
-                  class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition flex items-center gap-1.5 border border-slate-200/80 dark:border-slate-700/80 shadow-2xs active:scale-95">
-                  <i class="fa-solid fa-qrcode text-amber-500 text-xs"></i>
-                  <span class="max-w-[85px] sm:max-w-none truncate">${myUpi ? escapePayLaterHtml(myUpi) : 'Set UPI'}</span>
-                </button>
               </div>
             </div>
           </div>
