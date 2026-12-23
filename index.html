@@ -1423,48 +1423,47 @@
     <!-- ===================================================================== -->
     <!-- PAY ME LATER ENTRY & MULTI-PAY SPLIT MODAL                            -->
     <!-- ===================================================================== -->
-    <div id="payLaterModal"
+    <div id="payLaterModal" onclick="if (event.target === this) closePayLaterModal()"
       class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-end sm:items-center justify-center p-4 fluid-modal-backdrop">
       <div
-        class="fluid-modal-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-sm w-full p-5 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto no-scrollbar">
-        
+        class="fluid-modal-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-sm w-full p-4 sm:p-5 shadow-2xl space-y-3.5 max-h-[92vh] overflow-y-auto no-scrollbar">
+
         <!-- Modal Header -->
-        <div class="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
-          <div class="flex items-center gap-2.5">
+        <div class="flex items-center justify-between pb-2.5 border-b border-slate-100 dark:border-slate-800">
+          <div class="flex items-center gap-2.5 min-w-0">
             <div id="payLaterModalHeaderBadge"
-              class="w-8 h-8 rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-600 text-white flex items-center justify-center text-xs font-bold shadow-sm">
+              class="w-8 h-8 rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-600 text-white flex items-center justify-center text-xs font-bold shadow-sm shrink-0">
               <i id="payLaterModalHeaderIcon" class="fa-solid fa-hand-holding-dollar"></i>
             </div>
-            <div>
-              <h3 id="payLaterModalTitle" class="text-sm font-bold text-slate-900 dark:text-white">Pay Me Later</h3>
-              <p id="payLaterModalSubtitle" class="text-[10px] text-slate-500 dark:text-slate-400">Record money lent or split an expense</p>
+            <div class="min-w-0">
+              <h3 id="payLaterModalTitle" class="text-sm font-bold text-slate-900 dark:text-white truncate">Pay Me Later</h3>
+              <p id="payLaterModalSubtitle" class="text-[10px] text-slate-500 dark:text-slate-400 truncate">Record a due or split an expense</p>
             </div>
           </div>
-          <button onclick="closePayLaterModal()" aria-label="Close Modal"
-            class="w-7 h-7 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          <button type="button" onclick="closePayLaterModal()" aria-label="Close Modal"
+            class="w-7 h-7 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0">
             <i class="fa-solid fa-xmark text-xs"></i>
           </button>
         </div>
 
-        <form id="payLaterForm" onsubmit="event.preventDefault(); submitPayLaterEntry();" class="space-y-3.5">
-          <!-- Lender (Who lent/paid the money - default identified student) -->
-          <div id="payLaterLenderStaticBox" class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 flex items-center justify-between">
-            <div class="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+        <form id="payLaterForm" onsubmit="event.preventDefault(); submitPayLaterEntry();" class="space-y-3">
+          <!-- Payer Row (Static personal OR Admin Proxy select) -->
+          <div id="payLaterLenderStaticBox" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 flex items-center justify-between gap-2">
+            <div class="text-[11px] font-semibold text-slate-600 dark:text-slate-300 truncate">
               Paid by: <span id="payLaterLenderLabel" class="font-bold text-slate-900 dark:text-white">You</span>
             </div>
-            <button type="button" id="payLaterSwitchIdentityBtn" onclick="openUserIdentityModal()" class="text-[10px] font-bold text-brandBlue dark:text-blue-400 hover:underline">
+            <button type="button" id="payLaterSwitchIdentityBtn" onclick="openUserIdentityModal()" class="text-[10px] font-bold text-brandBlue dark:text-blue-400 hover:underline shrink-0">
               Switch
             </button>
           </div>
 
-          <!-- Admin Proxy Payer Selector (only visible to Admins in Others' Dues mode) -->
           <div id="payLaterProxyLenderBox" class="hidden p-2.5 rounded-xl bg-indigo-50/80 dark:bg-indigo-950/30 border border-indigo-200/80 dark:border-indigo-800/60 space-y-1.5">
             <div class="flex items-center justify-between gap-2">
               <label for="payLaterProxyLenderSelect" class="text-[11px] font-bold text-indigo-900 dark:text-indigo-200 flex items-center gap-1.5">
                 <i class="fa-solid fa-user-shield text-indigo-600 dark:text-indigo-400"></i>
-                <span>Paid by (Who Lent?) *</span>
+                <span>Paid by *</span>
               </label>
-              <span class="px-1.5 py-0.5 rounded-md text-[9px] font-black uppercase bg-indigo-600 text-white">Admin Only</span>
+              <span class="px-1.5 py-0.5 rounded-md text-[9px] font-black uppercase bg-indigo-600 text-white">Admin</span>
             </div>
             <select id="payLaterProxyLenderSelect" onchange="handlePayLaterProxyLenderChange()"
               class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-indigo-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs font-semibold focus:outline-none focus:border-emerald-500">
@@ -1472,7 +1471,7 @@
             </select>
           </div>
 
-          <!-- Mode Selector Switch: Single Friend vs Multi-Person Split -->
+          <!-- Entry Mode Switch: Single Friend vs Split -->
           <div id="payLaterModeToggleRow" class="grid grid-cols-2 gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-2xl text-xs font-bold">
             <button type="button" id="payLaterModeSingleBtn" onclick="setPayLaterEntryMode('single')"
               class="py-1.5 px-3 rounded-xl transition shadow-2xs flex items-center justify-center gap-1.5 bg-white dark:bg-slate-700 text-slate-900 dark:text-white">
@@ -1486,211 +1485,132 @@
             </button>
           </div>
 
-          <!-- ============================================== -->
-          <!-- MODE 1: SINGLE FRIEND FORM                     -->
-          <!-- ============================================== -->
-          <div id="payLaterSingleSection" class="space-y-3.5">
-            <!-- Borrower selection -->
-            <div>
-              <label id="payLaterSingleBorrowerLabel" class="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Who took money from you? *
-              </label>
-              <select id="payLaterBorrowerSelect"
-                class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs font-medium focus:outline-none focus:border-emerald-500">
-                <option value="">-- Choose a friend --</option>
-              </select>
-            </div>
-
-            <!-- Amount -->
-            <div>
-              <label class="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Amount (₹) *
-              </label>
-              <div class="relative">
-                <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none font-bold text-emerald-600 dark:text-emerald-400 text-sm">
-                  ₹
-                </span>
-                <input type="number" id="payLaterAmountInput" min="1" step="any" placeholder="0"
-                  class="w-full pl-8 pr-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-base font-bold focus:outline-none focus:border-emerald-500" />
-              </div>
-              <p id="payLaterEditPartialHint" class="hidden text-[10px] text-amber-600 dark:text-amber-400 font-semibold mt-1"></p>
-              <!-- Quick preset amounts -->
-              <div class="flex items-center gap-1.5 mt-2 overflow-x-auto no-scrollbar">
-                <button type="button" onclick="setQuickPayLaterAmount(20)" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-[10px] font-bold text-slate-600 dark:text-slate-300 hover:text-emerald-600 transition border border-slate-200 dark:border-slate-700">+₹20</button>
-                <button type="button" onclick="setQuickPayLaterAmount(50)" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-[10px] font-bold text-slate-600 dark:text-slate-300 hover:text-emerald-600 transition border border-slate-200 dark:border-slate-700">+₹50</button>
-                <button type="button" onclick="setQuickPayLaterAmount(100)" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-[10px] font-bold text-slate-600 dark:text-slate-300 hover:text-emerald-600 transition border border-slate-200 dark:border-slate-700">+₹100</button>
-                <button type="button" onclick="setQuickPayLaterAmount(200)" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-[10px] font-bold text-slate-600 dark:text-slate-300 hover:text-emerald-600 transition border border-slate-200 dark:border-slate-700">+₹200</button>
-                <button type="button" onclick="setQuickPayLaterAmount(500)" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-[10px] font-bold text-slate-600 dark:text-slate-300 hover:text-emerald-600 transition border border-slate-200 dark:border-slate-700">+₹500</button>
-              </div>
-            </div>
+          <!-- MODE 1: SINGLE FRIEND PICKER -->
+          <div id="payLaterSingleSection">
+            <label id="payLaterSingleBorrowerLabel" class="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+              Who took money from you? *
+            </label>
+            <select id="payLaterBorrowerSelect"
+              class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs font-medium focus:outline-none focus:border-emerald-500">
+              <option value="">-- Choose a friend --</option>
+            </select>
           </div>
 
-          <!-- ============================================== -->
-          <!-- MODE 2: MULTI-PERSON SPLIT FORM                -->
-          <!-- ============================================== -->
-          <div id="payLaterMultiSection" class="hidden space-y-3.5">
-            <!-- Friends Multi-Selection Box -->
+          <!-- MODE 2: MULTI-PERSON SPLIT PICKER -->
+          <div id="payLaterMultiSection" class="hidden space-y-2.5">
             <div>
               <div class="flex items-center justify-between mb-1.5">
-                <label class="block text-[11px] font-bold text-slate-700 dark:text-slate-300">
-                  Select Friends to Split With *
+                <label class="text-[11px] font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                  <span>Split With *</span>
+                  <span id="payLaterMultiSelectedCountBadge" class="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                    (0)
+                  </span>
                 </label>
-                <div class="flex items-center gap-2">
-                  <button type="button" onclick="selectAllMultiBorrowers()" class="text-[10px] font-bold text-brandBlue dark:text-blue-400 hover:underline">Select All</button>
-                  <span class="text-slate-300 dark:text-slate-700 text-xs">·</span>
-                  <button type="button" onclick="clearAllMultiBorrowers()" class="text-[10px] font-bold text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:underline">Clear</button>
+                <div class="flex items-center gap-2 text-[10px] font-bold">
+                  <button type="button" onclick="selectAllMultiBorrowers()" class="text-brandBlue dark:text-blue-400 hover:underline">All</button>
+                  <span class="text-slate-300 dark:text-slate-700">·</span>
+                  <button type="button" onclick="clearAllMultiBorrowers()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:underline">Clear</button>
                 </div>
               </div>
 
-              <!-- Scrollable Chips of Friends -->
-              <div id="payLaterMultiFriendsList" class="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto p-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 no-scrollbar">
+              <div id="payLaterMultiFriendsList" class="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto p-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 no-scrollbar">
                 <!-- Dynamically rendered by renderMultiPayFriendsList() -->
               </div>
 
-              <!-- Add custom friend input for split -->
               <div class="flex items-center gap-1.5 mt-2">
-                <input type="text" id="payLaterMultiCustomFriendInput" placeholder="Add other friend name..."
+                <input type="text" id="payLaterMultiCustomFriendInput" placeholder="Add other friend..."
                   class="flex-1 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs font-medium focus:outline-none focus:border-emerald-500" />
                 <button type="button" onclick="addCustomMultiBorrower()"
-                  class="px-2.5 py-1.5 rounded-xl bg-slate-200 dark:bg-slate-700 hover:bg-emerald-600 hover:text-white text-slate-700 dark:text-slate-200 text-xs font-bold transition">
+                  class="px-2.5 py-1.5 rounded-xl bg-slate-200 dark:bg-slate-700 hover:bg-emerald-600 hover:text-white text-slate-700 dark:text-slate-200 text-xs font-bold transition shrink-0">
                   + Add
                 </button>
               </div>
-
-              <div class="mt-1 flex items-center justify-between">
-                <span id="payLaterMultiSelectedCountBadge" class="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
-                  0 friends selected
-                </span>
-                <span class="text-[10px] text-slate-400">Tap friends to toggle</span>
-              </div>
             </div>
 
-            <!-- Split Calculation Type -->
-            <div>
-              <label class="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                How to split?
-              </label>
-              <div class="grid grid-cols-2 gap-1 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-xl text-xs font-semibold">
-                <button type="button" id="payLaterSplitTypeTotalBtn" onclick="setMultiPaySplitType('total')"
-                  class="py-1 px-2.5 rounded-lg text-xs font-bold transition bg-emerald-600 text-white shadow-2xs">
-                  Total Bill (Split Equally)
-                </button>
-                <button type="button" id="payLaterSplitTypePerBtn" onclick="setMultiPaySplitType('per_person')"
-                  class="py-1 px-2.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900">
-                  Exact Per Person
-                </button>
-              </div>
+            <div class="grid grid-cols-2 gap-1 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-xl text-xs">
+              <button type="button" id="payLaterSplitTypeTotalBtn" onclick="setMultiPaySplitType('total')"
+                class="py-1 px-2.5 rounded-lg text-[11px] font-bold transition bg-emerald-600 text-white shadow-2xs">
+                Total Bill
+              </button>
+              <button type="button" id="payLaterSplitTypePerBtn" onclick="setMultiPaySplitType('per_person')"
+                class="py-1 px-2.5 rounded-lg text-[11px] font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900">
+                Per Person
+              </button>
             </div>
 
-            <!-- Multi Amount Inputs: Total Bill -->
-            <div id="payLaterMultiTotalSection" class="space-y-2">
-              <label class="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Total Bill Amount (₹) *
-              </label>
-              <div class="relative">
-                <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none font-bold text-emerald-600 dark:text-emerald-400 text-sm">
-                  ₹
-                </span>
-                <input type="number" id="payLaterMultiTotalAmountInput" min="1" step="any" placeholder="0" oninput="updateMultiPayPreview()"
-                  class="w-full pl-8 pr-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-base font-bold focus:outline-none focus:border-emerald-500" />
-              </div>
-              <!-- Presets for total bill -->
-              <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-                <button type="button" onclick="setQuickMultiTotalAmount(50)" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-600 dark:text-slate-300 hover:text-emerald-600 border border-slate-200 dark:border-slate-700">+₹50</button>
-                <button type="button" onclick="setQuickMultiTotalAmount(100)" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-600 dark:text-slate-300 hover:text-emerald-600 border border-slate-200 dark:border-slate-700">+₹100</button>
-                <button type="button" onclick="setQuickMultiTotalAmount(200)" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-600 dark:text-slate-300 hover:text-emerald-600 border border-slate-200 dark:border-slate-700">+₹200</button>
-                <button type="button" onclick="setQuickMultiTotalAmount(500)" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-600 dark:text-slate-300 hover:text-emerald-600 border border-slate-200 dark:border-slate-700">+₹500</button>
-                <button type="button" onclick="setQuickMultiTotalAmount(1000)" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-600 dark:text-slate-300 hover:text-emerald-600 border border-slate-200 dark:border-slate-700">+₹1000</button>
-              </div>
-
-              <!-- Include Myself Checkbox -->
-              <label class="flex items-center gap-2 cursor-pointer pt-1">
-                <input type="checkbox" id="payLaterMultiIncludeSelf" checked onchange="updateMultiPayPreview()"
-                  class="rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4 bg-slate-100 dark:bg-slate-800 border-slate-300 dark:border-slate-600" />
-                <span id="payLaterMultiIncludeSelfLabel" class="text-xs text-slate-700 dark:text-slate-300 font-medium">
-                  Include myself in split <span class="text-[10px] text-slate-400">(I consumed too)</span>
-                </span>
-              </label>
-            </div>
-
-            <!-- Multi Amount Inputs: Fixed Per Person -->
-            <div id="payLaterMultiPerSection" class="hidden space-y-2">
-              <label class="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Amount Each Person Owes (₹) *
-              </label>
-              <div class="relative">
-                <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none font-bold text-emerald-600 dark:text-emerald-400 text-sm">
-                  ₹
-                </span>
-                <input type="number" id="payLaterMultiPerPersonAmountInput" min="1" step="any" placeholder="0" oninput="updateMultiPayPreview()"
-                  class="w-full pl-8 pr-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-base font-bold focus:outline-none focus:border-emerald-500" />
-              </div>
-              <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-                <button type="button" onclick="setQuickMultiPerAmount(20)" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-600 dark:text-slate-300 hover:text-emerald-600 border border-slate-200 dark:border-slate-700">+₹20</button>
-                <button type="button" onclick="setQuickMultiPerAmount(50)" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-600 dark:text-slate-300 hover:text-emerald-600 border border-slate-200 dark:border-slate-700">+₹50</button>
-                <button type="button" onclick="setQuickMultiPerAmount(100)" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-600 dark:text-slate-300 hover:text-emerald-600 border border-slate-200 dark:border-slate-700">+₹100</button>
-                <button type="button" onclick="setQuickMultiPerAmount(200)" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-600 dark:text-slate-300 hover:text-emerald-600 border border-slate-200 dark:border-slate-700">+₹200</button>
-              </div>
-            </div>
-
-            <!-- Dynamic Live Split Preview Box -->
-            <div class="p-3 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/60 space-y-1.5">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-bold text-emerald-950 dark:text-emerald-200">Each Person Owes:</span>
-                <span id="payLaterMultiPreviewEachPerson" class="text-base font-black text-emerald-700 dark:text-emerald-400">₹0</span>
-              </div>
-              <div class="text-[11px] text-emerald-800 dark:text-emerald-300/80 flex items-center justify-between">
-                <span>Total to Collect:</span>
-                <span id="payLaterMultiPreviewTotalCollect" class="font-bold">₹0</span>
-              </div>
-              <div class="text-[11px] text-slate-600 dark:text-slate-400 flex items-center justify-between">
-                <span id="payLaterMultiPreviewMyShareLabel">Your share (paid by you):</span>
-                <span id="payLaterMultiPreviewMyShare" class="font-bold">₹0</span>
-              </div>
-              <div class="pt-1 border-t border-emerald-200/60 dark:border-emerald-800/50 text-[10px] text-slate-500 dark:text-slate-400 truncate">
-                <span class="font-bold text-slate-700 dark:text-slate-300">Splitting with:</span>
-                <span id="payLaterMultiPreviewFriendsList">No friends selected</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- ============================================== -->
-          <!-- COMMON INPUT: NOTE                              -->
-          <!-- ============================================== -->
-          <!-- Note / Description -->
-          <div>
-            <label class="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-              For what? (Reason / Note)
+            <label id="payLaterMultiIncludeSelfRow" class="flex items-center gap-2 cursor-pointer px-0.5">
+              <input type="checkbox" id="payLaterMultiIncludeSelf" checked onchange="updateMultiPayPreview()"
+                class="rounded text-emerald-600 focus:ring-emerald-500 w-3.5 h-3.5 bg-slate-100 dark:bg-slate-800 border-slate-300 dark:border-slate-600" />
+              <span id="payLaterMultiIncludeSelfLabel" class="text-[11px] text-slate-700 dark:text-slate-300 font-medium">
+                Include myself in split
+              </span>
             </label>
-            <input type="text" id="payLaterNoteInput" placeholder="e.g. Canteen lunch, Chai & Maggi, Auto fare..."
-              class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs font-medium focus:outline-none focus:border-emerald-500" />
-            <!-- Quick reason chips -->
-            <div class="flex items-center gap-1.5 mt-2 flex-wrap">
-              <button type="button" onclick="setQuickPayLaterNote('Canteen')" class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900">🍔 Canteen</button>
-              <button type="button" onclick="setQuickPayLaterNote('Chai & Snacks')" class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900">☕ Chai</button>
-              <button type="button" onclick="setQuickPayLaterNote('Auto / Cab')" class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900">🚖 Auto</button>
-              <button type="button" onclick="setQuickPayLaterNote('Printout')" class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900">🖨️ Printout</button>
-              <button type="button" onclick="setQuickPayLaterNote('Borrowed Cash')" class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900">💵 Cash</button>
+          </div>
+
+          <!-- UNIFIED AMOUNT INPUT & SINGLE PRESET ROW -->
+          <div>
+            <label id="payLaterAmountLabel" for="payLaterAmountInput" class="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+              Amount (₹) *
+            </label>
+            <div class="relative">
+              <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none font-bold text-emerald-600 dark:text-emerald-400 text-sm">
+                ₹
+              </span>
+              <input type="number" id="payLaterAmountInput" min="1" step="any" placeholder="0" oninput="handlePayLaterAmountInputChange()"
+                class="w-full pl-8 pr-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-base font-bold focus:outline-none focus:border-emerald-500" />
+            </div>
+            <p id="payLaterEditPartialHint" class="hidden text-[10px] text-amber-600 dark:text-amber-400 font-semibold mt-1"></p>
+            <div class="flex items-center gap-1.5 mt-1.5 overflow-x-auto no-scrollbar">
+              <button type="button" onclick="setQuickPayLaterAmount(20)" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-[10px] font-bold text-slate-600 dark:text-slate-300 hover:text-emerald-600 transition border border-slate-200 dark:border-slate-700 shrink-0">+₹20</button>
+              <button type="button" onclick="setQuickPayLaterAmount(50)" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-[10px] font-bold text-slate-600 dark:text-slate-300 hover:text-emerald-600 transition border border-slate-200 dark:border-slate-700 shrink-0">+₹50</button>
+              <button type="button" onclick="setQuickPayLaterAmount(100)" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-[10px] font-bold text-slate-600 dark:text-slate-300 hover:text-emerald-600 transition border border-slate-200 dark:border-slate-700 shrink-0">+₹100</button>
+              <button type="button" onclick="setQuickPayLaterAmount(200)" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-[10px] font-bold text-slate-600 dark:text-slate-300 hover:text-emerald-600 transition border border-slate-200 dark:border-slate-700 shrink-0">+₹200</button>
+              <button type="button" onclick="setQuickPayLaterAmount(500)" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-[10px] font-bold text-slate-600 dark:text-slate-300 hover:text-emerald-600 transition border border-slate-200 dark:border-slate-700 shrink-0">+₹500</button>
             </div>
           </div>
 
-          <!-- Submit Buttons -->
-          <div class="pt-2 flex items-center justify-between gap-2">
+          <!-- LIVE SPLIT SUMMARY (Only visible in Split mode) -->
+          <div id="payLaterMultiPreviewBox" class="hidden p-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/60 space-y-1">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-bold text-emerald-950 dark:text-emerald-200">Each owes</span>
+              <span id="payLaterMultiPreviewEachPerson" class="text-sm font-black text-emerald-700 dark:text-emerald-400">₹0</span>
+            </div>
+            <div class="flex items-center justify-between gap-2 text-[11px] text-emerald-800 dark:text-emerald-300/80 flex-wrap">
+              <span>Collect: <strong id="payLaterMultiPreviewTotalCollect">₹0</strong></span>
+              <span id="payLaterMultiPreviewMyShareWrap" class="text-slate-600 dark:text-slate-400">
+                <span id="payLaterMultiPreviewMyShareLabel">Your share:</span>
+                <strong id="payLaterMultiPreviewMyShare">₹0</strong>
+              </span>
+            </div>
+          </div>
+
+          <!-- NOTE -->
+          <div>
+            <label for="payLaterNoteInput" class="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+              Note <span class="font-normal text-slate-400">(Optional)</span>
+            </label>
+            <input type="text" id="payLaterNoteInput" placeholder="e.g. Canteen, Chai, Auto fare..."
+              class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs font-medium focus:outline-none focus:border-emerald-500" />
+            <div class="flex items-center gap-1.5 mt-1.5 overflow-x-auto no-scrollbar">
+              <button type="button" onclick="setQuickPayLaterNote('Canteen')" class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 shrink-0">Canteen</button>
+              <button type="button" onclick="setQuickPayLaterNote('Chai & Snacks')" class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 shrink-0">Chai</button>
+              <button type="button" onclick="setQuickPayLaterNote('Auto / Cab')" class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 shrink-0">Auto</button>
+              <button type="button" onclick="setQuickPayLaterNote('Printout')" class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 shrink-0">Printout</button>
+              <button type="button" onclick="setQuickPayLaterNote('Borrowed Cash')" class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 shrink-0">Cash</button>
+            </div>
+          </div>
+
+          <!-- Footer Action Row -->
+          <div class="pt-1 flex items-center gap-2">
             <button type="button" id="deletePayLaterRecordBtn" onclick="deleteEditingPayLaterRecord()"
-              class="hidden px-3 py-2 rounded-xl text-xs font-bold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/60 border border-rose-200/80 dark:border-rose-800/60 transition active:scale-95 flex items-center gap-1.5">
+              class="hidden px-3 py-2 rounded-xl text-xs font-bold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/60 border border-rose-200/80 dark:border-rose-800/60 transition active:scale-95 flex items-center gap-1.5 shrink-0">
               <i class="fa-solid fa-trash-can text-[11px]"></i>
               <span>Delete</span>
             </button>
-            <div class="flex items-center gap-2 ml-auto">
-              <button type="button" onclick="closePayLaterModal()"
-                class="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
-                Cancel
-              </button>
-              <button type="submit" id="submitPayLaterBtn"
-                class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-sm active:scale-95 flex items-center gap-1.5">
-                <span id="submitPayLaterBtnText"><i class="fa-solid fa-check mr-1"></i>Save &amp; Notify Friend</span>
-              </button>
-            </div>
+            <button type="submit" id="submitPayLaterBtn"
+              class="flex-1 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-sm active:scale-95 flex items-center justify-center gap-1.5">
+              <span id="submitPayLaterBtnText"><i class="fa-solid fa-check mr-1"></i>Save &amp; Notify Friend</span>
+            </button>
           </div>
         </form>
       </div>
@@ -13375,21 +13295,32 @@
           : "Who took money from you? *";
       }
 
+      const amountLabel = document.getElementById("payLaterAmountLabel");
+      if (amountLabel) {
+        if (payLaterEntryMode === "single") {
+          amountLabel.textContent = "Amount (₹) *";
+        } else if (payLaterMultiSplitType === "total") {
+          amountLabel.textContent = "Total Bill (₹) *";
+        } else {
+          amountLabel.textContent = "Amount Each (₹) *";
+        }
+      }
+
       const includeSelfLabel = document.getElementById("payLaterMultiIncludeSelfLabel");
       if (includeSelfLabel) {
         if (isProxy) {
           const who = lenderName ? escapePayLaterHtml(lenderName) : "payer";
-          includeSelfLabel.innerHTML = `Include ${who} in split <span class="text-[10px] text-slate-400">(Payer consumed too)</span>`;
+          includeSelfLabel.textContent = `Include ${who} in split`;
         } else {
-          includeSelfLabel.innerHTML = 'Include myself in split <span class="text-[10px] text-slate-400">(I consumed too)</span>';
+          includeSelfLabel.textContent = "Include myself in split";
         }
       }
 
       const myShareLabel = document.getElementById("payLaterMultiPreviewMyShareLabel");
       if (myShareLabel) {
         myShareLabel.textContent = isProxy
-          ? (lenderName ? (lenderName + "'s share (paid by " + lenderName + "):") : "Payer's share:")
-          : "Your share (paid by you):";
+          ? (lenderName ? (lenderName + "'s share:") : "Payer's share:")
+          : "Your share:";
       }
 
       const submitText = document.getElementById("submitPayLaterBtnText");
@@ -13437,6 +13368,7 @@
       const multiBtn = document.getElementById("payLaterModeMultiBtn");
       const singleSec = document.getElementById("payLaterSingleSection");
       const multiSec = document.getElementById("payLaterMultiSection");
+      const previewBox = document.getElementById("payLaterMultiPreviewBox");
 
       if (mode === "single") {
         if (singleBtn) {
@@ -13447,6 +13379,7 @@
         }
         if (singleSec) singleSec.classList.remove("hidden");
         if (multiSec) multiSec.classList.add("hidden");
+        if (previewBox) previewBox.classList.add("hidden");
         if (isModalVisible && singleSec) animateFluidEnter(singleSec);
         updatePayLaterModalDynamicLabels();
       } else {
@@ -13458,6 +13391,7 @@
         }
         if (singleSec) singleSec.classList.add("hidden");
         if (multiSec) multiSec.classList.remove("hidden");
+        if (previewBox) previewBox.classList.remove("hidden");
         if (isModalVisible && multiSec) animateFluidEnter(multiSec);
         updatePayLaterModalDynamicLabels();
         updateMultiPayPreview();
@@ -13555,43 +13489,28 @@
     }
 
     function setMultiPaySplitType(type) {
-      const changed = payLaterMultiSplitType !== type;
       payLaterMultiSplitType = type;
       const totalBtn = document.getElementById("payLaterSplitTypeTotalBtn");
       const perBtn = document.getElementById("payLaterSplitTypePerBtn");
-      const totalSec = document.getElementById("payLaterMultiTotalSection");
-      const perSec = document.getElementById("payLaterMultiPerSection");
+      const includeSelfRow = document.getElementById("payLaterMultiIncludeSelfRow");
 
       if (type === "total") {
-        if (totalBtn) totalBtn.className = "py-1 px-2.5 rounded-lg text-xs font-bold transition bg-emerald-600 text-white shadow-2xs";
-        if (perBtn) perBtn.className = "py-1 px-2.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900";
-        if (totalSec) totalSec.classList.remove("hidden");
-        if (perSec) perSec.classList.add("hidden");
-        if (changed && totalSec) animateFluidEnter(totalSec);
+        if (totalBtn) totalBtn.className = "py-1 px-2.5 rounded-lg text-[11px] font-bold transition bg-emerald-600 text-white shadow-2xs";
+        if (perBtn) perBtn.className = "py-1 px-2.5 rounded-lg text-[11px] font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900";
+        if (includeSelfRow) includeSelfRow.classList.remove("hidden");
       } else {
-        if (totalBtn) totalBtn.className = "py-1 px-2.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900";
-        if (perBtn) perBtn.className = "py-1 px-2.5 rounded-lg text-xs font-bold transition bg-emerald-600 text-white shadow-2xs";
-        if (totalSec) totalSec.classList.add("hidden");
-        if (perSec) perSec.classList.remove("hidden");
-        if (changed && perSec) animateFluidEnter(perSec);
+        if (totalBtn) totalBtn.className = "py-1 px-2.5 rounded-lg text-[11px] font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900";
+        if (perBtn) perBtn.className = "py-1 px-2.5 rounded-lg text-[11px] font-bold transition bg-emerald-600 text-white shadow-2xs";
+        if (includeSelfRow) includeSelfRow.classList.add("hidden");
       }
+      updatePayLaterModalDynamicLabels();
       updateMultiPayPreview();
     }
 
-    function setQuickMultiTotalAmount(val) {
-      const input = document.getElementById("payLaterMultiTotalAmountInput");
-      if (!input) return;
-      const cur = parseFloat(input.value) || 0;
-      input.value = cur + val;
-      updateMultiPayPreview();
-    }
-
-    function setQuickMultiPerAmount(val) {
-      const input = document.getElementById("payLaterMultiPerPersonAmountInput");
-      if (!input) return;
-      const cur = parseFloat(input.value) || 0;
-      input.value = cur + val;
-      updateMultiPayPreview();
+    function handlePayLaterAmountInputChange() {
+      if (payLaterEntryMode === "multi") {
+        updateMultiPayPreview();
+      }
     }
 
     function updateMultiPayPreview() {
@@ -13599,7 +13518,7 @@
       const eachPersonEl = document.getElementById("payLaterMultiPreviewEachPerson");
       const totalCollectEl = document.getElementById("payLaterMultiPreviewTotalCollect");
       const myShareEl = document.getElementById("payLaterMultiPreviewMyShare");
-      const friendsListPreview = document.getElementById("payLaterMultiPreviewFriendsList");
+      const myShareWrap = document.getElementById("payLaterMultiPreviewMyShareWrap");
       const submitText = document.getElementById("submitPayLaterBtnText");
 
       const effectiveLender = getPayLaterEffectiveLender();
@@ -13618,34 +13537,31 @@
       });
 
       if (countBadge) {
-        if (hasJudweSelected) {
-          countBadge.textContent = `${friendsCount} friends (${totalFriendShares} shares • Judwe counts as 2) selected`;
-        } else {
-          countBadge.textContent = `${friendsCount} friend${friendsCount === 1 ? '' : 's'} selected`;
-        }
+        countBadge.textContent = hasJudweSelected
+          ? `(${friendsCount} · ${totalFriendShares} shares)`
+          : `(${friendsCount})`;
       }
+
+      const amountInput = document.getElementById("payLaterAmountInput");
+      const enteredAmount = parseFloat(amountInput ? amountInput.value : 0) || 0;
+      const includeSelfEl = document.getElementById("payLaterMultiIncludeSelf");
+      const includeSelf = (payLaterMultiSplitType === "total") && (includeSelfEl ? includeSelfEl.checked : true);
+      const selfShares = includeSelf ? getFriendShares(lenderId, lenderName) : 0;
+      const totalDivisor = totalFriendShares + selfShares;
 
       let perPerson = 0;
       let totalCollect = 0;
       let myShare = 0;
-      const includeSelfEl = document.getElementById("payLaterMultiIncludeSelf");
-      const includeSelf = includeSelfEl ? includeSelfEl.checked : true;
-      const selfShares = includeSelf ? getFriendShares(lenderId, lenderName) : 0;
-      const totalDivisor = totalFriendShares + selfShares;
 
       if (payLaterMultiSplitType === "total") {
-        const totalInput = document.getElementById("payLaterMultiTotalAmountInput");
-        const total = parseFloat(totalInput ? totalInput.value : 0) || 0;
-        if (totalDivisor > 0 && total > 0) {
-          perPerson = Math.round((total / totalDivisor) * 100) / 100;
+        if (totalDivisor > 0 && enteredAmount > 0) {
+          perPerson = Math.round((enteredAmount / totalDivisor) * 100) / 100;
           totalCollect = Math.round((perPerson * totalFriendShares) * 100) / 100;
           myShare = includeSelf ? Math.round((perPerson * selfShares) * 100) / 100 : 0;
         }
       } else {
-        const perInput = document.getElementById("payLaterMultiPerPersonAmountInput");
-        perPerson = parseFloat(perInput ? perInput.value : 0) || 0;
+        perPerson = enteredAmount;
         totalCollect = Math.round((perPerson * totalFriendShares) * 100) / 100;
-        myShare = includeSelf ? Math.round((perPerson * selfShares) * 100) / 100 : 0;
       }
 
       if (eachPersonEl) {
@@ -13656,28 +13572,20 @@
         }
       }
       if (totalCollectEl) totalCollectEl.textContent = "₹" + totalCollect;
-      if (myShareEl) {
-        if (includeSelf) {
-          myShareEl.parentElement.classList.remove("hidden");
-          myShareEl.textContent = "₹" + myShare + (selfShares > 1 ? " (2 shares for Judwe)" : "");
+      if (myShareWrap) {
+        if (includeSelf && myShareEl) {
+          myShareWrap.classList.remove("hidden");
+          myShareEl.textContent = "₹" + myShare + (selfShares > 1 ? " (2x)" : "");
         } else {
-          myShareEl.parentElement.classList.add("hidden");
+          myShareWrap.classList.add("hidden");
         }
-      }
-
-      if (friendsListPreview) {
-        const names = Array.from(payLaterMultiSelectedFriends.values()).map(f => {
-          const shares = getFriendShares(f.id, f.name);
-          return shares > 1 ? `${f.name} (2x = ₹${Math.round(perPerson * shares * 100) / 100})` : `${f.name} (₹${perPerson})`;
-        });
-        friendsListPreview.textContent = names.length > 0 ? names.join(", ") : "No friends selected";
       }
 
       if (submitText && !editingPayLaterRecordId && payLaterEntryMode === "multi") {
         if (friendsCount > 0) {
           submitText.innerHTML = isProxy && lenderName
             ? `<i class="fa-solid fa-users mr-1.5"></i>Split for ${escapePayLaterHtml(lenderName)} (₹${totalCollect})`
-            : `<i class="fa-solid fa-users mr-1.5"></i>Request Total ₹${totalCollect} (${totalFriendShares} shares)`;
+            : `<i class="fa-solid fa-users mr-1.5"></i>Request ₹${totalCollect} (${totalFriendShares} shares)`;
         } else {
           submitText.innerHTML = `<i class="fa-solid fa-users mr-1.5"></i>Select Friends to Split`;
         }
@@ -13788,14 +13696,10 @@
 
       const amountInput = document.getElementById("payLaterAmountInput");
       if (amountInput) amountInput.value = "";
-      const multiTotalInput = document.getElementById("payLaterMultiTotalAmountInput");
-      if (multiTotalInput) multiTotalInput.value = "";
-      const multiPerInput = document.getElementById("payLaterMultiPerPersonAmountInput");
-      if (multiPerInput) multiPerInput.value = "";
       const noteInput = document.getElementById("payLaterNoteInput");
       if (noteInput) noteInput.value = "";
 
-      updatePayLaterModalDynamicLabels();
+      setMultiPaySplitType("total");
       renderMultiPayFriendsList();
       setPayLaterEntryMode(mode || "single");
       modal.classList.remove("hidden");
@@ -13974,6 +13878,9 @@
       if (!amountInput) return;
       const cur = parseFloat(amountInput.value) || 0;
       amountInput.value = cur + val;
+      if (payLaterEntryMode === "multi") {
+        updateMultiPayPreview();
+      }
     }
 
     function setQuickPayLaterNote(note) {
@@ -14243,8 +14150,10 @@
           return;
         }
 
+        const amountInput = document.getElementById("payLaterAmountInput");
+        const enteredAmount = parseFloat(amountInput ? amountInput.value : 0) || 0;
         const includeSelfEl = document.getElementById("payLaterMultiIncludeSelf");
-        const includeSelf = includeSelfEl ? includeSelfEl.checked : true;
+        const includeSelf = (payLaterMultiSplitType === "total") && (includeSelfEl ? includeSelfEl.checked : true);
         const selfShares = includeSelf ? getFriendShares(lenderId, lenderName) : 0;
 
         let totalFriendShares = 0;
@@ -14257,21 +14166,19 @@
         let totalBill = 0;
 
         if (payLaterMultiSplitType === "total") {
-          const totalInput = document.getElementById("payLaterMultiTotalAmountInput");
-          totalBill = parseFloat(totalInput ? totalInput.value : 0) || 0;
+          totalBill = enteredAmount;
           if (totalBill <= 0 || totalDivisor <= 0) {
             alert("Please enter a valid total bill amount.");
             return;
           }
           perPerson = Math.round((totalBill / totalDivisor) * 100) / 100;
         } else {
-          const perInput = document.getElementById("payLaterMultiPerPersonAmountInput");
-          perPerson = parseFloat(perInput ? perInput.value : 0) || 0;
+          perPerson = enteredAmount;
           if (perPerson <= 0) {
             alert("Please enter a valid per-person amount.");
             return;
           }
-          totalBill = Math.round((perPerson * totalDivisor) * 100) / 100;
+          totalBill = Math.round((perPerson * totalFriendShares) * 100) / 100;
         }
 
         if (perPerson <= 0) {
