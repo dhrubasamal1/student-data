@@ -1064,14 +1064,10 @@
             <span id="latestPapersCloudDot" class="inline-flex items-center shrink-0"></span>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
-            <span id="papersCountBadge"
-              class="text-[10px] font-mono font-bold text-brandBlue bg-blue-50 dark:bg-blue-950/60 border border-blue-100 dark:border-blue-900/60 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1.5">
-              Loading...
-            </span>
             <button type="button" id="papersUploadBtn" onclick="handlePapersHeaderUploadClick()" title="Upload question paper photos"
               class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-brandBlue hover:bg-brandBlueHover text-white text-[11px] font-bold transition shadow-2xs active:scale-95 cursor-pointer">
               <i class="fa-solid fa-cloud-arrow-up text-[10px]"></i>
-              <span id="papersUploadBtnText">Upload Photos</span>
+              <span id="papersUploadBtnText">Upload</span>
             </button>
             <button type="button" id="papersRefreshBtn" onclick="handlePapersHeaderRefreshClick()" title="Sync latest papers"
               class="w-7 h-7 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center transition cursor-pointer">
@@ -2083,19 +2079,14 @@
         class="fluid-modal-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl w-full max-w-md shadow-2xl p-4 sm:p-5 space-y-3.5 my-auto"
         style="max-height: 92vh; overflow-y: auto;">
         <!-- Header -->
-        <div class="flex items-start justify-between gap-3 pb-2 border-b border-slate-100 dark:border-slate-800">
+        <div class="flex items-center justify-between gap-3 pb-2 border-b border-slate-100 dark:border-slate-800">
           <div class="flex items-center gap-2.5 min-w-0">
             <div class="w-9 h-9 rounded-2xl bg-brandBlue text-white flex items-center justify-center text-sm shadow-xs shrink-0">
               <i class="fa-solid fa-images"></i>
             </div>
-            <div class="min-w-0">
-              <h3 id="uploadLatestPaperModalTitle" class="text-sm sm:text-base font-black text-slate-900 dark:text-white truncate">
-                Upload Latest Paper Photos
-              </h3>
-              <p id="uploadLatestPaperModalSubtitle" class="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                Saved subject &amp; exam-wise in Firebase • Multi-photo
-              </p>
-            </div>
+            <h3 id="uploadLatestPaperModalTitle" class="text-sm sm:text-base font-black text-slate-900 dark:text-white truncate">
+              Upload Latest Paper Photos
+            </h3>
           </div>
           <button type="button" id="closeLatestUploadModalBtn" onclick="closeLatestPaperUploadModal()" aria-label="Close Latest Upload Modal"
             class="w-7 h-7 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0">
@@ -18340,13 +18331,9 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
 
     function renderPapersFilters() {
       const bar = document.getElementById("papersFilterBar");
-      const badge = document.getElementById("papersCountBadge");
       const list = getVisiblePapersCatalog();
       const myCourseCodes = getCurrentStudentCourseCodeSet();
 
-      if (badge) {
-        badge.textContent = isPapersLoading ? "Loading..." : `${list.length} Papers`;
-      }
       if (!bar) return;
 
       const counts = { all: list.length, MTE: 0, TEE: 0, "CAT 1": 0, "CAT 2": 0 };
@@ -19588,21 +19575,9 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
 
     function renderLatestPapersFilters() {
       const bar = document.getElementById("papersFilterBar");
-      const badge = document.getElementById("papersCountBadge");
       const list = getLatestPapersList();
       const myCourseCodes = getCurrentStudentCourseCodeSet();
 
-      const totalPhotos = list.reduce((sum, p) => sum + Number(p.imageCount || 0), 0);
-
-      if (badge) {
-        if (isLatestPapersLoading && list.length === 0) {
-          badge.textContent = "Loading...";
-        } else {
-          badge.textContent = totalPhotos > 0
-            ? `${totalPhotos} Photo${totalPhotos === 1 ? "" : "s"}`
-            : "0 Photos";
-        }
-      }
       if (!bar) return;
 
       const counts = { all: list.length, "CAT 1": 0, "CAT 2": 0, "TEE": 0 };
@@ -19799,25 +19774,20 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
 
         return `
           <div class="bg-white dark:bg-slate-900 border ${group.isMyCourse ? "border-emerald-300 dark:border-emerald-800/80" : "border-slate-200/90 dark:border-slate-800"} rounded-2xl p-3.5 shadow-xs space-y-2.5">
-            <div class="flex items-start justify-between gap-2">
-              <div class="min-w-0">
-                <div class="flex items-center gap-1.5 flex-wrap">
-                  <span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100">
-                    ${escapeWeeklyHtml(group.code)}
+            <div>
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100">
+                  ${escapeWeeklyHtml(group.code)}
+                </span>
+                ${group.isMyCourse ? `
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 inline-flex items-center gap-1">
+                    <i class="fa-solid fa-check text-[9px]"></i> Your Course
                   </span>
-                  ${group.isMyCourse ? `
-                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 inline-flex items-center gap-1">
-                      <i class="fa-solid fa-check text-[9px]"></i> Your Course
-                    </span>
-                  ` : ""}
-                </div>
-                <h3 class="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 mt-1 leading-snug">
-                  ${escapeWeeklyHtml(group.name)}
-                </h3>
+                ` : ""}
               </div>
-              <span class="text-[10px] font-mono font-bold text-slate-400 dark:text-slate-500 shrink-0 pt-0.5">
-                ${group.totalPhotos} ${group.totalPhotos === 1 ? "photo" : "photos"}
-              </span>
+              <h3 class="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 mt-1 leading-snug">
+                ${escapeWeeklyHtml(group.name)}
+              </h3>
             </div>
             <div class="space-y-2">
               ${rowsHtml.join("")}
@@ -19975,12 +19945,10 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
       const appendBanner = document.getElementById("latestUploadAppendBanner");
       const metaFields = document.getElementById("latestUploadMetaFields");
       const titleEl = document.getElementById("uploadLatestPaperModalTitle");
-      const subTitleEl = document.getElementById("uploadLatestPaperModalSubtitle");
 
       const existingPaper = latestUploadAppendPaperId ? normalizeLatestPaperMeta(latestUploadAppendPaperId, latestPapersMap[latestUploadAppendPaperId]) : null;
       if (latestUploadAppendPaperId && existingPaper) {
         if (titleEl) titleEl.textContent = "Add More Paper Photos";
-        if (subTitleEl) subTitleEl.textContent = "Append additional pages to this paper in Firebase";
         if (appendBanner) {
           appendBanner.classList.remove("hidden");
           const cBadge = document.getElementById("latestAppendCodeBadge");
@@ -19999,7 +19967,6 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
       } else {
         latestUploadAppendPaperId = null;
         if (titleEl) titleEl.textContent = "Upload Latest Paper Photos";
-        if (subTitleEl) subTitleEl.textContent = "Saved subject & exam-wise in Firebase • Multi-photo";
         if (appendBanner) appendBanner.classList.add("hidden");
         if (metaFields) metaFields.classList.remove("hidden");
 

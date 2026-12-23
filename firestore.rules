@@ -9,6 +9,7 @@ service cloud.firestore {
      * - Public app (branch: public) shares:
      *     - /teacher_reviews/all_reviews & all_reviews_N (anonymous reviews)
      *     - /teacher_reviews/papers_moderation (public read & report, admin-only hide)
+     *     - /teacher_reviews/latest_papers_index & latest_papers_pkg_* (shared latest exam photos)
      *     - /teacher_reviews/public_usage_stats (aggregate net usage increment only)
      * - Private squad app (branch: main) remains strictly locked via isAuthorizedStudent()
      *   for pay_me_later_records, user_activity_tracker, authorized_devices, etc.
@@ -73,12 +74,29 @@ service cloud.firestore {
       allow delete: if isAuthorizedStudent();
     }
 
+    // 5c. Shared Latest Question Papers Index (single doc)
+    // Both main and public branches read & add/append latest papers; only authorized squad devices can delete entries.
+    match /teacher_reviews/latest_papers_index {
+      allow read: if true;
+      allow create: if request.auth != null;
+      allow update: if isAuthorizedStudent() || (
+        request.auth != null &&
+        request.resource.data.get('papers', {}).keys().hasAll(resource.data.get('papers', {}).keys())
+      );
+      allow delete: if isAuthorizedStudent();
+    }
+
     // 6. All other /teacher_reviews docs:
-    // Allow public reads & authenticated creates/updates on sharded review chunks (all_reviews_N), keep private squad docs locked!
+    // Allow public reads & authenticated creates/updates on sharded review chunks (all_reviews_N) and latest paper photo chunks (latest_papers_pkg_*), keep private squad docs locked!
     match /teacher_reviews/{docId} {
-      allow read: if isAuthorizedStudent() || docId.matches('^all_reviews_[0-9]+$');
+      allow read: if isAuthorizedStudent() ||
+        docId.matches('^all_reviews_[0-9]+$') ||
+        docId.matches('^latest_papers_pkg_.*');
       allow create, update: if isAuthorizedStudent() || (
-        request.auth != null && docId.matches('^all_reviews_[0-9]+$')
+        request.auth != null && (
+          docId.matches('^all_reviews_[0-9]+$') ||
+          docId.matches('^latest_papers_pkg_.*')
+        )
       );
       allow delete: if isAuthorizedStudent();
     }
