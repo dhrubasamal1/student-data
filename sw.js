@@ -1,5 +1,5 @@
 // Service Worker for Campus Saathi Public (Teachers, Question Papers & Mess Menu PWA)
-const CACHE_NAME = 'vitb-public-v4';
+const CACHE_NAME = 'vitb-public-v5';
 
 const STATIC_ASSETS = [
   './',
