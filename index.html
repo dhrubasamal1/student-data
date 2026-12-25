@@ -390,6 +390,43 @@
       background: rgba(51, 65, 85, 0.95);
     }
 
+    /* ===================================================================== */
+    /* HOLIDAY SCHEDULE OPTIMIZATION CARD                                    */
+    /* ===================================================================== */
+    .holiday-hero-card {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(135deg, #ecfdf5 0%, #f0fdfa 55%, #fffbeb 100%);
+      border: 1px solid rgba(110, 231, 183, 0.78);
+      box-shadow: 0 2px 10px rgba(5, 150, 105, 0.08);
+    }
+
+    html.dark .holiday-hero-card {
+      background: linear-gradient(135deg, rgba(6, 78, 59, 0.55) 0%, rgba(15, 23, 42, 0.94) 58%, rgba(69, 26, 3, 0.25) 100%);
+      border-color: rgba(16, 185, 129, 0.35);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+    }
+
+    .holiday-pill-btn {
+      background: rgba(255, 255, 255, 0.88);
+      border: 1px solid rgba(167, 243, 208, 0.9);
+      color: #065f46;
+    }
+
+    .holiday-pill-btn:hover {
+      background: #ffffff;
+    }
+
+    html.dark .holiday-pill-btn {
+      background: rgba(30, 41, 59, 0.85);
+      border-color: rgba(16, 185, 129, 0.35);
+      color: #a7f3d0;
+    }
+
+    html.dark .holiday-pill-btn:hover {
+      background: rgba(51, 65, 85, 0.95);
+    }
+
     @keyframes mascotRingSpin {
       0% {
         transform: rotate(0deg);
@@ -978,12 +1015,6 @@
             </h2>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
-            <button type="button" id="externalPortalStatusBadge" onclick="fetchExternalPortalReviews(true)"
-              title="Sync community ratings from vitbpl-rate-teacher.vercel.app"
-              class="text-[10px] font-mono font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-900/60 px-2 py-0.5 rounded-full inline-flex items-center gap-1 active:scale-95 transition cursor-pointer">
-              <i class="fa-solid fa-globe text-[9px]"></i>
-              <span>Portal</span>
-            </button>
             <span id="teacherCountBadge"
               class="text-[10px] font-mono font-bold text-brandBlue bg-blue-50 dark:bg-blue-950/60 border border-blue-100 dark:border-blue-900/60 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1.5">
               21 Teachers
@@ -7547,6 +7578,214 @@
       return candidates.length > 0 ? candidates[0] : null;
     }
 
+    function diffIsoDays(fromDateStr, toDateStr) {
+      const p1 = parseIsoDateParts(fromDateStr);
+      const p2 = parseIsoDateParts(toDateStr);
+      if (!p1 || !p2) return 0;
+      const ms1 = Date.UTC(p1.y, p1.m - 1, p1.d);
+      const ms2 = Date.UTC(p2.y, p2.m - 1, p2.d);
+      return Math.round((ms2 - ms1) / 86400000);
+    }
+
+    function formatIsoDateShort(dateStr) {
+      const p = parseIsoDateParts(dateStr);
+      if (!p) return String(dateStr || "");
+      const dt = new Date(Date.UTC(p.y, p.m - 1, p.d));
+      const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+      const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      return `${dayNames[dt.getUTCDay()]}, ${String(p.d).padStart(2, "0")} ${monthNames[p.m - 1]}`;
+    }
+
+    function getCalendarEventDurationDays(ev) {
+      if (!ev || !ev.startDate || !ev.endDate) return 1;
+      return Math.max(1, diffIsoDays(ev.startDate, ev.endDate) + 1);
+    }
+
+    function getHolidayInfoForDate(dateStr) {
+      if (!dateStr || typeof ACADEMIC_CALENDAR_EVENTS === "undefined" || !Array.isArray(ACADEMIC_CALENDAR_EVENTS)) {
+        return null;
+      }
+      const matches = ACADEMIC_CALENDAR_EVENTS.filter(ev =>
+        ev &&
+        (ev.type === "holiday" || ev.type === "sectional_holiday") &&
+        ev.startDate <= dateStr &&
+        dateStr <= ev.endDate
+      );
+      if (matches.length === 0) return null;
+
+      const bySpecificity = (a, b) => {
+        const durDiff = getCalendarEventDurationDays(a) - getCalendarEventDurationDays(b);
+        return durDiff !== 0 ? durDiff : a.startDate.localeCompare(b.startDate);
+      };
+
+      const fullHolidays = matches.filter(ev => ev.type === "holiday").sort(bySpecificity);
+      const sectionalHolidays = matches.filter(ev => ev.type === "sectional_holiday").sort(bySpecificity);
+
+      if (fullHolidays.length > 0) {
+        const primary = fullHolidays[0];
+        const totalDays = getCalendarEventDurationDays(primary);
+        const dayNum = Math.max(1, diffIsoDays(primary.startDate, dateStr) + 1);
+        const daysRemaining = Math.max(0, totalDays - dayNum);
+        const parentBreak = fullHolidays.slice(1).find(ev => getCalendarEventDurationDays(ev) > totalDays) || null;
+        return {
+          isHoliday: true,
+          isSectionalHoliday: false,
+          isMultiDay: totalDays > 1,
+          isBreak: totalDays > 1 || /break/i.test(primary.typeLabel || "") || /break/i.test(primary.title || ""),
+          dateStr,
+          event: primary,
+          parentBreak,
+          allHolidays: fullHolidays,
+          sectionalHolidays,
+          totalDays,
+          dayNum,
+          daysRemaining
+        };
+      }
+
+      const secPrimary = sectionalHolidays[0];
+      const secTotal = getCalendarEventDurationDays(secPrimary);
+      const secDayNum = Math.max(1, diffIsoDays(secPrimary.startDate, dateStr) + 1);
+      return {
+        isHoliday: false,
+        isSectionalHoliday: true,
+        isMultiDay: secTotal > 1,
+        isBreak: false,
+        dateStr,
+        event: secPrimary,
+        parentBreak: null,
+        allHolidays: [],
+        sectionalHolidays,
+        totalDays: secTotal,
+        dayNum: secDayNum,
+        daysRemaining: Math.max(0, secTotal - secDayNum)
+      };
+    }
+
+    function getUpcomingHolidayEvent(fromDateStr, maxDaysAhead) {
+      if (typeof ACADEMIC_CALENDAR_EVENTS === "undefined" || !Array.isArray(ACADEMIC_CALENDAR_EVENTS)) return null;
+      const baseDate = fromDateStr || getTodayDateStr();
+      const candidates = ACADEMIC_CALENDAR_EVENTS
+        .filter(ev => ev && ev.type === "holiday" && ev.startDate > baseDate)
+        .sort((a, b) => {
+          const dateCmp = a.startDate.localeCompare(b.startDate);
+          return dateCmp !== 0 ? dateCmp : (getCalendarEventDurationDays(a) - getCalendarEventDurationDays(b));
+        });
+      if (candidates.length === 0) return null;
+      const ev = candidates[0];
+      const daysUntil = diffIsoDays(baseDate, ev.startDate);
+      if (typeof maxDaysAhead === "number" && daysUntil > maxDaysAhead) return null;
+      return { event: ev, daysUntil, startDate: ev.startDate };
+    }
+
+    function getHolidayThemeMeta(ev) {
+      const title = String((ev && ev.title) || "").toLowerCase();
+      if (/christmas/.test(title)) {
+        return {
+          icon: "fa-gift",
+          greeting: "Merry Christmas!",
+          badgeBg: "bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border-rose-200 dark:border-rose-800/70"
+        };
+      }
+      if (/new\s*year/.test(title)) {
+        return {
+          icon: "fa-champagne-glasses",
+          greeting: "Happy New Year!",
+          badgeBg: "bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border-amber-200 dark:border-amber-800/70"
+        };
+      }
+      if (/pongal/.test(title)) {
+        return {
+          icon: "fa-sun",
+          greeting: "Happy Pongal!",
+          badgeBg: "bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border-amber-200 dark:border-amber-800/70"
+        };
+      }
+      if (/republic/.test(title)) {
+        return {
+          icon: "fa-flag",
+          greeting: "Happy Republic Day!",
+          badgeBg: "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800/70"
+        };
+      }
+      if (/semester break/.test(title)) {
+        return {
+          icon: "fa-umbrella-beach",
+          greeting: "Semester Break",
+          badgeBg: "bg-teal-50 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300 border-teal-200 dark:border-teal-800/70"
+        };
+      }
+      return {
+        icon: "fa-umbrella-beach",
+        greeting: (ev && ev.title) ? ev.title : "Holiday",
+        badgeBg: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/70"
+      };
+    }
+
+    function getNextClassDaySummary(fromDateStr) {
+      if (!fromDateStr || typeof ACADEMIC_CALENDAR_EVENTS === "undefined" || !Array.isArray(ACADEMIC_CALENDAR_EVENTS)) {
+        return null;
+      }
+      const lastInstrEv = ACADEMIC_CALENDAR_EVENTS.find(ev => ev && /last instructional day/i.test(ev.title || ""));
+      const lastInstrDate = lastInstrEv ? lastInstrEv.endDate : null;
+      const semBreakEv = ACADEMIC_CALENDAR_EVENTS.find(ev => ev && ev.type === "holiday" && /semester break/i.test(ev.title || ""));
+
+      if (semBreakEv && semBreakEv.startDate <= fromDateStr && fromDateStr <= semBreakEv.endDate) {
+        const makeupEv = ACADEMIC_CALENDAR_EVENTS.find(ev => ev && ev.type === "exam" && /makeup/i.test(ev.title || "") && ev.endDate >= fromDateStr);
+        if (makeupEv && fromDateStr < makeupEv.startDate) {
+          return {
+            kind: "break_end",
+            label: "Break Ends",
+            value: formatIsoDateShort(semBreakEv.endDate),
+            sub: `Makeup Exams: ${makeupEv.displayDate}`
+          };
+        }
+        return {
+          kind: "break_end",
+          label: "Break Ends",
+          value: formatIsoDateShort(semBreakEv.endDate),
+          sub: semBreakEv.displayDate
+        };
+      }
+
+      for (let delta = 1; delta <= 60; delta++) {
+        const dStr = addDaysToIsoDate(fromDateStr, delta);
+        if (!dStr) break;
+        const p = parseIsoDateParts(dStr);
+        const jsDay = p ? new Date(Date.UTC(p.y, p.m - 1, p.d)).getUTCDay() : 0;
+        if (jsDay === 0) continue;
+
+        const hInfo = getHolidayInfoForDate(dStr);
+        if (hInfo && hInfo.isHoliday) continue;
+
+        const examEv = ACADEMIC_CALENDAR_EVENTS.find(ev =>
+          ev && ev.type === "exam" && !/makeup/i.test(ev.title || "") && ev.startDate <= dStr && dStr <= ev.endDate
+        );
+        if (examEv) {
+          return {
+            kind: "exam",
+            label: "Next Academic",
+            value: formatIsoDateShort(dStr),
+            sub: `${examEv.title} (${delta === 1 ? "Tomorrow" : "In " + delta + "d"})`
+          };
+        }
+
+        const remote = getRemoteLearningOverrideForDate(dStr);
+        if (jsDay === 6 && !remote) continue;
+        if (lastInstrDate && dStr > lastInstrDate) continue;
+
+        const dayLabel = formatIsoDateShort(dStr);
+        const whenText = delta === 1 ? "Tomorrow" : `In ${delta}d`;
+        return {
+          kind: "classes",
+          label: remote ? "Online Classes" : "Classes Resume",
+          value: dayLabel,
+          sub: remote ? `${remote.note || "Remote Learning"} · ${whenText}` : whenText
+        };
+      }
+      return null;
+    }
+
     function getEffectiveTimetableContext(dayCode) {
       const normalized = DAYS_ORDER.includes(dayCode) ? dayCode : "MON";
       const ist = getISTTime();
@@ -7562,11 +7801,17 @@
         }
       }
 
-      const override = dateStr ? getRemoteLearningOverrideForDate(dateStr) : null;
+      const holidayInfo = dateStr ? getHolidayInfoForDate(dateStr) : null;
+      const isHoliday = Boolean(holidayInfo && holidayInfo.isHoliday);
+      const isSectionalHoliday = Boolean(holidayInfo && holidayInfo.isSectionalHoliday);
+      const override = (!isHoliday && dateStr) ? getRemoteLearningOverrideForDate(dateStr) : null;
       return {
         requestedDayCode: normalized,
         effectiveDayCode: override ? override.effectiveDayCode : normalized,
         dateStr,
+        isHoliday,
+        isSectionalHoliday,
+        holidayInfo,
         isRemoteLearning: Boolean(override),
         isOnline: Boolean(override),
         remoteEvent: override ? override.event : null,
@@ -7765,6 +8010,46 @@
       if (!widget) return;
 
       const student = resolveWeeklyScheduleStudent();
+      const ist = getISTTime();
+      const { jsDay, currentMins } = ist;
+      const todayStr = ist.dateStr || getTodayDateStr();
+      const timeFormatted = minutesToTimeStr(currentMins);
+      const todayHolidayInfo = getHolidayInfoForDate(todayStr);
+
+      if (todayHolidayInfo && todayHolidayInfo.isHoliday) {
+        const holEv = todayHolidayInfo.event;
+        const holTag = todayHolidayInfo.isBreak ? "BREAK" : "HOLIDAY";
+        const dayCodeName = jsDay === 0 ? "Sunday" : (DAYS_ORDER[jsDay - 1] || "");
+        const dayProgressMeta = todayHolidayInfo.isMultiDay
+          ? `Day ${todayHolidayInfo.dayNum}/${todayHolidayInfo.totalDays}`
+          : "Holiday";
+        const holLabel = todayHolidayInfo.parentBreak
+          ? `${holEv.title} (${todayHolidayInfo.parentBreak.title}) • No classes today 🎉`
+          : `${holEv.title} • No classes today 🎉`;
+
+        widget.innerHTML = `
+          <div class="w-full p-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-emerald-200/80 dark:border-emerald-800/60 shadow-xs space-y-1.5 text-xs">
+            <div class="flex items-center justify-between gap-2 text-[11px]">
+              ${renderLiveBannerScheduleBtn(student, 'bg-emerald-500')}
+              <div class="text-[10px] text-slate-500 dark:text-slate-400 font-medium truncate">
+                ${escapeWeeklyHtml(dayCodeName)} ${escapeWeeklyHtml(timeFormatted)} • ${escapeWeeklyHtml(dayProgressMeta)}
+              </div>
+            </div>
+            <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-900/60 text-[11px] text-emerald-800 dark:text-emerald-200">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="px-1.5 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider bg-emerald-600 text-white shrink-0">${holTag}</span>
+                <span class="truncate font-semibold">${escapeWeeklyHtml(holLabel)}</span>
+              </div>
+              <button type="button" onclick="switchTab('calendar')"
+                class="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 hover:underline shrink-0 cursor-pointer">
+                Calendar
+              </button>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
       const examCtx = (typeof getActiveExamBannerContext === "function") ? getActiveExamBannerContext() : null;
       if (examCtx && examCtx.isOngoing && !showScheduleDuringExam) {
         widget.innerHTML = `
@@ -7790,10 +8075,11 @@
         return;
       }
 
-      const { jsDay, currentMins } = getISTTime();
-      const timeFormatted = minutesToTimeStr(currentMins);
-
       if (jsDay === 0) {
+        const tomorrowHoliday = getHolidayInfoForDate(addDaysToIsoDate(todayStr, 1));
+        const weekendText = (tomorrowHoliday && tomorrowHoliday.isHoliday)
+          ? `No classes today • Tomorrow: ${tomorrowHoliday.event.title} 🎉`
+          : `No classes today • Full free day 🌴`;
         widget.innerHTML = `
           <div class="w-full p-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-xs space-y-1.5 text-xs">
             <div class="flex items-center justify-between gap-2 text-[11px]">
@@ -7804,7 +8090,7 @@
             </div>
             <div class="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-900/60 text-[11px] text-emerald-700 dark:text-emerald-300">
               <span class="px-1.5 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider bg-emerald-600 text-white shrink-0">WEEKEND</span>
-              <span class="truncate font-semibold">No classes today • Full free day 🌴</span>
+              <span class="truncate font-semibold">${escapeWeeklyHtml(weekendText)}</span>
             </div>
           </div>
         `;
@@ -8075,12 +8361,17 @@
       let totalWeeklyClasses = 0;
       let autoHighlightDay = null;
       let autoHighlightCol = -1;
+      const weekHolidays = [];
 
       const rowsHtml = DAYS_ORDER.map(day => {
         const dayCtx = getEffectiveTimetableContext(day);
         const daySlots = DAY_MATRIX[dayCtx.effectiveDayCode] || [];
         const isToday = (day === todayCode);
         const isOnlineRow = dayCtx.isOnline;
+        const isHolidayRow = Boolean(dayCtx.isHoliday && dayCtx.holidayInfo);
+        if (isHolidayRow) {
+          weekHolidays.push({ day, title: dayCtx.holidayInfo.event.title });
+        }
 
         const cellsHtml = TIME_COLUMNS.map((col, idx) => {
           const isLastCol = idx === TIME_COLUMNS.length - 1;
@@ -8090,7 +8381,7 @@
           if (!course) {
             return `
               <td class="${cellPadCls} border-b border-slate-100/80 dark:border-slate-800/80 align-top">
-                <div class="min-h-[62px] h-full rounded-xl border border-dashed border-slate-200/70 dark:border-slate-800/70 px-2 py-1 flex items-center justify-center text-[10px] font-semibold text-slate-300 dark:text-slate-600 select-none">
+                <div class="min-h-[62px] h-full rounded-xl border border-dashed border-slate-200/70 dark:border-slate-800/70 px-2 py-1 flex items-center justify-center text-[10px] font-semibold text-slate-300 dark:text-slate-600 select-none${isHolidayRow ? ' opacity-60' : ''}">
                   ${escapeWeeklyHtml(slotCode)}
                 </div>
               </td>
@@ -8098,7 +8389,7 @@
           }
 
           totalWeeklyClasses++;
-          const isLiveNow = isToday && currentMins >= col.startMin && currentMins <= col.endMin;
+          const isLiveNow = !isHolidayRow && isToday && currentMins >= col.startMin && currentMins <= col.endMin;
           if (isLiveNow && autoHighlightDay === null) {
             autoHighlightDay = day;
             autoHighlightCol = idx;
@@ -8107,12 +8398,15 @@
           const courseKey = String(course.code || course.title || "").trim();
           const paletteCls = courseColorMap.get(courseKey) || WEEKLY_COURSE_PALETTE[0];
           const liveRing = isLiveNow ? " ring-2 ring-emerald-500/80 dark:ring-emerald-400/80" : "";
-          const cellVenue = isOnlineRow ? "💻 Online" : (course.venue || "Campus");
+          const holidayDim = isHolidayRow ? " opacity-60" : "";
+          const cellVenue = isHolidayRow
+            ? "🏖️ Holiday"
+            : (isOnlineRow ? "💻 Online" : (course.venue || "Campus"));
 
           return `
             <td class="${cellPadCls} border-b border-slate-100/80 dark:border-slate-800/80 align-top">
               <button type="button" data-week-cell="${day}_${idx}" onclick="selectWeeklyScheduleCell('${day}', ${idx})"
-                class="w-full h-full min-h-[62px] rounded-xl border p-1.5 text-left transition active:scale-95 flex flex-col justify-between gap-0.5 cursor-pointer hover:brightness-95 ${paletteCls}${liveRing}">
+                class="w-full h-full min-h-[62px] rounded-xl border p-1.5 text-left transition active:scale-95 flex flex-col justify-between gap-0.5 cursor-pointer hover:brightness-95 ${paletteCls}${liveRing}${holidayDim}">
                 <div class="space-y-0.5 w-full">
                   <div class="flex items-center justify-between gap-1 w-full">
                     <span class="text-[9px] font-bold opacity-65 tracking-wide">${escapeWeeklyHtml(slotCode)}</span>
@@ -8129,14 +8423,15 @@
 
         return `
           <tr>
-            <th scope="row"
+            <th scope="row" title="${isHolidayRow ? escapeWeeklyHtml('Holiday: ' + dayCtx.holidayInfo.event.title) : ''}"
               class="sticky left-0 z-20 w-[52px] bg-white dark:bg-slate-900 px-2 py-1.5 text-left text-[11px] font-extrabold border-r border-b border-slate-200/80 dark:border-slate-800 align-middle whitespace-nowrap shadow-[2px_0_6px_-2px_rgba(15,23,42,0.08)] dark:shadow-[2px_0_6px_-2px_rgba(0,0,0,0.4)]">
               <div class="flex flex-col items-start gap-0.5">
-                <div class="inline-flex items-center gap-1 ${isToday ? 'px-1.5 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950 text-brandBlue dark:text-blue-300' : 'text-slate-700 dark:text-slate-200'}">
+                <div class="inline-flex items-center gap-1 ${isHolidayRow ? 'px-1.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300' : (isToday ? 'px-1.5 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950 text-brandBlue dark:text-blue-300' : 'text-slate-700 dark:text-slate-200')}">
                   <span>${dayShortNames[day] || day}</span>
-                  ${isToday ? '<span class="w-1.5 h-1.5 rounded-full bg-brandBlue dark:bg-blue-400 shrink-0"></span>' : ''}
+                  ${isToday ? `<span class="w-1.5 h-1.5 rounded-full ${isHolidayRow ? 'bg-emerald-500' : 'bg-brandBlue dark:bg-blue-400'} shrink-0"></span>` : ''}
                 </div>
-                ${isOnlineRow ? `<span class="text-[8px] font-black uppercase tracking-wide text-sky-600 dark:text-sky-400">Online</span>` : ''}
+                ${isHolidayRow ? `<span class="text-[8px] font-black uppercase tracking-wide text-emerald-600 dark:text-emerald-400">Holiday</span>` : ''}
+                ${!isHolidayRow && isOnlineRow ? `<span class="text-[8px] font-black uppercase tracking-wide text-sky-600 dark:text-sky-400">Online</span>` : ''}
               </div>
             </th>
             ${cellsHtml}
@@ -8148,7 +8443,12 @@
       const firstName = student.name ? student.name.split(" ")[0] : "Student";
       if (titleEl) titleEl.textContent = firstName + "'s Week Schedule";
       if (statsEl) statsEl.textContent = totalWeeklyClasses + " classes • " + (student.courses || []).length + " courses";
-      if (subEl) subEl.textContent = student.name + " • " + totalCredits.toFixed(1) + " Credits (Mon – Sat)";
+      if (subEl) {
+        const baseSub = student.name + " • " + totalCredits.toFixed(1) + " Credits (Mon – Sat)";
+        subEl.textContent = weekHolidays.length > 0
+          ? baseSub + " • Holiday: " + weekHolidays.map(h => `${dayShortNames[h.day] || h.day} (${h.title})`).join(", ")
+          : baseSub;
+      }
 
       container.innerHTML = `
         <table class="w-max min-w-full border-separate border-spacing-0 table-fixed">
@@ -8206,7 +8506,9 @@
 
       const dayName = DAY_FULL_NAMES[day] || day;
       const venue = course.venue || "Campus";
-      const locationText = dayCtx.isOnline ? `💻 Online (Remote Learning)` : `📍 ${venue}`;
+      const locationText = (dayCtx.isHoliday && dayCtx.holidayInfo)
+        ? `🏖️ Holiday (${dayCtx.holidayInfo.event.title}) • Regular: ${venue}`
+        : (dayCtx.isOnline ? `💻 Online (Remote Learning)` : `📍 ${venue}`);
       const faculty = course.faculty || "Faculty";
       detailEl.innerHTML = `
         <div class="flex items-start justify-between gap-2 flex-wrap">
@@ -8709,17 +9011,45 @@
     function renderMasterDayPills() {
       renderExamWishBanner();
       const container = document.getElementById("masterDayPills");
+      const todayStr = getTodayDateStr();
       container.innerHTML = DAYS_ORDER.map(day => {
         const isSelected = day === selectedMasterDay;
+        const dayCtx = getEffectiveTimetableContext(day);
+        const isTodayPill = Boolean(dayCtx.dateStr && dayCtx.dateStr === todayStr);
+
+        let pillStyle = isSelected
+          ? 'bg-brandBlue text-white shadow-sm'
+          : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700';
+        let indicatorHtml = '';
+        let pillTitle = DAY_FULL_NAMES[day] || day;
+
+        if (dayCtx.isHoliday && dayCtx.holidayInfo) {
+          pillStyle = isSelected
+            ? 'bg-emerald-600 text-white shadow-sm'
+            : 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/70 hover:bg-emerald-100 dark:hover:bg-emerald-900/40';
+          indicatorHtml = `<i class="fa-solid fa-umbrella-beach text-[9px] ${isSelected ? 'text-white' : 'text-emerald-600 dark:text-emerald-400'} shrink-0" aria-hidden="true"></i>`;
+          pillTitle = `${DAY_FULL_NAMES[day]} • Holiday: ${dayCtx.holidayInfo.event.title}`;
+        } else if (dayCtx.isOnline) {
+          if (!isSelected) {
+            pillStyle = 'bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800/70 hover:bg-sky-100 dark:hover:bg-sky-900/50';
+          }
+          indicatorHtml = `<i class="fa-solid fa-laptop-code text-[9px] ${isSelected ? 'text-white' : 'text-sky-600 dark:text-sky-400'} shrink-0" aria-hidden="true"></i>`;
+          pillTitle = `${DAY_FULL_NAMES[day]} • Remote Learning (${dayCtx.effectiveDayCode} TT)`;
+        } else if (dayCtx.isSectionalHoliday && dayCtx.holidayInfo) {
+          indicatorHtml = `<span class="w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-amber-400' : 'bg-amber-500'} shrink-0" aria-hidden="true"></span>`;
+          pillTitle = `${DAY_FULL_NAMES[day]} • Sectional Holiday: ${dayCtx.holidayInfo.event.title}`;
+        } else if (isTodayPill && !isSelected) {
+          indicatorHtml = `<span class="w-1.5 h-1.5 rounded-full bg-brandBlue shrink-0" aria-hidden="true"></span>`;
+        }
+
         return `
           <button
+            type="button"
             onclick="selectMasterDay('${day}')"
-            class="flex-1 py-1.5 px-2 rounded-xl text-xs font-bold transition text-center ${isSelected
-            ? 'bg-brandBlue text-white shadow-sm'
-            : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-          }"
+            title="${escapeWeeklyHtml(pillTitle)}"
+            class="flex-1 py-1.5 px-1.5 rounded-xl text-xs font-bold transition text-center inline-flex items-center justify-center gap-1 ${pillStyle}"
           >
-            ${day}
+            <span>${day}</span>${indicatorHtml}
           </button>
         `;
       }).join("");
@@ -8727,9 +9057,13 @@
       const dayLabel = document.getElementById("currentDayHeaderLabel");
       if (dayLabel) {
         const selectedCtx = getEffectiveTimetableContext(selectedMasterDay);
-        dayLabel.textContent = selectedCtx.isOnline
-          ? `${DAY_FULL_NAMES[selectedMasterDay]} • Online (${selectedCtx.effectiveDayCode} TT)`
-          : DAY_FULL_NAMES[selectedMasterDay];
+        if (selectedCtx.isHoliday && selectedCtx.holidayInfo) {
+          dayLabel.textContent = `${DAY_FULL_NAMES[selectedMasterDay]} • Holiday (${selectedCtx.holidayInfo.event.title})`;
+        } else if (selectedCtx.isOnline) {
+          dayLabel.textContent = `${DAY_FULL_NAMES[selectedMasterDay]} • Online (${selectedCtx.effectiveDayCode} TT)`;
+        } else {
+          dayLabel.textContent = DAY_FULL_NAMES[selectedMasterDay];
+        }
       }
       renderInlineSquadToggles();
     }
@@ -8791,12 +9125,21 @@
       };
     }
 
+    let showScheduleOnHoliday = false;
+
+    function toggleHolidayScheduleVisibility() {
+      showScheduleOnHoliday = !showScheduleOnHoliday;
+      renderMobileSlotCards();
+      animateFluidEnter("mobileSlotCardFeed");
+    }
+
     function selectMasterDay(day) {
       const changed = selectedMasterDay !== day;
       selectedMasterDay = day;
       selectedSlotIndex = null;
       if (changed) {
         showPreviousScheduleSlots = false;
+        showScheduleOnHoliday = false;
       }
       renderMasterDayPills();
       renderMobileSlotCards();
@@ -8851,6 +9194,8 @@
       if (jsDay === 0) return -1; // Sunday
       const todayDayCode = DAYS_ORDER[jsDay - 1];
       if (forDay !== todayDayCode) return -1;
+      const dayCtx = getEffectiveTimetableContext(forDay);
+      if (dayCtx && dayCtx.isHoliday) return -1;
 
       // Before classes start in the morning, highlight upcoming first slot
       if (currentMins < TIME_COLUMNS[0].startMin) {
@@ -8918,7 +9263,9 @@
     function applyExamScheduleVisibility(ctx) {
       const scheduleContent = document.getElementById("masterScheduleContent");
       if (!scheduleContent) return;
-      const shouldHideSchedule = Boolean(ctx && ctx.isOngoing && !showScheduleDuringExam);
+      const todayHoliday = (ctx && ctx.todayStr) ? getHolidayInfoForDate(ctx.todayStr) : null;
+      const isTodayHoliday = Boolean(todayHoliday && todayHoliday.isHoliday);
+      const shouldHideSchedule = Boolean(ctx && ctx.isOngoing && !showScheduleDuringExam && !isTodayHoliday);
       if (shouldHideSchedule) {
         scheduleContent.classList.add("hidden");
       } else {
@@ -9129,8 +9476,10 @@
         }
       }
 
-      const isFocusedExamMode = Boolean(ctx.isOngoing && !showScheduleDuringExam);
-      const renderKey = `${ctx.event.id}__${ctx.todayStr}__${greetingTarget}__${isFocusedExamMode ? 'hero' : 'compact'}__${showScheduleDuringExam ? 'open' : 'closed'}`;
+      const todayHoliday = getHolidayInfoForDate(ctx.todayStr);
+      const isTodayHoliday = Boolean(todayHoliday && todayHoliday.isHoliday);
+      const isFocusedExamMode = Boolean(ctx.isOngoing && !showScheduleDuringExam && !isTodayHoliday);
+      const renderKey = `${ctx.event.id}__${ctx.todayStr}__${greetingTarget}__${isFocusedExamMode ? 'hero' : 'compact'}__${showScheduleDuringExam ? 'open' : 'closed'}__${isTodayHoliday ? 'hol' : 'reg'}`;
       if (renderKey === lastExamWishRenderKey && !container.classList.contains("hidden")) {
         return;
       }
@@ -9247,7 +9596,7 @@
                     <span id="examMascotSpeechText">${escapeWeeklyHtml(initialSpeech)}</span>
                   </button>
                   <div class="flex items-center gap-1.5 shrink-0">
-                    ${ctx.isOngoing ? `
+                    ${ctx.isOngoing && !isTodayHoliday ? `
                       <button type="button" id="examToggleScheduleBtn" onclick="toggleExamScheduleVisibility()"
                         class="exam-mascot-pill-btn px-2 py-1 rounded-lg text-[10px] font-bold transition active:scale-95 flex items-center gap-1">
                         <i class="fa-solid fa-eye-slash text-[9px]"></i>
@@ -9269,6 +9618,207 @@
       container.classList.remove("hidden");
     }
 
+    function buildHolidayScheduleCardHtml(dayCtx, opts) {
+      const holInfo = dayCtx.holidayInfo;
+      const ev = holInfo.event;
+      const theme = getHolidayThemeMeta(ev);
+      const todayStr = opts.todayStr || getTodayDateStr();
+      const isTodaySchedule = Boolean(opts.isTodaySchedule);
+      const dayName = DAY_FULL_NAMES[selectedMasterDay] || selectedMasterDay;
+      const daysDiff = dayCtx.dateStr ? diffIsoDays(todayStr, dayCtx.dateStr) : 0;
+
+      let dateTimingLabel = ev.displayDate;
+      if (!isTodaySchedule && dayCtx.dateStr) {
+        if (daysDiff === 1) dateTimingLabel = `Tomorrow • ${ev.displayDate}`;
+        else if (daysDiff > 1) dateTimingLabel = `In ${daysDiff}d • ${ev.displayDate}`;
+        else if (daysDiff === -1) dateTimingLabel = `Yesterday • ${ev.displayDate}`;
+        else if (daysDiff < -1) dateTimingLabel = `Earlier this week • ${ev.displayDate}`;
+      }
+
+      const typeLabel = holInfo.isBreak ? (ev.typeLabel || "Break") : (ev.typeLabel || "Holiday");
+      const progressBadgeHtml = holInfo.isMultiDay
+        ? `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-teal-50 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300 border border-teal-200 dark:border-teal-800/70">Day ${holInfo.dayNum} of ${holInfo.totalDays}</span>`
+        : "";
+
+      const timingBadgeHtml = isTodaySchedule
+        ? `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-800/70"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span><span>Today • ${escapeWeeklyHtml(ev.displayDate)}</span></span>`
+        : `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-white/80 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700"><i class="fa-regular fa-calendar text-[9px] text-emerald-600 dark:text-emerald-400"></i><span>${escapeWeeklyHtml(dateTimingLabel)}</span></span>`;
+
+      const examOnDate = (dayCtx.dateStr && typeof ACADEMIC_CALENDAR_EVENTS !== "undefined")
+        ? ACADEMIC_CALENDAR_EVENTS.find(e => e && e.type === "exam" && !/makeup/i.test(e.title || "") && e.startDate <= dayCtx.dateStr && dayCtx.dateStr <= e.endDate)
+        : null;
+
+      let descriptionText = "";
+      if (opts.isSoleStudent && opts.soleStudent) {
+        const firstName = opts.soleStudent.name.split(" ")[0];
+        descriptionText = `No classes for ${firstName} ${isTodaySchedule ? "today" : "on " + dayName} — enjoy the day off!`;
+      } else {
+        descriptionText = `No classes scheduled ${isTodaySchedule ? "today" : "on " + dayName} — all squad members are free.`;
+      }
+      if (theme.greeting && theme.greeting.toLowerCase() !== String(ev.title || "").toLowerCase()) {
+        descriptionText = `${theme.greeting} ${descriptionText}`;
+      }
+
+      const subNotes = [];
+      if (holInfo.parentBreak) {
+        subNotes.push(`During ${holInfo.parentBreak.title} (${holInfo.parentBreak.displayDate})`);
+      } else if (holInfo.isMultiDay && holInfo.daysRemaining > 0) {
+        subNotes.push(`${holInfo.daysRemaining} ${holInfo.daysRemaining === 1 ? "day" : "days"} remaining after ${isTodaySchedule ? "today" : dayName}`);
+      } else if (holInfo.isMultiDay && holInfo.daysRemaining === 0) {
+        subNotes.push(`Final day of ${ev.title}`);
+      }
+      if (holInfo.sectionalHolidays && holInfo.sectionalHolidays.length > 0) {
+        subNotes.push(`Also: ${holInfo.sectionalHolidays.map(s => s.title + " (Sectional)").join(", ")}`);
+      }
+      if (examOnDate) {
+        subNotes.push(`During ${examOnDate.title} window — no classes or exams scheduled`);
+      }
+      if (ev.note) {
+        subNotes.push(ev.note);
+      }
+
+      const nextSummary = dayCtx.dateStr ? getNextClassDaySummary(dayCtx.dateStr) : null;
+      const nextHoliday = dayCtx.dateStr ? getUpcomingHolidayEvent(dayCtx.dateStr) : null;
+
+      return `
+        <div class="holiday-hero-card rounded-3xl p-5 sm:p-6 space-y-4 transition">
+          <div class="flex items-center justify-center gap-1.5 flex-wrap">
+            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-600 text-white">
+              <i class="fa-solid fa-umbrella-beach text-[9px]"></i>
+              <span>${escapeWeeklyHtml(typeLabel)}</span>
+            </span>
+            ${progressBadgeHtml}
+            ${timingBadgeHtml}
+          </div>
+
+          <div class="text-center space-y-2.5 max-w-sm mx-auto">
+            <div class="w-12 h-12 rounded-2xl bg-emerald-500/15 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/70 flex items-center justify-center text-xl mx-auto shadow-sm">
+              <i class="fa-solid ${theme.icon}"></i>
+            </div>
+            <div class="space-y-1">
+              <h3 class="text-base sm:text-lg font-black text-slate-900 dark:text-white leading-tight tracking-tight">
+                ${escapeWeeklyHtml(ev.title)}
+              </h3>
+              <p class="text-xs text-slate-600 dark:text-slate-300 leading-snug">
+                ${escapeWeeklyHtml(descriptionText)}
+              </p>
+            </div>
+            ${subNotes.length > 0 ? `
+              <div class="flex items-center justify-center gap-1.5 flex-wrap pt-0.5">
+                ${subNotes.map(note => `
+                  <span class="px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold bg-white/80 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 border border-emerald-200/80 dark:border-emerald-800/60">
+                    ${escapeWeeklyHtml(note)}
+                  </span>
+                `).join("")}
+              </div>
+            ` : ""}
+          </div>
+
+          ${(nextSummary || nextHoliday) ? `
+            <div class="grid grid-cols-1 ${nextSummary && nextHoliday ? "sm:grid-cols-2" : ""} gap-2 text-left">
+              ${nextSummary ? `
+                <div class="px-3 py-2 rounded-2xl bg-white/80 dark:bg-slate-900/80 border border-emerald-200/80 dark:border-emerald-800/60 space-y-0.5">
+                  <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 flex items-center gap-1">
+                    <i class="fa-solid fa-calendar-check text-[9px] text-emerald-600 dark:text-emerald-400"></i>
+                    <span>${escapeWeeklyHtml(nextSummary.label)}</span>
+                  </div>
+                  <div class="text-xs font-extrabold text-slate-900 dark:text-slate-100 truncate">
+                    ${escapeWeeklyHtml(nextSummary.value)}
+                  </div>
+                  <div class="text-[10.5px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                    ${escapeWeeklyHtml(nextSummary.sub)}
+                  </div>
+                </div>
+              ` : ""}
+              ${nextHoliday ? `
+                <div class="px-3 py-2 rounded-2xl bg-white/80 dark:bg-slate-900/80 border border-emerald-200/80 dark:border-emerald-800/60 space-y-0.5">
+                  <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 flex items-center gap-1">
+                    <i class="fa-solid fa-umbrella-beach text-[9px] text-amber-500"></i>
+                    <span>Next Holiday</span>
+                  </div>
+                  <div class="text-xs font-extrabold text-slate-900 dark:text-slate-100 truncate">
+                    ${escapeWeeklyHtml(nextHoliday.event.title)}
+                  </div>
+                  <div class="text-[10.5px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                    ${escapeWeeklyHtml(nextHoliday.event.displayDate)} • In ${nextHoliday.daysUntil}d
+                  </div>
+                </div>
+              ` : ""}
+            </div>
+          ` : ""}
+
+          <div class="pt-0.5 flex items-center justify-center gap-2 flex-wrap">
+            <button type="button" onclick="toggleHolidayScheduleVisibility()"
+              class="holiday-pill-btn px-3.5 py-2 rounded-xl text-xs font-bold transition active:scale-95 flex items-center gap-1.5 cursor-pointer">
+              <i class="fa-solid fa-calendar-week text-[11px]"></i>
+              <span>Show Regular Timetable</span>
+            </button>
+            <button type="button" onclick="switchTab('calendar')"
+              class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-sm active:scale-95 flex items-center gap-1.5 cursor-pointer">
+              <i class="fa-solid fa-calendar-days text-[11px]"></i>
+              <span>Academic Calendar</span>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function buildHolidayNoticeBannerHtml(dayCtx) {
+      if (!dayCtx || !dayCtx.isHoliday || !dayCtx.holidayInfo) return "";
+      const ev = dayCtx.holidayInfo.event;
+      const dayName = DAY_FULL_NAMES[selectedMasterDay] || selectedMasterDay;
+      return `
+        <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200/80 dark:border-emerald-800/70 text-xs text-emerald-950 dark:text-emerald-100">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-7 h-7 rounded-xl bg-emerald-100 dark:bg-emerald-900/70 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
+              <i class="fa-solid fa-umbrella-beach text-xs"></i>
+            </span>
+            <div class="min-w-0">
+              <div class="font-bold text-emerald-800 dark:text-emerald-200 truncate">
+                Holiday: ${escapeWeeklyHtml(ev.title)} (${escapeWeeklyHtml(ev.displayDate)})
+              </div>
+              <div class="text-[11px] text-emerald-700 dark:text-emerald-300 truncate">
+                No classes scheduled • Previewing regular ${escapeWeeklyHtml(dayName)} timetable
+              </div>
+            </div>
+          </div>
+          <button type="button" onclick="toggleHolidayScheduleVisibility()"
+            class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-emerald-200/80 dark:border-emerald-800/70 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold hover:bg-emerald-100 dark:hover:bg-emerald-900/40 transition shrink-0 cursor-pointer">
+            Hide Timetable
+          </button>
+        </div>
+      `;
+    }
+
+    function buildUpcomingHolidayBannerHtml(upcoming) {
+      if (!upcoming || !upcoming.event) return "";
+      const ev = upcoming.event;
+      const whenLabel = upcoming.daysUntil === 1 ? "Tomorrow is a Holiday" : `Holiday in ${upcoming.daysUntil}d`;
+      const matchingDay = DAYS_ORDER.find(d => getEffectiveTimetableContext(d).dateStr === upcoming.startDate);
+      const actionBtnHtml = (matchingDay && matchingDay !== selectedMasterDay)
+        ? `<button type="button" onclick="selectMasterDay('${matchingDay}')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold transition shrink-0 cursor-pointer inline-flex items-center gap-1"><span>Preview ${matchingDay}</span><i class="fa-solid fa-arrow-right text-[9px]"></i></button>`
+        : `<button type="button" onclick="switchTab('calendar')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold transition shrink-0 cursor-pointer">Calendar</button>`;
+
+      return `
+        <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/70 text-xs">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-7 h-7 rounded-xl bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
+              <i class="fa-solid fa-umbrella-beach text-xs"></i>
+            </span>
+            <div class="min-w-0">
+              <div class="font-bold text-emerald-800 dark:text-emerald-200 truncate">
+                ${escapeWeeklyHtml(whenLabel)}: ${escapeWeeklyHtml(ev.title)}
+              </div>
+              <div class="text-[11px] text-emerald-700 dark:text-emerald-300 truncate">
+                ${escapeWeeklyHtml(ev.displayDate)}${ev.note ? " • " + escapeWeeklyHtml(ev.note) : " • No classes"}
+              </div>
+            </div>
+          </div>
+          ${actionBtnHtml}
+        </div>
+      `;
+    }
+
     function renderMobileSlotCards() {
       renderExamWishBanner();
       const container = document.getElementById("mobileSlotCardFeed");
@@ -9286,27 +9836,29 @@
       const dayCtx = getEffectiveTimetableContext(selectedMasterDay);
       const effectiveDayCode = dayCtx.effectiveDayCode;
       const isOnlineDay = dayCtx.isOnline;
+      const isHolidayDay = Boolean(dayCtx.isHoliday && dayCtx.holidayInfo);
 
       const isSoleStudent = activeFriends.length === 1;
       const soleStudent = isSoleStudent ? activeFriends[0] : null;
       const currentLiveSlotIdx = getCurrentLiveSlotIndex(selectedMasterDay);
       const { jsDay: istJsDay, currentMins: istCurrentMins } = getISTTime();
+      const todayStr = getTodayDateStr();
       const todayDayCode = (istJsDay >= 1 && istJsDay <= 6) ? DAYS_ORDER[istJsDay - 1] : null;
-      const isTodaySchedule = (todayDayCode === selectedMasterDay);
+      const isTodaySchedule = dayCtx.dateStr ? (dayCtx.dateStr === todayStr) : (todayDayCode === selectedMasterDay);
 
       const indexedColumns = TIME_COLUMNS.map((col, idx) => ({
         col,
         idx,
-        isCompleted: isTodaySchedule && istCurrentMins >= col.endMin
+        isCompleted: !isHolidayDay && isTodaySchedule && istCurrentMins >= col.endMin
       }));
       const completedSlotsCount = indexedColumns.filter(entry => entry.isCompleted).length;
       const remainingSlotsCount = indexedColumns.length - completedSlotsCount;
-      const visibleColumns = (isTodaySchedule && !showPreviousScheduleSlots)
+      const visibleColumns = (!isHolidayDay && isTodaySchedule && !showPreviousScheduleSlots)
         ? indexedColumns.filter(entry => !entry.isCompleted)
         : indexedColumns;
 
       const prevUi = buildPreviousSlotsToggleHtml({
-        isActive: isTodaySchedule,
+        isActive: !isHolidayDay && isTodaySchedule,
         isExpanded: showPreviousScheduleSlots,
         completedCount: completedSlotsCount,
         remainingCount: remainingSlotsCount,
@@ -9336,13 +9888,49 @@
         </div>
       ` : '';
 
+      if (isHolidayDay && !showScheduleOnHoliday) {
+        container.innerHTML = soleStudentHeaderHtml + buildHolidayScheduleCardHtml(dayCtx, {
+          isSoleStudent,
+          soleStudent,
+          isTodaySchedule,
+          todayStr
+        });
+        return;
+      }
+
+      const holidayNoticeBannerHtml = isHolidayDay ? buildHolidayNoticeBannerHtml(dayCtx) : '';
+      const sectionalBannerHtml = (!isHolidayDay && dayCtx.isSectionalHoliday && dayCtx.holidayInfo) ? `
+        <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 text-xs">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-7 h-7 rounded-xl bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+              <i class="fa-solid fa-star-half-stroke text-xs"></i>
+            </span>
+            <div class="min-w-0">
+              <div class="font-bold text-amber-800 dark:text-amber-200 truncate">
+                Sectional Holiday: ${escapeWeeklyHtml(dayCtx.holidayInfo.event.title)}
+              </div>
+              <div class="text-[11px] text-amber-700 dark:text-amber-300 truncate">
+                ${escapeWeeklyHtml(dayCtx.holidayInfo.event.displayDate)} • Regular classes may still run
+              </div>
+            </div>
+          </div>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-900/70 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-700 shrink-0">
+            Sectional
+          </span>
+        </div>
+      ` : '';
+
+      const canShowUpcomingHoliday = !isHolidayDay && (isTodaySchedule || (istJsDay === 0 && selectedMasterDay === "MON"));
+      const upcomingHoliday = canShowUpcomingHoliday ? getUpcomingHolidayEvent(todayStr, 2) : null;
+      const upcomingHolidayBannerHtml = upcomingHoliday ? buildUpcomingHolidayBannerHtml(upcomingHoliday) : '';
+
       const hasAnyBusySlot = indexedColumns.some(({ idx }) => getSlotOccupancy(selectedMasterDay, idx).busyFriends.length > 0);
       if (!isOnlineDay && selectedMasterDay === "SAT" && !hasAnyBusySlot) {
         const upcomingRemoteSat = getUpcomingRemoteLearningSaturday(dayCtx.dateStr || getTodayDateStr());
         const nextRemoteText = upcomingRemoteSat
           ? `Next Remote Learning: ${upcomingRemoteSat.displayDate} (${upcomingRemoteSat.note || 'Online classes'})`
           : 'Check Academic Calendar for upcoming Remote Learning Saturdays';
-        container.innerHTML = soleStudentHeaderHtml + `
+        container.innerHTML = soleStudentHeaderHtml + holidayNoticeBannerHtml + sectionalBannerHtml + upcomingHolidayBannerHtml + `
           <div class="p-5 sm:p-6 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-2xs text-center space-y-2">
             <div class="w-10 h-10 mx-auto rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 flex items-center justify-center text-base">
               <i class="fa-solid fa-calendar-check"></i>
@@ -9651,7 +10239,7 @@
         `;
       }).join("");
 
-      container.innerHTML = soleStudentHeaderHtml + remoteBannerHtml + prevUi.barHtml + (visibleColumns.length === 0 ? prevUi.emptyHtml : slotCardsHtml);
+      container.innerHTML = soleStudentHeaderHtml + holidayNoticeBannerHtml + sectionalBannerHtml + upcomingHolidayBannerHtml + remoteBannerHtml + prevUi.barHtml + (visibleColumns.length === 0 ? prevUi.emptyHtml : slotCardsHtml);
     }
 
     function selectMobileSlot(colIndex) {
@@ -11270,27 +11858,6 @@
         countBadge.innerHTML = `<span class="inline-flex items-center">${countText}${dotHtml}</span>`;
       }
 
-      const portalBadge = document.getElementById("externalPortalStatusBadge");
-      if (portalBadge) {
-        if (isExternalPortalLoading) {
-          portalBadge.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-[9px]"></i><span>Syncing</span>`;
-          portalBadge.title = "Syncing community ratings from vitbpl-rate-teacher.vercel.app...";
-        } else if (EXTERNAL_PORTAL_TEACHERS.length > 0) {
-          const ratedCount = EXTERNAL_PORTAL_TEACHERS.filter(pt => pt.count > 0).length;
-          portalBadge.innerHTML = `<i class="fa-solid fa-globe text-[9px]"></i><span>Portal ${ratedCount}</span>`;
-          portalBadge.title = `Synced ${ratedCount} rated teachers from vitbpl-rate-teacher.vercel.app (tap to refresh)`;
-        } else if (externalPortalError) {
-          portalBadge.innerHTML = `<i class="fa-solid fa-rotate text-[9px]"></i><span>Portal Retry</span>`;
-          portalBadge.title = `Could not reach vitbpl-rate-teacher portal (${externalPortalError}). Tap to retry.`;
-        } else if (isAppOffline()) {
-          portalBadge.innerHTML = `<i class="fa-solid fa-globe text-[9px]"></i><span>Portal Offline</span>`;
-          portalBadge.title = "Offline — portal ratings load when connected";
-        } else {
-          portalBadge.innerHTML = `<i class="fa-solid fa-globe text-[9px]"></i><span>Portal</span>`;
-          portalBadge.title = "Sync community ratings from vitbpl-rate-teacher.vercel.app";
-        }
-      }
-
       // Render Search Results
       if (matchingTeachers.length === 0) {
         resultsContainer.innerHTML = `
@@ -11324,7 +11891,7 @@
           if (t.isExternalPortalOnly) {
             matchBadgeHtml = `
               <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-900/60 shrink-0">
-                <i class="fa-solid fa-globe mr-1 text-[9px]"></i>Portal Faculty
+                <i class="fa-solid fa-database mr-1 text-[9px]"></i>External Database
               </span>
             `;
           } else {
@@ -11440,7 +12007,7 @@
                   </div>
                 ` : ''}
                 <div class="text-[11px] text-slate-400 dark:text-slate-500">
-                  ${t.isExternalPortalOnly ? 'From vitbpl-rate-teacher.vercel.app directory • Not registered with any squad member. You can still rate &amp; review below!' : 'Not currently registered with any squad member. You can still rate &amp; review this faculty below!'}
+                  ${t.isExternalPortalOnly ? 'From External Database • Not registered with any squad member. You can still rate &amp; review below!' : 'Not currently registered with any squad member. You can still rate &amp; review this faculty below!'}
                 </div>
               </div>
             ` : `
@@ -11511,21 +12078,21 @@
 
             <!-- Faculty Reviews & Ratings Section -->
             <div class="mt-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
-              <!-- Summary Strip (Our Reviews & Rate-Teacher Portal kept strictly separate) -->
+              <!-- Summary Strip (Campus Saathi Reviews & External Database kept strictly separate) -->
               <div class="flex items-center justify-between gap-2 flex-wrap">
                 <div class="flex items-center gap-1.5 flex-wrap">
                   ${hasAnyReviews ? `
                     ${reviewsCount > 0 ? `
-                      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-900/50" title="Our reviews">
+                      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-900/50" title="Campus Saathi Reviews">
                         <i class="fa-solid fa-star text-amber-500 text-[10px]"></i>
-                        <span>Our ${localAvgRating.toFixed(1)}</span>
+                        <span>Saathi ${localAvgRating.toFixed(1)}</span>
                         <span class="text-[10px] text-amber-600/80 dark:text-amber-400/80 font-normal">(${reviewsCount})</span>
                       </span>
                     ` : ''}
                     ${portalCount > 0 ? `
-                      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-900/60" title="Rate-Teacher Portal ratings">
-                        <i class="fa-solid fa-globe text-[10px]"></i>
-                        <span>Portal ${portal.avgRating.toFixed(1)}</span>
+                      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-900/60" title="External Database ratings">
+                        <i class="fa-solid fa-database text-[10px]"></i>
+                        <span>External ${portal.avgRating.toFixed(1)}</span>
                         <span class="text-[10px] text-indigo-600 dark:text-indigo-400 font-normal">(${portalCount})</span>
                       </span>
                     ` : ''}
@@ -11551,14 +12118,14 @@
               </div>
 
               ${isExpanded && hasAnyReviews ? `
-                <!-- Expanded Reviews (Our Reviews & Portal Reviews separated cleanly) -->
+                <!-- Expanded Reviews (Campus Saathi Reviews & External Database separated cleanly) -->
                 <div class="space-y-2.5 ${lastAnimatedTeacherReviewsKey === safeTeacherKey ? 'fluid-enter' : ''}">
                   ${reviewsCount > 0 ? `
                     <div class="bg-slate-50 dark:bg-slate-800/50 rounded-xl p-3 border border-slate-200/80 dark:border-slate-700/70 space-y-2.5">
                       <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-200/70 dark:border-slate-700/70">
                         <div class="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-100">
                           <i class="fa-solid fa-users text-brandBlue text-[11px]"></i>
-                          <span>Our Reviews</span>
+                          <span>Campus Saathi Reviews</span>
                           <span class="text-[11px] font-normal text-slate-500 dark:text-slate-400">(${reviewsCount})</span>
                         </div>
                         <div class="flex items-center gap-1 text-xs font-bold text-amber-600 dark:text-amber-400">
@@ -11610,8 +12177,8 @@
                     <div class="bg-white dark:bg-slate-900/80 rounded-xl p-3 border border-indigo-200/80 dark:border-indigo-900/60 space-y-2">
                       <div class="flex items-center justify-between gap-2 pb-1.5 border-b border-indigo-200 dark:border-indigo-900/50">
                         <div class="flex items-center gap-1.5 text-xs font-bold text-indigo-700 dark:text-indigo-300">
-                          <i class="fa-solid fa-globe text-[11px]"></i>
-                          <span>Rate-Teacher Portal</span>
+                          <i class="fa-solid fa-database text-[11px]"></i>
+                          <span>External Database</span>
                           <span class="text-[11px] font-normal text-slate-500 dark:text-slate-400">(${portalCount})</span>
                         </div>
                         <div class="flex items-center gap-2 shrink-0">
@@ -11863,7 +12430,7 @@
 
           if (forceRefresh && typeof showReviewToast === "function") {
             const ratedCount = aggregated.filter(pt => pt.count > 0).length;
-            showReviewToast(`Synced ${ratedCount} rated teachers from Rate-Teacher Portal!`);
+            showReviewToast(`Synced ${ratedCount} rated teachers from External Database!`);
           }
           return aggregated;
         } catch (err) {
@@ -12597,7 +13164,10 @@
 
       const dayCode = DAYS_ORDER[jsDay - 1];
       const dayCtx = getEffectiveTimetableContext(dayCode);
+      if (dayCtx.isHoliday) return;
       const todayDateStr = dayCtx.dateStr || getTodayDateStr();
+      const examCtx = (typeof getActiveExamBannerContext === "function") ? getActiveExamBannerContext(todayDateStr) : null;
+      if (examCtx && examCtx.isOngoing) return;
       const daySlots = DAY_MATRIX[dayCtx.effectiveDayCode];
       if (!daySlots) return;
 
