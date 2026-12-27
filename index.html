@@ -10760,6 +10760,53 @@
       }
     ];
 
+    const SQUAD_BIRTHDAYS = [
+      { id: "ansh", name: "Ansh", month: 1, day: 18 },
+      { id: "dhruba", name: "Dhruba", month: 1, day: 20 },
+      { id: "ajay", name: "Ajay", month: 2, day: 3 },
+      { id: "siddhartha", name: "Siddhartha", month: 2, day: 22 },
+      { id: "suryansh", name: "Suryansh", month: 6, day: 17 },
+      { id: "nilan", name: "Nilan", month: 6, day: 26 },
+      { id: "anand", name: "Anand", month: 7, day: 5 },
+      { id: "siddhant", name: "Siddhant", month: 9, day: 4 },
+      { id: "shubu", name: "Shubu", month: 10, day: 26 },
+      { id: "vansh", name: "Vansh", month: 11, day: 6 },
+      { id: "divyansh", name: "Divyansh", month: 11, day: 14 },
+      { id: "judwe", name: "Judwe", month: 11, day: 19 }
+    ];
+
+    function getSquadBirthdayCalendarEvents(fromDateStr) {
+      const refStr = fromDateStr || getTodayDateStr();
+      const parsed = parseIsoDateParts(refStr);
+      const baseYear = parsed ? parsed.y : new Date().getFullYear();
+      const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+      const monthAbbrs = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+      return SQUAD_BIRTHDAYS.map(b => {
+        const mm = String(b.month).padStart(2, "0");
+        const dd = String(b.day).padStart(2, "0");
+        let year = baseYear;
+        let isoDate = `${year}-${mm}-${dd}`;
+        if (isoDate < refStr) {
+          year += 1;
+          isoDate = `${year}-${mm}-${dd}`;
+        }
+        const dt = new Date(Date.UTC(year, b.month - 1, b.day));
+        const dayName = dayNames[dt.getUTCDay()] || "";
+        return {
+          id: `bday-${b.id}-${year}`,
+          title: `${b.name}'s Birthday`,
+          displayDate: `${dd} ${monthAbbrs[b.month - 1]} ${year} · ${dayName}`,
+          startDate: isoDate,
+          endDate: isoDate,
+          dayOfWeek: dayName,
+          type: "birthday",
+          typeLabel: "Birthday",
+          note: ""
+        };
+      });
+    }
+
     function getTodayDateStr() {
       const ist = (typeof getISTTime === "function") ? getISTTime() : null;
       if (ist && ist.dateStr) return ist.dateStr;
@@ -10806,6 +10853,8 @@
           return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-fuchsia-50 text-fuchsia-700 dark:bg-fuchsia-950/60 dark:text-fuchsia-300 border border-fuchsia-200 dark:border-fuchsia-900/60"><i class="fa-solid fa-masks-theater text-[9px]"></i> ${label}</span>`;
         case "event":
           return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-50 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300 border border-violet-200 dark:border-violet-900/60"><i class="fa-solid fa-calendar-check text-[9px]"></i> ${label}</span>`;
+        case "birthday":
+          return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-fuchsia-50 text-fuchsia-700 dark:bg-fuchsia-950/60 dark:text-fuchsia-300 border border-fuchsia-200 dark:border-fuchsia-900/60"><i class="fa-solid fa-cake-candles text-[9px]"></i> ${label}</span>`;
         default: // academic
           return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-900/60"><i class="fa-solid fa-bookmark text-[9px]"></i> ${label}</span>`;
       }
@@ -10830,8 +10879,10 @@
 
       const todayStr = getTodayDateStr();
 
-      const events = ACADEMIC_CALENDAR_EVENTS
-        .filter(ev => ev && ev.endDate >= todayStr)
+      const events = [
+        ...ACADEMIC_CALENDAR_EVENTS.filter(ev => ev && ev.endDate >= todayStr),
+        ...getSquadBirthdayCalendarEvents(todayStr)
+      ]
         .map(ev => {
           const isOngoing = ev.startDate <= todayStr && todayStr <= ev.endDate;
           const isUpcoming = ev.startDate > todayStr;
