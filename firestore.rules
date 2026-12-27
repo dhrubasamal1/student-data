@@ -10,9 +10,8 @@ service cloud.firestore {
      *     - /teacher_reviews/all_reviews & all_reviews_N (anonymous reviews)
      *     - /teacher_reviews/papers_moderation (public read & report, admin-only hide)
      *     - /teacher_reviews/latest_papers_index & latest_papers_pkg_* (shared latest exam photos)
-     *     - /teacher_reviews/public_usage_stats (aggregate net usage increment only)
      * - Private squad app (branch: main) remains strictly locked via isAuthorizedStudent()
-     *   for pay_me_later_records, user_activity_tracker, authorized_devices, etc.
+     *   for pay_me_later_records, authorized_devices, etc.
      */
 
     function isRegistrationOpen() {
@@ -63,14 +62,6 @@ service cloud.firestore {
         request.auth != null &&
         request.resource.data.get('hidden', {}) == resource.data.get('hidden', {})
       );
-      allow delete: if isAuthorizedStudent();
-    }
-
-    // 5b. Public Usage Net Statistics Document (single aggregate counter doc)
-    // Public app increments net aggregate counts only; verified squad Admins read net totals.
-    match /teacher_reviews/public_usage_stats {
-      allow read: if isAuthorizedStudent();
-      allow create, update: if request.auth != null;
       allow delete: if isAuthorizedStudent();
     }
 

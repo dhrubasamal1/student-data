@@ -2316,7 +2316,7 @@
     </div>
 
     <!-- ===================================================================== -->
-    <!-- DHRUBA USER ACTIVITY TRACKER MODAL (ADMIN ONLY)                       -->
+    <!-- ADMIN CONTROL PANEL MODAL (ADMIN ONLY)                                -->
     <!-- ===================================================================== -->
     <div id="userTrackerModal"
       class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-3 sm:p-4 overflow-y-auto fluid-modal-backdrop"
@@ -2328,24 +2328,24 @@
         <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 shrink-0">
           <div class="flex items-center gap-3 min-w-0">
             <div class="w-10 h-10 rounded-2xl bg-blue-500/10 dark:bg-blue-500/20 text-brandBlue dark:text-blue-400 flex items-center justify-center font-bold text-base shadow-xs shrink-0">
-              <i class="fa-solid fa-users-viewfinder"></i>
+              <i class="fa-solid fa-shield-halved"></i>
             </div>
             <div class="min-w-0">
               <div class="flex items-center gap-2">
                 <h3 id="userTrackerModalTitle" class="text-sm sm:text-base font-black text-slate-900 dark:text-white truncate">
-                  User Activity Tracker
+                  Admin Control Panel
                 </h3>
                 <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-blue-100 dark:bg-blue-950/80 text-brandBlue dark:text-blue-300 border border-blue-200 dark:border-blue-900/50 shrink-0">
                   Admin Panel (Dhruba & Ajay)
                 </span>
               </div>
               <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                Track app opens, active dates & section usage across students
+                Manage device security &amp; reported papers
               </p>
             </div>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
-            <button onclick="refreshUserTrackerData()" aria-label="Refresh Tracker Data" title="Refresh live data"
+            <button onclick="refreshUserTrackerData()" aria-label="Refresh Admin Panel Data" title="Refresh live data"
               class="w-8 h-8 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition active:scale-95">
               <i id="userTrackerRefreshIcon" class="fa-solid fa-rotate text-xs"></i>
             </button>
@@ -8674,9 +8674,6 @@
         return;
       }
       if (tabId === "calender") tabId = "calendar";
-      if (typeof trackSectionUsage === "function") {
-        trackSectionUsage(tabId);
-      }
       if (tabId === "individual") {
         tabId = "master";
         if (activeFriendIds.size !== 1) {
@@ -20216,9 +20213,6 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
       payLaterProxyFilter = "all";
       payLaterProxyLenderFilter = "all";
       isPayLaterModalProxyMode = false;
-      if (typeof trackUserIdentityAssigned === "function") {
-        trackUserIdentityAssigned(identity);
-      }
       updateUserProfileBtn();
       renderLiveStatusBanner();
       animateFluidEnter("liveBannerWidget");
@@ -20279,30 +20273,23 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
 
     /**
      * ========================================================================
-     * 14. USER ACTIVITY TRACKER SYSTEM (DHRUBA ADMIN ANALYTICS)
+     * 14. ADMIN ACCESS & PANEL CONTROLS (DHRUBA & AJAY)
      * ========================================================================
      */
-    const TRACKER_DOC_PATH = { collection: "teacher_reviews", doc: "user_activity_tracker" };
-    const PUBLIC_STATS_DOC_PATH = { collection: "teacher_reviews", doc: "public_usage_stats" };
-    let cachedTrackerData = null;
-    let cachedPublicStats = null;
-    let userTrackerActiveTimeframe = "7days"; // '7days', '30days', 'today', 'all'
-    let userTrackerSearchQuery = "";
-    let userTrackerSortBy = "opens"; // 'opens', 'recent', 'name'
-    let isTrackerFlushing = false;
-    let trackerFlushTimeout = null;
-
     let headerLogoClickCount = 0;
     let headerLogoClickTimer = null;
 
-    const TRACKER_SECTIONS_META = {
-      master: { name: "Schedule / Squad", icon: "fa-calendar-week", color: "blue" },
-      mess: { name: "Mess Menu", icon: "fa-utensils", color: "emerald" },
-      paylater: { name: "Pay Me Later", icon: "fa-hand-holding-dollar", color: "teal" },
-      teacher: { name: "Teacher Reviews", icon: "fa-chalkboard-user", color: "amber" },
-      papers: { name: "Question Papers", icon: "fa-file-lines", color: "purple" },
-      calendar: { name: "Academic Calendar", icon: "fa-calendar-days", color: "indigo" }
-    };
+    function clearLegacyTrackingStorage() {
+      try {
+        localStorage.removeItem("vitb_tracker_pending");
+        localStorage.removeItem("vitb_public_joined_v1");
+      } catch (e) { }
+      try {
+        sessionStorage.removeItem("vitb_session_open_time");
+        sessionStorage.removeItem("vitb_session_open_user");
+        sessionStorage.removeItem("vitb_public_session_counted_v1");
+      } catch (e) { }
+    }
 
     function isCurrentUserAdmin() {
       try {
@@ -20359,7 +20346,7 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
     let cachedAuthorizedDevices = null;
     let cachedDeviceLogs = null;
     let isDeviceAuthChecking = false;
-    let userTrackerActiveView = "analytics"; // 'analytics' or 'security'
+    let userTrackerActiveView = "security"; // 'security' or 'papers'
     let deviceSecuritySearchQuery = "";
     let lastLoggedBlockedDeviceId = "";
     let lastLoggedBlockedAttemptTime = 0;
@@ -20821,9 +20808,6 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
 
     function startAuthorizedFirebaseListeners() {
       if (!isCurrentDeviceAuthorized()) return;
-      if (typeof flushTrackerEventsToFirebase === "function") {
-        flushTrackerEventsToFirebase();
-      }
       if (typeof initFirebasePayLaterRequests === "function") {
         initFirebasePayLaterRequests();
       }
@@ -21099,54 +21083,10 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
         cachedDeviceLogs = { blockedAttempts: [] };
         await firestore.collection(DEVICE_LOGS_DOC_PATH.collection).doc(DEVICE_LOGS_DOC_PATH.doc).set(cachedDeviceLogs).catch(() => {});
 
-        // 3. Clear anonymous visitors & Guest entries from user_activity_tracker
-        const trkSnap = await firestore.collection(TRACKER_DOC_PATH.collection).doc(TRACKER_DOC_PATH.doc).get();
-        if (trkSnap && trkSnap.exists) {
-          const trkData = trkSnap.data() || {};
-          const users = trkData.users || {};
-          const cleanUsers = {};
-          for (const [uid, u] of Object.entries(users)) {
-            if (!u) continue;
-            const uName = (u.name || "").toLowerCase();
-            const uId = (u.id || "").toLowerCase();
-            const preset = findVerifiedPresetStudent(uid) || findVerifiedPresetStudent(u.id) || findVerifiedPresetStudent(u.name);
-            if (!preset || uName.includes("visitor") || uName.includes("unknown") || uName.startsWith("guest") || uId === "unknown" || uId.startsWith("anon") || uId.startsWith("dev_")) {
-              cleanedCount++;
-            } else {
-              cleanUsers[uid] = u;
-            }
-          }
-          trkData.users = cleanUsers;
-          await firestore.collection(TRACKER_DOC_PATH.collection).doc(TRACKER_DOC_PATH.doc).set(trkData).catch(() => {});
-          cachedTrackerData = cleanUsers;
-        }
-
         showReviewToast(`🧹 Cleaned ${cleanedCount} anonymous / visitor records from Firebase!`);
         renderUserTrackerUI();
       } catch (err) {
         alert("Error cleaning anonymous records: " + err.message);
-      }
-    }
-
-    async function purgeAllTrackedUsers() {
-      if (!isCurrentUserAdmin()) {
-        alert("Only Dhruba or Ajay can perform this admin action.");
-        return;
-      }
-      if (!confirm("⚠️ Reset Student Activity Analytics?\n\nThis will clear all logged student app open counts and section usage history.")) {
-        return;
-      }
-
-      const firestore = (typeof getDb === "function") ? getDb() : null;
-      if (!firestore) return;
-
-      try {
-        await firestore.collection(TRACKER_DOC_PATH.collection).doc(TRACKER_DOC_PATH.doc).set({ users: {} });
-        cachedTrackerData = {};
-        showReviewToast("📊 Student Activity tracking history has been reset.");
-        renderUserTrackerUI();
-      } catch (e) {
-        alert("Error resetting tracker data: " + e.message);
       }
     }
 
@@ -21161,8 +21101,9 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
     }
 
     function setUserTrackerView(view) {
-      if (userTrackerActiveView === view) return;
-      userTrackerActiveView = view;
+      const nextView = (view === "papers") ? "papers" : "security";
+      if (userTrackerActiveView === nextView) return;
+      userTrackerActiveView = nextView;
       renderUserTrackerUI();
       animateFluidEnter("userTrackerModalBody");
     }
@@ -21204,299 +21145,6 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
       }
     }
 
-    function getCurrentTrackerUser() {
-      const identity = (typeof getUserIdentity === "function") ? getUserIdentity() : null;
-      if (!identity || !identity.id || !identity.name) return null;
-      const preset = findVerifiedPresetStudent(identity.id) || findVerifiedPresetStudent(identity.name);
-      if (!preset) return null;
-
-      return {
-        userId: preset.id.toLowerCase().trim(),
-        userName: preset.name.trim()
-      };
-    }
-
-    function getPendingTrackerEvents() {
-      try {
-        const raw = localStorage.getItem("vitb_tracker_pending");
-        return raw ? JSON.parse(raw) : { users: {} };
-      } catch (e) {
-        return { users: {} };
-      }
-    }
-
-    function savePendingTrackerEvents(events) {
-      try {
-        localStorage.setItem("vitb_tracker_pending", JSON.stringify(events));
-      } catch (e) { }
-    }
-
-    function clearPendingTrackerEvents() {
-      try {
-        localStorage.removeItem("vitb_tracker_pending");
-      } catch (e) { }
-    }
-
-    function queueTrackerEvent(type, payload) {
-      try {
-        const trackerUser = getCurrentTrackerUser();
-        if (!trackerUser) return;
-        const { userId, userName } = trackerUser;
-
-        const pending = getPendingTrackerEvents();
-        pending.users = pending.users || {};
-
-        // Purge any stale unverified/guest keys that may exist in localStorage
-        for (const k of Object.keys(pending.users)) {
-          const entry = pending.users[k];
-          if (!findVerifiedPresetStudent(k) && !findVerifiedPresetStudent(entry && entry.name)) {
-            delete pending.users[k];
-          }
-        }
-
-        if (!pending.users[userId]) {
-          pending.users[userId] = {
-            id: userId,
-            name: userName,
-            newOpens: [],
-            sections: {},
-            lastSeen: Date.now(),
-            lastSection: (typeof activeTab !== "undefined" ? activeTab : "master")
-          };
-        }
-
-        const pUser = pending.users[userId];
-        pUser.id = userId;
-        pUser.name = userName;
-        pUser.lastSeen = Date.now();
-
-        if (type === "open") {
-          pUser.newOpens.push(payload.timestamp || Date.now());
-        } else if (type === "section") {
-          const sec = payload.section || "master";
-          pUser.sections[sec] = (pUser.sections[sec] || 0) + 1;
-          pUser.lastSection = sec;
-        }
-
-        savePendingTrackerEvents(pending);
-
-        // Debounce write to Firebase after 1.5 seconds of inactivity
-        if (trackerFlushTimeout) clearTimeout(trackerFlushTimeout);
-        trackerFlushTimeout = setTimeout(() => {
-          flushTrackerEventsToFirebase();
-        }, 1500);
-      } catch (e) {
-        console.warn("queueTrackerEvent error:", e);
-      }
-    }
-
-    function removeFlushedPendingTrackerEvents(flushedSnapshot) {
-      try {
-        const current = getPendingTrackerEvents();
-        if (!current || !current.users) return;
-        for (const [uid, flushed] of Object.entries(flushedSnapshot || {})) {
-          const cur = current.users[uid];
-          if (!cur) continue;
-          const flushedOpenSet = new Set(Array.isArray(flushed.newOpens) ? flushed.newOpens : []);
-          if (flushedOpenSet.size > 0 && Array.isArray(cur.newOpens)) {
-            cur.newOpens = cur.newOpens.filter(t => !flushedOpenSet.has(t));
-          }
-          if (flushed.sections && cur.sections) {
-            for (const [sec, cnt] of Object.entries(flushed.sections)) {
-              const rem = (Number(cur.sections[sec]) || 0) - (Number(cnt) || 0);
-              if (rem > 0) cur.sections[sec] = rem;
-              else delete cur.sections[sec];
-            }
-          }
-          const hasLeftOpens = Array.isArray(cur.newOpens) && cur.newOpens.length > 0;
-          const hasLeftSecs = cur.sections && Object.keys(cur.sections).length > 0;
-          if (!hasLeftOpens && !hasLeftSecs) {
-            delete current.users[uid];
-          }
-        }
-        if (Object.keys(current.users).length === 0) {
-          clearPendingTrackerEvents();
-        } else {
-          savePendingTrackerEvents(current);
-        }
-      } catch (e) { }
-    }
-
-    function mergePendingTrackerIntoUsersMap(rawExistingUsers, pendingUsersToFlush, now) {
-      const updatedEntries = {};
-      const cutoff60Days = now - (60 * 24 * 60 * 60 * 1000);
-      for (const [uid, pUser] of Object.entries(pendingUsersToFlush || {})) {
-        const preset = findVerifiedPresetStudent(uid) || findVerifiedPresetStudent(pUser && pUser.name);
-        if (!preset) continue;
-        const verifiedUid = preset.id.toLowerCase().trim();
-        const verifiedName = preset.name.trim();
-        const existingEntry = (rawExistingUsers && (rawExistingUsers[verifiedUid] || rawExistingUsers[uid])) || null;
-        const base = existingEntry ? { ...existingEntry } : {
-          id: verifiedUid,
-          name: verifiedName,
-          totalOpens: 0,
-          openTimestamps: [],
-          sections: {},
-          firstSeen: now,
-          lastSeen: now,
-          lastSection: (pUser && pUser.lastSection) || "master"
-        };
-        base.id = verifiedUid;
-        base.name = verifiedName;
-
-        if (Array.isArray(pUser.newOpens) && pUser.newOpens.length > 0) {
-          const existingTimestamps = Array.isArray(base.openTimestamps) ? base.openTimestamps : [];
-          const tsSet = new Set(existingTimestamps);
-          let newlyAdded = 0;
-          for (const ts of pUser.newOpens) {
-            if (!tsSet.has(ts)) {
-              tsSet.add(ts);
-              newlyAdded++;
-            }
-          }
-          base.openTimestamps = Array.from(tsSet).filter(t => t > cutoff60Days);
-          base.totalOpens = (Number(base.totalOpens) || 0) + newlyAdded;
-        }
-
-        if (pUser.sections) {
-          base.sections = { ...(base.sections || {}) };
-          for (const [sec, count] of Object.entries(pUser.sections)) {
-            base.sections[sec] = (Number(base.sections[sec]) || 0) + (Number(count) || 0);
-          }
-        }
-
-        base.lastSeen = Math.max(Number(base.lastSeen) || 0, Number(pUser.lastSeen) || now);
-        if (pUser.lastSection) {
-          base.lastSection = pUser.lastSection;
-        }
-        updatedEntries[verifiedUid] = base;
-      }
-      return updatedEntries;
-    }
-
-    async function flushTrackerEventsToFirebase(retriedAuth = false) {
-      if (isTrackerFlushing) return;
-      if (typeof navigator !== "undefined" && navigator.onLine === false) return;
-      if (typeof getUserIdentity === "function" && !getUserIdentity()) return;
-      const firestore = (typeof getDb === "function") ? getDb() : null;
-      if (!firestore) return;
-
-      const pending = getPendingTrackerEvents();
-      if (!pending || !pending.users || Object.keys(pending.users).length === 0) return;
-
-      isTrackerFlushing = true;
-      let shouldRetryAfterAuthSync = false;
-      const pendingSnapshot = JSON.parse(JSON.stringify(pending.users));
-      try {
-        if (typeof ensureAnonymousAuth === "function") {
-          await ensureAnonymousAuth().catch(() => null);
-        }
-        if (typeof isCurrentDeviceAuthorized === "function" && !isCurrentDeviceAuthorized()) return;
-
-        const docRef = firestore.collection(TRACKER_DOC_PATH.collection).doc(TRACKER_DOC_PATH.doc);
-        const now = Date.now();
-        let mergedPatch = {};
-
-        if (typeof firestore.runTransaction === "function") {
-          await firestore.runTransaction(async (tx) => {
-            const snap = await tx.get(docRef);
-            const existing = (snap && snap.exists) ? (snap.data() || {}) : {};
-            const rawExistingUsers = existing.users || {};
-            mergedPatch = mergePendingTrackerIntoUsersMap(rawExistingUsers, pendingSnapshot, now);
-            if (Object.keys(mergedPatch).length > 0) {
-              tx.set(docRef, { lastUpdated: now, users: mergedPatch }, { merge: true });
-            }
-          });
-        } else {
-          const snap = await docRef.get();
-          const existing = (snap && snap.exists) ? (snap.data() || {}) : {};
-          const rawExistingUsers = existing.users || {};
-          mergedPatch = mergePendingTrackerIntoUsersMap(rawExistingUsers, pendingSnapshot, now);
-          if (Object.keys(mergedPatch).length > 0) {
-            await docRef.set({ lastUpdated: now, users: mergedPatch }, { merge: true });
-          }
-        }
-
-        if (Object.keys(mergedPatch).length > 0) {
-          cachedTrackerData = { ...(cachedTrackerData || {}), ...mergedPatch };
-          removeFlushedPendingTrackerEvents(pendingSnapshot);
-        } else {
-          // Drop unverified/empty entries only
-          removeFlushedPendingTrackerEvents(pendingSnapshot);
-        }
-      } catch (err) {
-        const msg = String((err && (err.code || err.message)) || "").toLowerCase();
-        if (!retriedAuth && msg.includes("permission") && typeof checkDeviceAccessAuthorization === "function") {
-          shouldRetryAfterAuthSync = true;
-        }
-        console.warn("Tracker Firebase sync notice:", err);
-      } finally {
-        isTrackerFlushing = false;
-      }
-
-      if (shouldRetryAfterAuthSync) {
-        const authOk = await checkDeviceAccessAuthorization(true).catch(() => false);
-        if (authOk) {
-          await flushTrackerEventsToFirebase(true);
-        }
-      }
-    }
-
-    function trackAppOpen() {
-      try {
-        const trackerUser = getCurrentTrackerUser();
-        if (!trackerUser) return;
-        const now = Date.now();
-        let lastSessionOpen = 0;
-        let lastSessionUser = "";
-        try {
-          lastSessionOpen = parseInt(sessionStorage.getItem("vitb_session_open_time") || "0", 10);
-          lastSessionUser = String(sessionStorage.getItem("vitb_session_open_user") || "");
-        } catch (e) { }
-
-        // Track as a new open if fresh session, switched user, or > 15 mins since last recorded session
-        if (!lastSessionOpen || lastSessionUser !== trackerUser.userId || (now - lastSessionOpen > 15 * 60 * 1000)) {
-          try {
-            sessionStorage.setItem("vitb_session_open_time", now.toString());
-            sessionStorage.setItem("vitb_session_open_user", trackerUser.userId);
-          } catch (e) { }
-          queueTrackerEvent("open", { timestamp: now });
-        }
-
-        // Also track the initial section loaded
-        const initialTab = (typeof activeTab !== "undefined" && activeTab) ? activeTab : "master";
-        trackSectionUsage(initialTab);
-      } catch (e) { }
-    }
-
-    function trackSectionUsage(section) {
-      try {
-        if (!section) return;
-        if (!getCurrentTrackerUser()) return;
-        const normalized = (section === "individual") ? "master" : (section === "calender" ? "calendar" : section);
-        queueTrackerEvent("section", { section: normalized });
-      } catch (e) { }
-    }
-
-    function trackUserIdentityAssigned(identity) {
-      try {
-        if (!identity) return;
-        let lastSessionOpen = 0;
-        let lastSessionUser = "";
-        try {
-          lastSessionOpen = parseInt(sessionStorage.getItem("vitb_session_open_time") || "0", 10);
-          lastSessionUser = String(sessionStorage.getItem("vitb_session_open_user") || "");
-        } catch (e) { }
-        const trackerUser = getCurrentTrackerUser();
-        if (!lastSessionOpen || (trackerUser && lastSessionUser !== trackerUser.userId)) {
-          trackAppOpen();
-        } else {
-          queueTrackerEvent("section", { section: (typeof activeTab !== "undefined" && activeTab) ? activeTab : "master" });
-        }
-        flushTrackerEventsToFirebase();
-      } catch (e) { }
-    }
-
     async function openUserTrackerModal() {
       const modal = document.getElementById("userTrackerModal");
       if (!modal) return;
@@ -21511,17 +21159,15 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
       }
 
       const body = document.getElementById("userTrackerModalBody");
-      if (body && !cachedTrackerData) {
+      if (body && !cachedAuthorizedDevices) {
         body.innerHTML = `
           <div class="py-12 text-center space-y-3">
             <i class="fa-solid fa-spinner fa-spin text-3xl text-brandBlue"></i>
-            <p class="text-xs text-slate-500 dark:text-slate-400 font-medium">Fetching live student analytics from Firebase...</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400 font-medium">Loading admin panel data from Firebase...</p>
           </div>
         `;
       }
 
-      // Flush local pending data then fetch fresh Firestore snapshot
-      await flushTrackerEventsToFirebase();
       await refreshUserTrackerData();
     }
 
@@ -21538,89 +21184,14 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
       if (refreshIcon) refreshIcon.classList.add("fa-spin");
 
       try {
-        const firestore = (typeof getDb === "function") ? getDb() : null;
-        if (firestore) {
-          const docRef = firestore.collection(TRACKER_DOC_PATH.collection).doc(TRACKER_DOC_PATH.doc);
-          const pubRef = firestore.collection(PUBLIC_STATS_DOC_PATH.collection).doc(PUBLIC_STATS_DOC_PATH.doc);
-          const [snap, , , pubSnap] = await Promise.all([
-            docRef.get(),
-            refreshDeviceSecurityData(),
-            fetchPapersModeration(true),
-            pubRef.get().catch(() => null)
-          ]);
-          if (pubSnap) {
-            cachedPublicStats = pubSnap.exists ? (pubSnap.data() || {}) : {};
-          }
-          if (snap && snap.exists) {
-            const data = snap.data() || {};
-            const rawUsers = data.users || {};
-            const cleanedUsers = {};
-            let removedGuests = false;
-            for (const [uid, u] of Object.entries(rawUsers)) {
-              if (!u) {
-                removedGuests = true;
-                continue;
-              }
-              const preset = findVerifiedPresetStudent(uid) || findVerifiedPresetStudent(u.id) || findVerifiedPresetStudent(u.name);
-              const uName = (u.name || "").toLowerCase();
-              const uId = (u.id || "").toLowerCase();
-              if (!preset || uName.startsWith("guest") || uName.includes("visitor") || uName.includes("unknown") || uId.startsWith("dev_") || uId.startsWith("anon")) {
-                removedGuests = true;
-              } else {
-                const verifiedKey = preset.id.toLowerCase().trim();
-                cleanedUsers[verifiedKey] = { ...u, id: verifiedKey, name: preset.name.trim() };
-                if (uid !== verifiedKey) removedGuests = true;
-              }
-            }
-            if (removedGuests) {
-              if (typeof firebase !== "undefined" && firebase.firestore && firebase.firestore.FieldValue && typeof docRef.update === "function") {
-                const delPatch = { lastUpdated: Date.now() };
-                for (const [uid] of Object.entries(rawUsers)) {
-                  if (!cleanedUsers[uid]) delPatch[`users.${uid}`] = firebase.firestore.FieldValue.delete();
-                }
-                for (const [ckey, cval] of Object.entries(cleanedUsers)) {
-                  if (!rawUsers[ckey]) delPatch[`users.${ckey}`] = cval;
-                }
-                docRef.update(delPatch).catch(() => {});
-              } else {
-                docRef.set({ lastUpdated: Date.now(), users: cleanedUsers }, { merge: true }).catch(() => {});
-              }
-            }
-            cachedTrackerData = cleanedUsers;
-          } else {
-            cachedTrackerData = {};
-          }
-        }
+        await Promise.all([
+          refreshDeviceSecurityData(),
+          fetchPapersModeration(true)
+        ]);
       } catch (err) {
-        console.warn("Failed to load tracker data:", err);
+        console.warn("Failed to load admin panel data:", err);
       } finally {
         if (refreshIcon) refreshIcon.classList.remove("fa-spin");
-        renderUserTrackerUI();
-      }
-    }
-
-    function setUserTrackerTimeframe(tf) {
-      if (userTrackerActiveTimeframe === tf) return;
-      userTrackerActiveTimeframe = tf;
-      renderUserTrackerUI();
-      animateFluidEnter("userTrackerModalBody");
-    }
-
-    function setUserTrackerSort(sort) {
-      if (userTrackerSortBy === sort) return;
-      userTrackerSortBy = sort;
-      renderUserTrackerUI();
-      animateFluidEnter("userTrackerModalBody");
-    }
-
-    function handleUserTrackerSearch(q) {
-      userTrackerSearchQuery = String(q || "");
-      const listEl = document.getElementById("userTrackerStudentList");
-      if (listEl) {
-        const { allStudentGroups } = getComputedSecurityGroups();
-        const { userStats, timeframeLabel } = getComputedAnalyticsSummary(allStudentGroups);
-        listEl.innerHTML = buildAnalyticsStudentCardsHTML(userStats, timeframeLabel, userTrackerSearchQuery);
-      } else {
         renderUserTrackerUI();
       }
     }
@@ -21642,17 +21213,6 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
 
       const d = new Date(Number(timestamp));
       return d.toLocaleDateString("en-IN", { month: "short", day: "numeric" });
-    }
-
-    function getVerifiedTrackerUsersList() {
-      const usersObj = cachedTrackerData || {};
-      return Object.values(usersObj).filter(u => {
-        if (!u) return false;
-        const uName = (u.name || "").toLowerCase();
-        const uId = (u.id || "").toLowerCase();
-        if (uName.startsWith("guest") || uId.startsWith("dev_") || uId.startsWith("anon")) return false;
-        return !!(findVerifiedPresetStudent(u.id) || findVerifiedPresetStudent(u.name));
-      });
     }
 
     function getComputedSecurityGroups() {
@@ -21718,101 +21278,6 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
       }).sort((a, b) => (b.latestActive - a.latestActive) || a.studentName.localeCompare(b.studentName));
 
       return { isRegOpen, blockedAttempts, devicesList, allStudentGroups };
-    }
-
-    function getComputedAnalyticsSummary(allStudentGroups) {
-      const userList = getVerifiedTrackerUsersList();
-      const now = Date.now();
-      let cutoff = 0;
-      let timeframeLabel = "Last 7 Days";
-      if (userTrackerActiveTimeframe === "7days") {
-        cutoff = now - (7 * 24 * 60 * 60 * 1000);
-        timeframeLabel = "Last 7 Days";
-      } else if (userTrackerActiveTimeframe === "30days") {
-        cutoff = now - (30 * 24 * 60 * 60 * 1000);
-        timeframeLabel = "Last 30 Days";
-      } else if (userTrackerActiveTimeframe === "today") {
-        cutoff = now - (24 * 60 * 60 * 1000);
-        timeframeLabel = "Today";
-      } else {
-        cutoff = 0;
-        timeframeLabel = "All Time";
-      }
-
-      const analyticsByUserKey = new Map();
-      userList.forEach(u => {
-        const preset = findVerifiedPresetStudent(u.id) || findVerifiedPresetStudent(u.name);
-        if (!preset) return;
-        const key = preset.id.toLowerCase().trim();
-        analyticsByUserKey.set(key, {
-          ...u,
-          id: key,
-          name: preset.name.trim(),
-          isDeviceSyncedOnly: false
-        });
-      });
-
-      allStudentGroups.forEach(grp => {
-        const preset = grp.preset || findVerifiedPresetStudent(grp.key) || findVerifiedPresetStudent(grp.studentName);
-        if (!preset) return;
-        const key = preset.id.toLowerCase().trim();
-        const existing = analyticsByUserKey.get(key);
-        if (existing) {
-          existing.lastSeen = Math.max(Number(existing.lastSeen) || 0, Number(grp.latestActive) || 0);
-        } else {
-          analyticsByUserKey.set(key, {
-            id: key,
-            name: preset.name.trim(),
-            totalOpens: 0,
-            openTimestamps: [],
-            sections: {},
-            lastSeen: Number(grp.latestActive) || 0,
-            isDeviceSyncedOnly: true
-          });
-        }
-      });
-
-      const mergedUserList = Array.from(analyticsByUserKey.values());
-      let totalOpensInPeriod = 0;
-      let activeStudentsInPeriod = 0;
-      const sectionAggregate = { master: 0, mess: 0, paylater: 0, teacher: 0, papers: 0, calendar: 0 };
-
-      const userStats = mergedUserList.map(u => {
-        const timestamps = Array.isArray(u.openTimestamps) ? u.openTimestamps : [];
-        const opensInPeriod = (cutoff === 0)
-          ? (u.totalOpens || timestamps.length)
-          : timestamps.filter(t => t >= cutoff).length;
-
-        const totalOpens = u.totalOpens || timestamps.length;
-        const hasDeviceActivityInPeriod = u.isDeviceSyncedOnly && u.lastSeen && (cutoff === 0 || u.lastSeen >= cutoff);
-        if (opensInPeriod > 0 || hasDeviceActivityInPeriod) activeStudentsInPeriod++;
-        totalOpensInPeriod += opensInPeriod;
-
-        const sections = u.sections || {};
-        for (const [sec, count] of Object.entries(sections)) {
-          if (sectionAggregate[sec] !== undefined) {
-            sectionAggregate[sec] += (count || 0);
-          }
-        }
-
-        return {
-          ...u,
-          opensInPeriod,
-          totalOpens
-        };
-      });
-
-      let topSectionKey = "master";
-      let topSectionCount = 0;
-      for (const [sec, count] of Object.entries(sectionAggregate)) {
-        if (count > topSectionCount) {
-          topSectionCount = count;
-          topSectionKey = sec;
-        }
-      }
-      const topSectionMeta = TRACKER_SECTIONS_META[topSectionKey] || TRACKER_SECTIONS_META.master;
-
-      return { mergedUserList, userStats, totalOpensInPeriod, activeStudentsInPeriod, topSectionMeta, topSectionCount, timeframeLabel };
     }
 
     function buildDeviceSecurityListHTML(allStudentGroups, rawSearchQuery) {
@@ -21943,189 +21408,20 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
       }).join('');
     }
 
-    function buildAnalyticsStudentCardsHTML(userStats, timeframeLabel, rawSearchQuery) {
-      const cleanQuery = String(rawSearchQuery || "").trim().toLowerCase();
-      let filteredUsers = cleanQuery
-        ? userStats.filter(u => (u.name || "").toLowerCase().includes(cleanQuery) || (u.id || "").toLowerCase().includes(cleanQuery))
-        : [...userStats];
-
-      filteredUsers.sort((a, b) => {
-        if (userTrackerSortBy === "opens") {
-          if (b.opensInPeriod !== a.opensInPeriod) {
-            return b.opensInPeriod - a.opensInPeriod;
-          }
-          if ((b.totalOpens || 0) !== (a.totalOpens || 0)) {
-            return (b.totalOpens || 0) - (a.totalOpens || 0);
-          }
-          return (b.lastSeen || 0) - (a.lastSeen || 0);
-        } else if (userTrackerSortBy === "recent") {
-          return (b.lastSeen || 0) - (a.lastSeen || 0);
-        } else if (userTrackerSortBy === "name") {
-          return (a.name || "").localeCompare(b.name || "");
-        }
-        return (b.opensInPeriod || 0) - (a.opensInPeriod || 0);
-      });
-
-      if (filteredUsers.length === 0) {
-        return `
-          <div class="py-12 text-center space-y-2 bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-slate-200/60 dark:border-slate-800 p-6">
-            <div class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center text-xl mx-auto">
-              <i class="fa-solid fa-user-slash"></i>
-            </div>
-            <div class="text-xs font-bold text-slate-700 dark:text-slate-300">
-              ${cleanQuery ? 'No students match your search' : 'No user activity recorded yet'}
-            </div>
-            <p class="text-[11px] text-slate-400 max-w-xs mx-auto">
-              Activity updates automatically to Firebase whenever students open Campus Saathi or switch sections.
-            </p>
-          </div>
-        `;
-      }
-
-      return filteredUsers.map(u => {
-        const sections = u.sections || {};
-        const userInitial = (u.name || "S").charAt(0).toUpperCase();
-        const lastActiveStr = formatTrackerTime(u.lastSeen);
-        const isOnlineRecent = u.lastSeen && (Date.now() - u.lastSeen < 10 * 60 * 1000);
-        const totalSectionViews = Object.values(sections).reduce((acc, c) => acc + (Number(c) || 0), 0);
-
-        return `
-          <div class="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-2xs space-y-2.5 hover:border-slate-300 dark:hover:border-slate-700 transition">
-            <div class="flex items-center justify-between gap-2.5">
-              <div class="flex items-center gap-2.5 min-w-0">
-                <div class="relative shrink-0">
-                  <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white font-black text-sm flex items-center justify-center shadow-xs">
-                    ${userInitial}
-                  </div>
-                  ${isOnlineRecent ? `
-                    <span class="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-emerald-500 border-2 border-white dark:border-slate-900 shadow-2xs" title="Active in last 10m"></span>
-                  ` : ''}
-                </div>
-                <div class="min-w-0">
-                  <div class="flex items-center gap-1.5 flex-wrap">
-                    <span class="text-xs sm:text-sm font-black text-slate-900 dark:text-white truncate">
-                      ${u.name}
-                    </span>
-                  </div>
-                  <div class="text-[10px] text-slate-400 dark:text-slate-500 flex items-center gap-1 mt-0.5">
-                    <i class="fa-regular fa-clock text-[9px]"></i>
-                    <span>Last active: <strong class="text-slate-600 dark:text-slate-300 font-semibold">${lastActiveStr}</strong></span>
-                  </div>
-                </div>
-              </div>
-
-              <div class="text-right shrink-0">
-                ${u.isDeviceSyncedOnly && u.totalOpens === 0 ? `
-                  <div class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-emerald-900/60 text-emerald-700 dark:text-emerald-300 font-black text-xs shadow-2xs">
-                    <span>Device active</span>
-                  </div>
-                  <div class="text-[9px] text-slate-400 mt-0.5 font-medium">
-                    Opens sync on next visit
-                  </div>
-                ` : `
-                  <div class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-blue-50 dark:bg-blue-950/60 border border-blue-200/80 dark:border-blue-900/60 text-brandBlue dark:text-blue-300 font-black text-xs shadow-2xs">
-                    <span>${u.opensInPeriod} opens</span>
-                  </div>
-                  <div class="text-[9px] text-slate-400 mt-0.5 font-medium">
-                    ${timeframeLabel} • Total: ${u.totalOpens}
-                  </div>
-                `}
-              </div>
-            </div>
-
-            <div class="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
-              <div class="flex items-center justify-between text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                <span>Sections Used</span>
-                <span>${totalSectionViews} total views</span>
-              </div>
-
-              <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
-                ${Object.entries(TRACKER_SECTIONS_META).map(([key, meta]) => {
-                  const count = Number(sections[key] || 0);
-                  const isUsed = count > 0;
-                  return `
-                    <div class="px-2 py-1.5 rounded-xl border flex items-center justify-between text-[11px] transition ${isUsed
-                      ? 'bg-slate-50 dark:bg-slate-800/70 border-slate-200/80 dark:border-slate-700/80 text-slate-800 dark:text-slate-200'
-                      : 'bg-transparent border-slate-100 dark:border-slate-800/40 text-slate-400 dark:text-slate-600 opacity-60'
-                    }">
-                      <span class="flex items-center gap-1.5 truncate">
-                        <i class="fa-solid ${meta.icon} text-[10px] text-${meta.color}-500 shrink-0"></i>
-                        <span class="truncate">${meta.name.split("/")[0].trim()}</span>
-                      </span>
-                      <span class="font-mono font-bold shrink-0 ml-1.5 ${isUsed ? 'text-slate-900 dark:text-white' : 'text-slate-400'}">
-                        ${count}
-                      </span>
-                    </div>
-                  `;
-                }).join("")}
-              </div>
-            </div>
-          </div>
-        `;
-      }).join("");
-    }
-
-    function getComputedPublicNetStats() {
-      const s = cachedPublicStats || {};
-      const totalUsersJoined = Number(s.totalUsersJoined || 0);
-      const totalAppOpens = Number(s.totalAppOpens || 0);
-      const avgOpensPerUser = totalUsersJoined > 0 ? (totalAppOpens / totalUsersJoined).toFixed(1) : "0.0";
-      const lastActiveAt = Number(s.lastActiveAt || 0);
-
-      const todayStr = (typeof getISTTime === "function") ? getISTTime().dateStr : "";
-      const cutoff7Str = (todayStr && typeof addDaysToIsoDate === "function") ? addDaysToIsoDate(todayStr, -6) : "";
-      const daily = (s.dailyStats && typeof s.dailyStats === "object") ? s.dailyStats : {};
-      const todayEntry = (todayStr && daily[todayStr]) ? daily[todayStr] : {};
-      const todayJoined = Number(todayEntry.joined || 0);
-      const todayOpens = Number(todayEntry.opens || 0);
-
-      let last7Joined = 0;
-      let last7Opens = 0;
-      Object.entries(daily).forEach(([dateKey, entry]) => {
-        if (!entry || typeof entry !== "object") return;
-        if (!cutoff7Str || dateKey >= cutoff7Str) {
-          last7Joined += Number(entry.joined || 0);
-          last7Opens += Number(entry.opens || 0);
-        }
-      });
-
-      const sec = (s.sectionOpens && typeof s.sectionOpens === "object") ? s.sectionOpens : {};
-      const teacherViews = Number(sec.teacher || 0);
-      const papersViews = Number(sec.papers || 0);
-      const messViews = Number(sec.mess || 0);
-      const totalSectionViews = teacherViews + papersViews + messViews;
-
-      return {
-        isLoaded: cachedPublicStats !== null,
-        totalUsersJoined,
-        totalAppOpens,
-        avgOpensPerUser,
-        lastActiveAt,
-        todayJoined,
-        todayOpens,
-        last7Joined,
-        last7Opens,
-        sections: [
-          { key: "teacher", label: "Teachers Directory", icon: "fa-chalkboard-user", barClass: "bg-brandBlue", textClass: "text-brandBlue dark:text-blue-400", count: teacherViews },
-          { key: "papers", label: "Question Papers", icon: "fa-file-lines", barClass: "bg-emerald-500", textClass: "text-emerald-600 dark:text-emerald-400", count: papersViews },
-          { key: "mess", label: "Mess Menu", icon: "fa-utensils", barClass: "bg-amber-500", textClass: "text-amber-600 dark:text-amber-400", count: messViews }
-        ],
-        totalSectionViews
-      };
-    }
-
     function renderUserTrackerUI() {
       const body = document.getElementById("userTrackerModalBody");
       if (!body) return;
 
+      if (userTrackerActiveView !== "papers") {
+        userTrackerActiveView = "security";
+      }
+
       const activeEl = (typeof document !== "undefined") ? document.activeElement : null;
-      const focusedInputId = (activeEl && (activeEl.id === "userTrackerSearchInput" || activeEl.id === "deviceSecuritySearchInput")) ? activeEl.id : null;
+      const focusedInputId = (activeEl && activeEl.id === "deviceSecuritySearchInput") ? activeEl.id : null;
       const selStart = focusedInputId && typeof activeEl.selectionStart === "number" ? activeEl.selectionStart : null;
       const selEnd = focusedInputId && typeof activeEl.selectionEnd === "number" ? activeEl.selectionEnd : null;
 
       const { isRegOpen, blockedAttempts, devicesList, allStudentGroups } = getComputedSecurityGroups();
-      const { mergedUserList, userStats, totalOpensInPeriod, activeStudentsInPeriod, topSectionMeta, topSectionCount, timeframeLabel } = getComputedAnalyticsSummary(allStudentGroups);
-      const publicNet = getComputedPublicNetStats();
       const pendingReportsList = Object.entries((papersModerationState && papersModerationState.reports) || {})
         .map(([k, v]) => ({ key: k, ...(v || {}) }))
         .sort((a, b) => (b.lastReportedAt || 0) - (a.lastReportedAt || 0));
@@ -22159,19 +21455,10 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
       ` : '';
 
       const viewSwitcherHTML = `
-        <!-- Admin Panel View Switcher: Student Activity vs Device Security vs Paper Reports vs Public Net Stats -->
-        <div class="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-2xl shrink-0 overflow-x-auto no-scrollbar">
-          <button onclick="setUserTrackerView('analytics')"
-            class="flex-1 py-1.5 px-2 sm:px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1 shrink-0 ${userTrackerActiveView === 'analytics'
-              ? 'bg-white dark:bg-slate-700 text-brandBlue dark:text-white shadow-2xs'
-              : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
-            }">
-            <i class="fa-solid fa-chart-pie text-[11px]"></i>
-            <span>Activity</span>
-            <span class="text-[10px] px-1.5 py-0.2 rounded-full bg-blue-100 dark:bg-blue-900/60 text-brandBlue dark:text-blue-300 font-black">${mergedUserList.length}</span>
-          </button>
+        <!-- Admin Panel View Switcher: Device Security vs Paper Reports -->
+        <div class="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-2xl shrink-0">
           <button onclick="setUserTrackerView('security')"
-            class="flex-1 py-1.5 px-2 sm:px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1 relative shrink-0 ${userTrackerActiveView === 'security'
+            class="flex-1 py-1.5 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 relative ${userTrackerActiveView === 'security'
               ? 'bg-white dark:bg-slate-700 text-brandBlue dark:text-white shadow-2xs'
               : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
             }">
@@ -22181,7 +21468,7 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
             ${blockedAttempts.length > 0 ? `<span class="px-1.5 py-0.2 rounded-full text-[9px] font-black bg-rose-500 text-white animate-pulse" title="${blockedAttempts.length} blocked attempts">${blockedAttempts.length}</span>` : ''}
           </button>
           <button onclick="setUserTrackerView('papers')"
-            class="flex-1 py-1.5 px-2 sm:px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1 relative shrink-0 ${userTrackerActiveView === 'papers'
+            class="flex-1 py-1.5 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 relative ${userTrackerActiveView === 'papers'
               ? 'bg-white dark:bg-slate-700 text-brandBlue dark:text-white shadow-2xs'
               : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
             }">
@@ -22192,106 +21479,8 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
               : `<span class="text-[10px] px-1.5 py-0.2 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-black">${hiddenPapersList.length}</span>`
             }
           </button>
-          <button onclick="setUserTrackerView('public')"
-            class="flex-1 py-1.5 px-2 sm:px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1 relative shrink-0 ${userTrackerActiveView === 'public'
-              ? 'bg-white dark:bg-slate-700 text-brandBlue dark:text-white shadow-2xs'
-              : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
-            }">
-            <i class="fa-solid fa-globe text-[11px]"></i>
-            <span>Public</span>
-            <span class="text-[10px] px-1.5 py-0.2 rounded-full bg-blue-100 dark:bg-blue-900/60 text-brandBlue dark:text-blue-300 font-black">${publicNet.totalUsersJoined}</span>
-          </button>
         </div>
       `;
-
-      if (userTrackerActiveView === 'public') {
-        body.innerHTML = `
-          ${warningBannerHTML}
-          ${viewSwitcherHTML}
-
-          <!-- Public App Net Metric Cards -->
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            <div class="p-2.5 rounded-2xl bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200/70 dark:border-blue-900/50">
-              <div class="text-[10px] font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider">Users Joined</div>
-              <div class="text-lg font-black text-slate-900 dark:text-white mt-0.5">${publicNet.totalUsersJoined}</div>
-              <div class="text-[9px] text-slate-500 dark:text-slate-400">+${publicNet.todayJoined} today</div>
-            </div>
-            <div class="p-2.5 rounded-2xl bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200/70 dark:border-emerald-900/50">
-              <div class="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">Total Uses</div>
-              <div class="text-lg font-black text-slate-900 dark:text-white mt-0.5">${publicNet.totalAppOpens}</div>
-              <div class="text-[9px] text-slate-500 dark:text-slate-400">+${publicNet.todayOpens} today</div>
-            </div>
-            <div class="p-2.5 rounded-2xl bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200/70 dark:border-amber-900/50">
-              <div class="text-[10px] font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider">Last 7 Days</div>
-              <div class="text-lg font-black text-slate-900 dark:text-white mt-0.5">${publicNet.last7Opens}</div>
-              <div class="text-[9px] text-slate-500 dark:text-slate-400">${publicNet.last7Joined} new joined</div>
-            </div>
-            <div class="p-2.5 rounded-2xl bg-purple-50/80 dark:bg-purple-950/40 border border-purple-200/70 dark:border-purple-900/50">
-              <div class="text-[10px] font-bold text-purple-600 dark:text-purple-400 uppercase tracking-wider">Avg Uses / User</div>
-              <div class="text-lg font-black text-slate-900 dark:text-white mt-0.5">${publicNet.avgOpensPerUser}</div>
-              <div class="text-[9px] text-slate-500 dark:text-slate-400 truncate">${publicNet.lastActiveAt ? 'Last: ' + formatTrackerTime(publicNet.lastActiveAt) : 'Waiting for traffic'}</div>
-            </div>
-          </div>
-
-          <!-- Public Usage by Section (Net Aggregates Only) -->
-          <div class="p-3.5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs space-y-2.5">
-            <div class="flex items-center justify-between gap-2">
-              <div class="flex items-center gap-2">
-                <i class="fa-solid fa-globe text-brandBlue text-xs"></i>
-                <span class="text-xs font-black text-slate-900 dark:text-white">Public App Section Usage</span>
-              </div>
-              <span class="text-[10px] font-mono text-slate-400 dark:text-slate-500">${publicNet.totalSectionViews} total views</span>
-            </div>
-
-            <div class="space-y-2.5 pt-0.5">
-              ${publicNet.sections.map(sec => {
-                const pct = publicNet.totalSectionViews > 0 ? Math.round((sec.count / publicNet.totalSectionViews) * 100) : 0;
-                return `
-                  <div class="space-y-1">
-                    <div class="flex items-center justify-between text-xs">
-                      <span class="font-bold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5">
-                        <i class="fa-solid ${sec.icon} ${sec.textClass} text-[11px]"></i>
-                        <span>${sec.label}</span>
-                      </span>
-                      <span class="font-mono font-bold text-slate-600 dark:text-slate-300 text-[11px]">${sec.count} (${pct}%)</span>
-                    </div>
-                    <div class="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                      <div class="h-2 rounded-full ${sec.barClass}" style="width: ${pct}%"></div>
-                    </div>
-                  </div>
-                `;
-              }).join("")}
-            </div>
-          </div>
-
-          <!-- Net Moderation Totals -->
-          <div class="p-3.5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs space-y-2.5">
-            <div class="flex items-center justify-between gap-2">
-              <div class="flex items-center gap-2">
-                <i class="fa-solid fa-shield-halved text-slate-500 text-xs"></i>
-                <span class="text-xs font-black text-slate-900 dark:text-white">Public Moderation Summary</span>
-              </div>
-              <span class="text-[10px] font-mono text-slate-400 dark:text-slate-500">Single-doc counters</span>
-            </div>
-
-            <div class="grid grid-cols-2 gap-2">
-              <div class="p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/80">
-                <div class="text-[10px] font-bold text-slate-500 dark:text-slate-400">Pending Paper Reports</div>
-                <div class="text-base font-black text-rose-600 dark:text-rose-400 mt-0.5">${pendingReportsList.length}</div>
-              </div>
-              <div class="p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/80">
-                <div class="text-[10px] font-bold text-slate-500 dark:text-slate-400">Auto-Hidden Bad Papers</div>
-                <div class="text-base font-black text-slate-900 dark:text-white mt-0.5">${hiddenPapersList.length}</div>
-              </div>
-            </div>
-
-            <p class="text-[10px] text-slate-400 dark:text-slate-500 text-center">
-              Aggregate public counts only — no device IDs or individual visitor details are stored.
-            </p>
-          </div>
-        `;
-        return;
-      }
 
       if (userTrackerActiveView === 'papers') {
         body.innerHTML = `
@@ -22408,11 +21597,10 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
         return;
       }
 
-      if (userTrackerActiveView === 'security') {
-        // Render Device Security View
-        body.innerHTML = `
-          ${warningBannerHTML}
-          ${viewSwitcherHTML}
+      // Render Device Security View
+      body.innerHTML = `
+        ${warningBannerHTML}
+        ${viewSwitcherHTML}
 
           <!-- Master Admin Status Card -->
           <div class="p-3 rounded-2xl bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200/80 dark:border-blue-900/60 flex items-center justify-between gap-2 shadow-2xs">
@@ -22693,118 +21881,6 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
             }
           }
         }
-        return;
-      }
-
-      body.innerHTML = `
-        ${warningBannerHTML}
-        ${viewSwitcherHTML}
-
-        <!-- High-Level Metric Stat Cards -->
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          <div class="p-2.5 rounded-2xl bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200/70 dark:border-blue-900/50">
-            <div class="text-[10px] font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider">Students</div>
-            <div class="text-lg font-black text-slate-900 dark:text-white mt-0.5">${mergedUserList.length}</div>
-            <div class="text-[9px] text-slate-500 dark:text-slate-400">${activeStudentsInPeriod} active in period</div>
-          </div>
-          <div class="p-2.5 rounded-2xl bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200/70 dark:border-emerald-900/50">
-            <div class="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">App Opens</div>
-            <div class="text-lg font-black text-slate-900 dark:text-white mt-0.5">${totalOpensInPeriod}</div>
-            <div class="text-[9px] text-slate-500 dark:text-slate-400">${timeframeLabel}</div>
-          </div>
-          <div class="p-2.5 rounded-2xl bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200/70 dark:border-amber-900/50">
-            <div class="text-[10px] font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider">Top Section</div>
-            <div class="text-xs font-black text-slate-900 dark:text-white truncate mt-1">
-              <i class="fa-solid ${topSectionMeta.icon} text-amber-500 mr-1"></i>${topSectionMeta.name.split("/")[0]}
-            </div>
-            <div class="text-[9px] text-slate-500 dark:text-slate-400">${topSectionCount} total views</div>
-          </div>
-          <div class="p-2.5 rounded-2xl bg-purple-50/80 dark:bg-purple-950/40 border border-purple-200/70 dark:border-purple-900/50">
-            <div class="text-[10px] font-bold text-purple-600 dark:text-purple-400 uppercase tracking-wider">Cloud Sync</div>
-            <div class="text-xs font-black text-slate-900 dark:text-white truncate mt-1">
-              ${isAppOffline()
-                ? '<span class="inline-block w-2 h-2 rounded-full bg-amber-500 mr-1"></span>Offline Cache'
-                : '<span class="inline-block w-2 h-2 rounded-full bg-emerald-500 mr-1 animate-pulse"></span>Firestore Live'}
-            </div>
-            <div class="text-[9px] text-slate-500 dark:text-slate-400">Single Doc Storage</div>
-          </div>
-        </div>
-
-        <!-- Filter Controls: Timeframe Pills, Search Bar & Sort Dropdown -->
-        <div class="space-y-2 pt-1">
-          <!-- Timeframe selector -->
-          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-            <button onclick="setUserTrackerTimeframe('7days')"
-              class="px-3 py-1 rounded-full text-xs font-bold transition shrink-0 ${userTrackerActiveTimeframe === '7days'
-                ? 'bg-brandBlue text-white shadow-xs'
-                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-              }">
-              Last 7 Days
-            </button>
-            <button onclick="setUserTrackerTimeframe('30days')"
-              class="px-3 py-1 rounded-full text-xs font-bold transition shrink-0 ${userTrackerActiveTimeframe === '30days'
-                ? 'bg-brandBlue text-white shadow-xs'
-                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-              }">
-              Last 30 Days
-            </button>
-            <button onclick="setUserTrackerTimeframe('today')"
-              class="px-3 py-1 rounded-full text-xs font-bold transition shrink-0 ${userTrackerActiveTimeframe === 'today'
-                ? 'bg-brandBlue text-white shadow-xs'
-                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-              }">
-              Today (24h)
-            </button>
-            <button onclick="setUserTrackerTimeframe('all')"
-              class="px-3 py-1 rounded-full text-xs font-bold transition shrink-0 ${userTrackerActiveTimeframe === 'all'
-                ? 'bg-brandBlue text-white shadow-xs'
-                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-              }">
-              All Time
-            </button>
-            <button onclick="purgeAllTrackedUsers()" title="Reset all student activity tracking metrics"
-              class="ml-auto px-2.5 py-1 rounded-full text-xs font-bold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 dark:hover:bg-rose-900/60 border border-rose-200 dark:border-rose-900 transition shrink-0 flex items-center gap-1">
-              <i class="fa-solid fa-trash-can text-[10px]"></i>
-              <span>Reset Analytics</span>
-            </button>
-          </div>
-
-          <!-- Search and Sort Row -->
-          <div class="flex items-center gap-2">
-            <div class="relative flex-1">
-              <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none"></i>
-              <input type="text" id="userTrackerSearchInput"
-                value="${userTrackerSearchQuery.replace(/"/g, '&quot;')}"
-                oninput="handleUserTrackerSearch(this.value)"
-                placeholder="Search student by name or ID..."
-                autocomplete="off"
-                class="w-full pl-8 pr-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-brandBlue transition" />
-            </div>
-
-            <select onchange="setUserTrackerSort(this.value)"
-              class="px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 focus:outline-none shrink-0">
-              <option value="opens" ${userTrackerSortBy === 'opens' ? 'selected' : ''}>Most Opens</option>
-              <option value="recent" ${userTrackerSortBy === 'recent' ? 'selected' : ''}>Recently Active</option>
-              <option value="name" ${userTrackerSortBy === 'name' ? 'selected' : ''}>Name (A-Z)</option>
-            </select>
-          </div>
-        </div>
-
-        <!-- Student Cards List -->
-        <div id="userTrackerStudentList" class="space-y-2.5 pt-1">
-          ${buildAnalyticsStudentCardsHTML(userStats, timeframeLabel, userTrackerSearchQuery)}
-        </div>
-      `;
-
-      if (focusedInputId) {
-        const restored = document.getElementById(focusedInputId);
-        if (restored && typeof restored.focus === "function") {
-          restored.focus();
-          if (selStart !== null && typeof restored.setSelectionRange === "function") {
-            try { restored.setSelectionRange(selStart, selEnd ?? selStart); } catch (e) { }
-          }
-        }
-      }
     }
 
     
@@ -22845,9 +21921,6 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
       if (!isOffline) {
         if (typeof checkDeviceAccessAuthorization === "function") {
           checkDeviceAccessAuthorization().catch(() => {});
-        }
-        if (typeof flushTrackerEventsToFirebase === "function") {
-          flushTrackerEventsToFirebase();
         }
         if (typeof ensureNotificationListenersActive === "function") {
           ensureNotificationListenersActive();
@@ -22976,8 +22049,8 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
           if (navigator.onLine === false) pill.classList.remove("hidden");
           else pill.classList.add("hidden");
         }
-        if (typeof trackAppOpen === "function" && getUserIdentity()) {
-          trackAppOpen();
+        if (typeof clearLegacyTrackingStorage === "function") {
+          clearLegacyTrackingStorage();
         }
         updateTopSummaryMetrics();
         renderLiveStatusBanner();
@@ -23020,18 +22093,12 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
         document.addEventListener("visibilitychange", () => {
           if (document.visibilityState === "visible") {
             ensureNotificationListenersActive();
-            if (typeof flushTrackerEventsToFirebase === "function") flushTrackerEventsToFirebase();
-          } else if (document.visibilityState === "hidden" && typeof flushTrackerEventsToFirebase === "function") {
-            flushTrackerEventsToFirebase();
           }
         });
       }
       if (typeof window !== "undefined") {
         window.addEventListener("focus", ensureNotificationListenersActive);
         window.addEventListener("online", ensureNotificationListenersActive);
-        window.addEventListener("pagehide", () => {
-          if (typeof flushTrackerEventsToFirebase === "function") flushTrackerEventsToFirebase();
-        });
       }
 
       // Service Worker message listener for notification clicks

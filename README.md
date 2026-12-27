@@ -199,7 +199,7 @@ A layered security system prevents unauthorised access to private squad data.
 - **Authorised devices registry** — A Firestore document tracks each registered device UID, status (active/blocked), student name, and registration timestamp.
 - **Access-restricted modal** — Unregistered or blocked devices see a full-screen modal explaining that access is locked, with a "Request Access" flow.
 - **Blocked device logging** — Unauthorised access attempts are logged to a Firestore audit trail.
-- **User Activity Tracker** — An admin modal shows per-student usage analytics (visit counts by timeframe, device info) and device security management (block/unblock devices, search, filter).
+- **Admin Control Panel** — An admin modal provides device security management (approve/revoke devices, search, filter) and paper moderation controls.
 
 ---
 
