@@ -12974,7 +12974,11 @@
     const isPayLaterStrictDhruba = isPayLaterAdmin;
 
     const PAY_ME_LATER_DOC_PATH = { collection: "teacher_reviews", doc: "pay_me_later_records" };
+    const PAY_ME_LATER_CACHE_KEY = "vitb_pay_me_later";
+    const PAY_ME_LATER_PENDING_OPS_KEY = "vitb_pay_me_later_pending_ops_v1";
 
+    let payLaterFlushPromise = null;
+    let payLaterVerifiedAuthUid = null;
     let hasRunPayLaterUpiFirebaseScrub = false;
     const PAY_ME_LATER_RECORD_UPI_KEYS = ["lenderUpi", "upiId", "upi"];
     const PAY_ME_LATER_TOP_LEVEL_UPI_KEYS = ["userUpis", "upis", "upiMap", "proxyUpis", "upiIds"];
@@ -13087,8 +13091,126 @@
       }
     }
 
+    function getPayLaterPendingOps() {
+      try {
+        const raw = localStorage.getItem(PAY_ME_LATER_PENDING_OPS_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed.filter(op => op && op.opId && (op.type === "upsert" || op.type === "delete")) : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function savePayLaterPendingOps(ops) {
+      try {
+        if (!Array.isArray(ops) || ops.length === 0) {
+          localStorage.removeItem(PAY_ME_LATER_PENDING_OPS_KEY);
+        } else {
+          localStorage.setItem(PAY_ME_LATER_PENDING_OPS_KEY, JSON.stringify(ops));
+        }
+      } catch (e) { }
+    }
+
+    function applyPayLaterOpsToList(baseList, ops) {
+      const byId = new Map();
+      (Array.isArray(baseList) ? baseList : []).forEach(raw => {
+        if (!raw || !raw.id) return;
+        const clean = buildCleanPayLaterRecord(raw);
+        if (clean.id) byId.set(clean.id, clean);
+      });
+
+      (Array.isArray(ops) ? ops : []).forEach(op => {
+        if (!op) return;
+        if (op.type === "delete" && Array.isArray(op.ids)) {
+          op.ids.forEach(id => {
+            if (id) byId.delete(String(id));
+          });
+        } else if (op.type === "upsert" && Array.isArray(op.records)) {
+          op.records.forEach(rawRec => {
+            if (!rawRec || !rawRec.id) return;
+            const cleanRec = buildCleanPayLaterRecord(rawRec);
+            if (cleanRec.id) byId.set(cleanRec.id, cleanRec);
+          });
+        }
+      });
+
+      return Array.from(byId.values()).sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+    }
+
+    function ensurePayLaterListHydrated() {
+      if (PAY_ME_LATER_LIST.length === 0) {
+        try {
+          const cached = localStorage.getItem(PAY_ME_LATER_CACHE_KEY);
+          if (cached) {
+            const parsed = JSON.parse(cached);
+            if (Array.isArray(parsed)) PAY_ME_LATER_LIST = parsed.map(buildCleanPayLaterRecord);
+          }
+        } catch (e) { }
+      }
+      const pendingOps = getPayLaterPendingOps();
+      if (pendingOps.length > 0) {
+        PAY_ME_LATER_LIST = applyPayLaterOpsToList(PAY_ME_LATER_LIST, pendingOps);
+      }
+      return PAY_ME_LATER_LIST;
+    }
+
+    async function ensurePayLaterWriteAuthorization(forceRefresh = false) {
+      let authUid = null;
+      if (typeof ensureAnonymousAuth === "function") {
+        authUid = await ensureAnonymousAuth().catch(() => null);
+      }
+
+      const isAdmin = isPayLaterAdmin();
+      const uidAlreadySyncedInCache = Boolean(
+        authUid &&
+        cachedAuthorizedDevices &&
+        cachedAuthorizedDevices.devices &&
+        cachedAuthorizedDevices.devices[authUid] &&
+        cachedAuthorizedDevices.devices[authUid].status === "active"
+      );
+
+      if (!forceRefresh && authUid && payLaterVerifiedAuthUid === authUid && (uidAlreadySyncedInCache || isAdmin)) {
+        return { authorized: true, authUid };
+      }
+
+      if (isAdmin) {
+        if (authUid && !uidAlreadySyncedInCache && typeof autoRegisterCurrentDevice === "function") {
+          const identity = (typeof getUserIdentity === "function") ? getUserIdentity() : null;
+          const adminId = (identity && identity.id) || "dhruba";
+          const adminName = (identity && identity.name) || "Dhruba";
+          await autoRegisterCurrentDevice(adminName, adminId).catch(() => false);
+        }
+        const refreshedSynced = Boolean(
+          authUid &&
+          cachedAuthorizedDevices &&
+          cachedAuthorizedDevices.devices &&
+          cachedAuthorizedDevices.devices[authUid] &&
+          cachedAuthorizedDevices.devices[authUid].status === "active"
+        );
+        if (refreshedSynced && authUid) payLaterVerifiedAuthUid = authUid;
+        return { authorized: true, authUid };
+      }
+
+      if (!forceRefresh && !isCurrentDeviceAuthorized() && typeof checkDeviceAccessAuthorization !== "function") {
+        return { authorized: false, authUid };
+      }
+
+      if ((!uidAlreadySyncedInCache || forceRefresh || !isCurrentDeviceAuthorized()) && typeof checkDeviceAccessAuthorization === "function") {
+        const authOk = await checkDeviceAccessAuthorization(true).catch(() => false);
+        const finalUid = currentAuthUid || authUid;
+        if (authOk && finalUid) {
+          payLaterVerifiedAuthUid = finalUid;
+        }
+        return { authorized: Boolean(authOk), authUid: finalUid };
+      }
+
+      if (uidAlreadySyncedInCache && authUid) payLaterVerifiedAuthUid = authUid;
+      return { authorized: isCurrentDeviceAuthorized(), authUid };
+    }
+
     function initFirebasePayLaterRequests() {
       clearLegacyLocalPayLaterUpiCache();
+      ensurePayLaterListHydrated();
       if (typeof isCurrentDeviceAuthorized === "function" && !isCurrentDeviceAuthorized()) return;
       if (isFirebasePayLaterListenerActive) return;
       const firestore = getDb();
@@ -13109,12 +13231,16 @@
           .onSnapshot((doc) => {
             isPayLaterLoading = false;
             payLaterSyncError = null;
-            let items = [];
+            const isFromCache = Boolean(doc && doc.metadata && doc.metadata.fromCache);
+            let serverItems = [];
+            let hasValidServerRecords = false;
+
             if (doc && doc.exists) {
               const data = doc.data();
               const legacyAudit = detectPayLaterFirebaseUpiFields(data);
               if (data && Array.isArray(data.records)) {
-                items = data.records.map(raw => {
+                hasValidServerRecords = true;
+                serverItems = data.records.map(raw => {
                   const r = stripPayLaterUpiKeysFromObject(raw);
                   return {
                     ...r,
@@ -13133,9 +13259,19 @@
                   };
                 });
               }
-              if (!hasRunPayLaterUpiFirebaseScrub && (legacyAudit.hasRecordUpis || legacyAudit.hasHistoryField || legacyAudit.topLevelUpiKeys.length > 0)) {
-                scrubPayLaterUpisFromFirebase(doc.ref, items, legacyAudit.topLevelUpiKeys, legacyAudit.hasHistoryField);
+              if (!isFromCache && !hasRunPayLaterUpiFirebaseScrub && (legacyAudit.hasRecordUpis || legacyAudit.hasHistoryField || legacyAudit.topLevelUpiKeys.length > 0)) {
+                scrubPayLaterUpisFromFirebase(doc.ref, serverItems, legacyAudit.topLevelUpiKeys, legacyAudit.hasHistoryField);
               }
+            }
+
+            const pendingOps = getPayLaterPendingOps();
+            // Do not wipe cached records with an empty offline/cold persistence miss when nothing exists in cache
+            let items = (doc && !doc.exists && isFromCache && PAY_ME_LATER_LIST.length > 0)
+              ? [...PAY_ME_LATER_LIST]
+              : (hasValidServerRecords || (doc && !doc.exists && !isFromCache) ? serverItems : [...PAY_ME_LATER_LIST]);
+
+            if (pendingOps.length > 0) {
+              items = applyPayLaterOpsToList(items, pendingOps);
             }
 
             // Sort newest first
@@ -13143,8 +13279,14 @@
             PAY_ME_LATER_LIST = items;
 
             try {
-              localStorage.setItem("vitb_pay_me_later", JSON.stringify(items));
+              localStorage.setItem(PAY_ME_LATER_CACHE_KEY, JSON.stringify(items));
             } catch (e) { }
+
+            if (pendingOps.length > 0 && typeof navigator !== "undefined" && navigator.onLine !== false) {
+              flushPayLaterPendingOps().then(() => {
+                if (activeTab === "paylater") renderPayLaterUI();
+              });
+            }
 
             // Notify borrower if a new debt was added for them
             checkPayLaterNotifications(items);
@@ -13157,6 +13299,7 @@
             isPayLaterLoading = false;
             isFirebasePayLaterListenerActive = false;
             payLaterSyncError = err.message || "Failed to sync with Firebase";
+            ensurePayLaterListHydrated();
             if (activeTab === "paylater") {
               renderPayLaterUI();
             }
@@ -13168,49 +13311,192 @@
       }
     }
 
-    async function syncPayLaterRecordsToFirebase(recordsList) {
-      if (typeof ensureAnonymousAuth === "function") {
-        try { await ensureAnonymousAuth(); } catch (e) { }
+    async function flushPayLaterPendingOps() {
+      if (payLaterFlushPromise) return payLaterFlushPromise;
+
+      const runFlush = (async () => {
+        let retriedAuth = false;
+
+        while (true) {
+          const opsSnapshot = getPayLaterPendingOps();
+          if (opsSnapshot.length === 0) {
+            return { synced: true, pendingCount: 0 };
+          }
+
+          if (typeof navigator !== "undefined" && navigator.onLine === false) {
+            payLaterSyncError = "Offline — pending sync";
+            return { synced: false, pendingCount: opsSnapshot.length, error: payLaterSyncError };
+          }
+
+          const firestore = getDb();
+          if (!firestore) {
+            payLaterSyncError = "Firebase unavailable — pending sync";
+            return { synced: false, pendingCount: opsSnapshot.length, error: payLaterSyncError };
+          }
+
+          const authStatus = await ensurePayLaterWriteAuthorization(retriedAuth);
+          if (!authStatus.authorized) {
+            payLaterSyncError = "Device authorization required";
+            return { synced: false, pendingCount: opsSnapshot.length, error: payLaterSyncError };
+          }
+
+          const docRef = firestore.collection(PAY_ME_LATER_DOC_PATH.collection).doc(PAY_ME_LATER_DOC_PATH.doc);
+          const deleteFieldValue = (typeof firebase !== "undefined" && firebase.firestore && firebase.firestore.FieldValue && typeof firebase.firestore.FieldValue.delete === "function")
+            ? firebase.firestore.FieldValue.delete()
+            : null;
+          const deviceId = (typeof getOrCreateDeviceId === "function") ? getOrCreateDeviceId() : "dev_anon";
+
+          try {
+            let committedList = null;
+
+            const applyServerState = (snap) => {
+              const data = (snap && snap.exists) ? (snap.data() || {}) : {};
+              const legacyAudit = detectPayLaterFirebaseUpiFields(data);
+              const serverRaw = Array.isArray(data.records) ? data.records.map(stripPayLaterUpiKeysFromObject) : [];
+              const mergedRecords = applyPayLaterOpsToList(serverRaw, opsSnapshot);
+              const payload = {
+                records: mergedRecords,
+                updatedAt: Date.now(),
+                deviceId
+              };
+              if (deleteFieldValue) {
+                payload.history = deleteFieldValue;
+                if (Array.isArray(legacyAudit.topLevelUpiKeys)) {
+                  legacyAudit.topLevelUpiKeys.forEach(k => {
+                    payload[k] = deleteFieldValue;
+                  });
+                }
+              }
+              return { mergedRecords, payload };
+            };
+
+            if (typeof firestore.runTransaction === "function") {
+              await firestore.runTransaction(async (tx) => {
+                const snap = await tx.get(docRef);
+                const { mergedRecords, payload } = applyServerState(snap);
+                committedList = mergedRecords;
+                tx.set(docRef, payload, { merge: true });
+              });
+            } else {
+              const snap = await docRef.get();
+              const { mergedRecords, payload } = applyServerState(snap);
+              committedList = mergedRecords;
+              await docRef.set(payload, { merge: true });
+            }
+
+            const flushedOpIds = new Set(opsSnapshot.map(op => op.opId));
+            const remainingOps = getPayLaterPendingOps().filter(op => !flushedOpIds.has(op.opId));
+            savePayLaterPendingOps(remainingOps);
+
+            PAY_ME_LATER_LIST = applyPayLaterOpsToList(committedList || PAY_ME_LATER_LIST, remainingOps);
+            try {
+              localStorage.setItem(PAY_ME_LATER_CACHE_KEY, JSON.stringify(PAY_ME_LATER_LIST));
+              localStorage.removeItem("vitb_pay_me_later_history");
+            } catch (e) { }
+
+            payLaterSyncError = null;
+            retriedAuth = false;
+            if (remainingOps.length === 0) {
+              return { synced: true, pendingCount: 0 };
+            }
+          } catch (err) {
+            const codeOrMsg = String((err && (err.code || err.message)) || "").toLowerCase();
+            if (!retriedAuth && codeOrMsg.includes("permission")) {
+              payLaterVerifiedAuthUid = null;
+              retriedAuth = true;
+              continue;
+            }
+            console.error("Error syncing Pay Me Later transaction to Firebase:", err);
+            payLaterSyncError = (err && err.message) ? err.message : "Sync pending";
+            const currentPending = getPayLaterPendingOps().length;
+            return { synced: false, pendingCount: currentPending, error: payLaterSyncError };
+          }
+        }
+      })();
+
+      payLaterFlushPromise = runFlush;
+      try {
+        return await runFlush;
+      } finally {
+        if (payLaterFlushPromise === runFlush) {
+          payLaterFlushPromise = null;
+        }
+      }
+    }
+
+    async function commitPayLaterMutation({ upserts = [], deleteIds = [] } = {}) {
+      ensurePayLaterListHydrated();
+      const now = Date.now();
+      const currentOps = getPayLaterPendingOps();
+      const newOps = [];
+
+      const normalizedDeletes = Array.isArray(deleteIds)
+        ? Array.from(new Set(deleteIds.map(id => String(id || "").trim()).filter(Boolean)))
+        : [];
+      const normalizedUpserts = Array.isArray(upserts)
+        ? upserts.filter(r => r && r.id).map(buildCleanPayLaterRecord)
+        : [];
+
+      if (normalizedDeletes.length > 0) {
+        newOps.push({
+          opId: "pop_del_" + now + "_" + Math.random().toString(36).slice(2, 7),
+          type: "delete",
+          ids: normalizedDeletes,
+          createdAt: now
+        });
+      }
+      if (normalizedUpserts.length > 0) {
+        newOps.push({
+          opId: "pop_ups_" + now + "_" + Math.random().toString(36).slice(2, 7),
+          type: "upsert",
+          records: normalizedUpserts,
+          createdAt: now
+        });
       }
 
-      // Deep clean every record to ensure valid Firestore primitive types (NO undefined values or UPI IDs)
-      const cleanRecords = (recordsList || []).map(buildCleanPayLaterRecord);
+      if (newOps.length === 0) {
+        const res = await flushPayLaterPendingOps();
+        return { ok: true, ...res };
+      }
 
-      PAY_ME_LATER_LIST = cleanRecords;
+      savePayLaterPendingOps([...currentOps, ...newOps]);
+      PAY_ME_LATER_LIST = applyPayLaterOpsToList(PAY_ME_LATER_LIST, newOps);
       try {
-        localStorage.setItem("vitb_pay_me_later", JSON.stringify(cleanRecords));
+        localStorage.setItem(PAY_ME_LATER_CACHE_KEY, JSON.stringify(PAY_ME_LATER_LIST));
         localStorage.removeItem("vitb_pay_me_later_history");
       } catch (e) { }
 
-      if (typeof isCurrentDeviceAuthorized === "function" && !isCurrentDeviceAuthorized()) {
-        if (typeof showDeviceAccessRestrictedModal === "function") showDeviceAccessRestrictedModal();
-        return false;
+      const syncResult = await flushPayLaterPendingOps();
+      return { ok: true, ...syncResult };
+    }
+
+    function notifyPayLaterSaveResult(syncResult, syncedMessage, localFallbackMessage) {
+      if (syncResult && syncResult.synced) {
+        showReviewToast(syncedMessage);
+      } else {
+        showReviewToast(localFallbackMessage || "⚠️ Saved on this device — will sync to Firebase automatically when online.");
       }
+    }
 
-      const firestore = getDb();
-      if (!firestore) return false;
-
-      const deleteFieldValue = (typeof firebase !== "undefined" && firebase.firestore && firebase.firestore.FieldValue && typeof firebase.firestore.FieldValue.delete === "function")
-        ? firebase.firestore.FieldValue.delete()
-        : null;
-
-      const payload = {
-        records: cleanRecords,
-        updatedAt: Date.now(),
-        deviceId: (typeof getOrCreateDeviceId === "function") ? getOrCreateDeviceId() : "dev_anon"
-      };
-      if (deleteFieldValue) {
-        payload.history = deleteFieldValue;
+    async function retryPayLaterPendingSync() {
+      const res = await flushPayLaterPendingOps();
+      renderPayLaterUI();
+      if (res && res.synced) {
+        showReviewToast("✅ All Pay Me Later changes synced to Firebase!");
+      } else {
+        showReviewToast("⚠️ Still offline or waiting for authorization — changes stay safely saved on this device.");
       }
+      return res;
+    }
 
-      try {
-        await firestore.collection(PAY_ME_LATER_DOC_PATH.collection).doc(PAY_ME_LATER_DOC_PATH.doc).set(payload, { merge: true });
-        return true;
-      } catch (err) {
-        console.error("Error updating Pay Me Later single document in Firebase:", err);
-        showReviewToast("Saved locally (Firebase sync pending: " + (err.message || "offline") + ")");
-        return false;
-      }
+    async function syncPayLaterRecordsToFirebase(recordsList) {
+      ensurePayLaterListHydrated();
+      const prevIds = new Set(PAY_ME_LATER_LIST.map(r => r && r.id).filter(Boolean));
+      const cleanRecords = (recordsList || []).filter(r => r && r.id).map(buildCleanPayLaterRecord);
+      const nextIds = new Set(cleanRecords.map(r => r.id));
+      const deleteIds = Array.from(prevIds).filter(id => !nextIds.has(id));
+      const res = await commitPayLaterMutation({ upserts: cleanRecords, deleteIds });
+      return Boolean(res && res.synced);
     }
 
     function checkPayLaterNotifications(items) {
@@ -13865,10 +14151,14 @@
       const delBtn = document.getElementById("deletePayLaterRecordBtn");
       if (delBtn) delBtn.disabled = true;
       try {
-        const updatedList = PAY_ME_LATER_LIST.filter(r => r && r.id !== editingPayLaterRecordId);
-        await syncPayLaterRecordsToFirebase(updatedList);
+        const deletedId = editingPayLaterRecordId;
+        const syncResult = await commitPayLaterMutation({ deleteIds: [deletedId] });
         closePayLaterModal();
-        showReviewToast("🗑️ Payment request deleted.");
+        notifyPayLaterSaveResult(
+          syncResult,
+          "🗑️ Payment request deleted.",
+          "⚠️ Deleted on this device — will sync to Firebase automatically when online."
+        );
         renderPayLaterUI();
       } catch (err) {
         console.warn("Exception deleting Pay Me Later entry:", err);
@@ -13913,6 +14203,7 @@
       const submitBtn = document.getElementById("submitPayLaterBtn");
       const btnText = document.getElementById("submitPayLaterBtnText");
 
+      ensurePayLaterListHydrated();
       const note = noteInput ? noteInput.value.trim() : "";
 
       if (editingPayLaterRecordId) {
@@ -14006,14 +14297,14 @@
         }
 
         try {
-          const updatedList = [...PAY_ME_LATER_LIST];
-          updatedList[targetIndex] = updatedRec;
-          await syncPayLaterRecordsToFirebase(updatedList);
+          const syncResult = await commitPayLaterMutation({ upserts: [updatedRec] });
           closePayLaterModal();
-          showReviewToast(
+          notifyPayLaterSaveResult(
+            syncResult,
             resetClaimNotice
               ? "✏️ Updated! ₹" + amount + " (" + borrowerName + " → " + nextLenderName + ") saved (pending claim reset)."
-              : "✏️ Payment request updated! ₹" + amount + " (" + borrowerName + " → " + nextLenderName + ")."
+              : "✏️ Payment request updated! ₹" + amount + " (" + borrowerName + " → " + nextLenderName + ").",
+            "⚠️ Updated on this device (₹" + amount + ") — will sync to Firebase automatically when online."
           );
           renderPayLaterUI();
         } catch (err) {
@@ -14090,13 +14381,14 @@
         };
 
         try {
-          const updatedList = [entry, ...PAY_ME_LATER_LIST];
-          await syncPayLaterRecordsToFirebase(updatedList);
+          const syncResult = await commitPayLaterMutation({ upserts: [entry] });
           closePayLaterModal();
-          showReviewToast(
+          notifyPayLaterSaveResult(
+            syncResult,
             isProxyCreate
               ? ("✅ Added for " + lenderName + "! " + borrowerName + " owes ₹" + amount + ".")
-              : ("✅ Added! ₹" + amount + " with " + borrowerName + " saved to Firebase.")
+              : ("✅ Added! ₹" + amount + " with " + borrowerName + " saved to Firebase."),
+            "⚠️ Saved ₹" + amount + " on this device — will sync to Firebase automatically when online."
           );
           renderPayLaterUI();
         } catch (err) {
@@ -14180,13 +14472,14 @@
         });
 
         try {
-          const updatedList = [...newEntries, ...PAY_ME_LATER_LIST];
-          await syncPayLaterRecordsToFirebase(updatedList);
+          const syncResult = await commitPayLaterMutation({ upserts: newEntries });
           closePayLaterModal();
-          showReviewToast(
+          notifyPayLaterSaveResult(
+            syncResult,
             isProxyCreate
               ? `✅ Added ${newEntries.length} split dues paid by ${lenderName} totaling ₹${Math.round(perPerson * totalFriendShares * 100) / 100}!`
-              : `✅ Added ${newEntries.length} split requests (${totalFriendShares} shares) totaling ₹${Math.round(perPerson * totalFriendShares * 100) / 100}!`
+              : `✅ Added ${newEntries.length} split requests (${totalFriendShares} shares) totaling ₹${Math.round(perPerson * totalFriendShares * 100) / 100}!`,
+            "⚠️ Saved " + newEntries.length + " split dues on this device — will sync to Firebase automatically when online."
           );
           renderPayLaterUI();
 
@@ -14327,25 +14620,31 @@
       if (!confirmed) return;
 
       const now = Date.now();
-      grp.unclaimedRecords.forEach(record => {
+      const updatedRecords = grp.unclaimedRecords.map(record => {
         const recAmt = Number(record.amount || 0);
-        record.status = "awaiting_confirmation";
-        record.paymentClaimedAt = now;
-        record.paymentClaimedBy = myName;
-        record.paymentClaimedAmount = recAmt;
-        record.payments = record.payments || [];
-        record.payments.push({
+        const existingPayments = Array.isArray(record.payments) ? [...record.payments] : [];
+        existingPayments.push({
           amount: recAmt,
           paidAt: now,
           payerName: myName,
           type: "full_request"
         });
+        return {
+          ...record,
+          status: "awaiting_confirmation",
+          paymentClaimedAt: now,
+          paymentClaimedBy: myName,
+          paymentClaimedAmount: recAmt,
+          payments: existingPayments
+        };
       });
 
-      const success = await syncPayLaterRecordsToFirebase(PAY_ME_LATER_LIST);
-      if (success) {
-        showReviewToast("📨 Payment confirmation sent to " + targetLender + "! Due will close once they confirm receipt.");
-      }
+      const syncResult = await commitPayLaterMutation({ upserts: updatedRecords });
+      notifyPayLaterSaveResult(
+        syncResult,
+        "📨 Payment confirmation sent to " + targetLender + "! Due will close once they confirm receipt.",
+        "⚠️ Confirmation saved on this device — will sync to Firebase automatically when online."
+      );
       renderPayLaterUI();
     }
 
@@ -14385,6 +14684,7 @@
       if (!confirm(promptMsg)) return;
 
       const settledIds = new Set();
+      const partialUpserts = [];
       let hasPartialRemainder = false;
 
       targetRecords.forEach(record => {
@@ -14395,32 +14695,36 @@
           settledIds.add(record.id);
         } else {
           hasPartialRemainder = true;
-          record.amount = remainingAfterPayment;
-          record.status = "partially_paid";
-          record.paymentClaimedAt = null;
-          record.paymentClaimedBy = null;
-          record.paymentClaimedAmount = null;
+          partialUpserts.push({
+            ...record,
+            amount: remainingAfterPayment,
+            status: "partially_paid",
+            paymentClaimedAt: null,
+            paymentClaimedBy: null,
+            paymentClaimedAmount: null
+          });
         }
       });
 
-      const updatedList = PAY_ME_LATER_LIST.filter(item => !settledIds.has(item.id));
+      const syncResult = await commitPayLaterMutation({
+        upserts: partialUpserts,
+        deleteIds: Array.from(settledIds)
+      });
       const remainingGroupTotal = roundCurrency(
-        updatedList
+        PAY_ME_LATER_LIST
           .filter(item => getPayLaterPairKey(item) === grp.pairKey)
           .reduce((sum, item) => sum + Number(item.amount || 0), 0)
       );
 
-      await syncPayLaterRecordsToFirebase(updatedList);
-
-      if (remainingGroupTotal <= 0 && !hasPartialRemainder) {
-        showReviewToast(
-          isAdminProxy
+      notifyPayLaterSaveResult(
+        syncResult,
+        (remainingGroupTotal <= 0 && !hasPartialRemainder)
+          ? (isAdminProxy
             ? ("🎉 Marked received! ₹" + claimedAmount + " (" + borrowerName + " → " + lenderName + ") settled.")
-            : ("🎉 Payment confirmed! ₹" + claimedAmount + " received and due settled.")
-        );
-      } else {
-        showReviewToast("✅ ₹" + claimedAmount + " confirmed! Remaining due: ₹" + remainingGroupTotal);
-      }
+            : ("🎉 Payment confirmed! ₹" + claimedAmount + " received and due settled."))
+          : ("✅ ₹" + claimedAmount + " confirmed! Remaining due: ₹" + remainingGroupTotal),
+        "⚠️ Settlement saved on this device — will sync to Firebase automatically when online."
+      );
 
       renderPayLaterUI();
     }
@@ -14452,9 +14756,12 @@
 
       if (!confirm(promptMsg)) return;
 
-      const updatedList = PAY_ME_LATER_LIST.filter(item => item && item.id !== recordId);
-      await syncPayLaterRecordsToFirebase(updatedList);
-      showReviewToast("✅ Marked ₹" + amt + " from " + borrowerName + (isAdminProxy ? (" to " + lenderName) : "") + " as received!");
+      const syncResult = await commitPayLaterMutation({ deleteIds: [recordId] });
+      notifyPayLaterSaveResult(
+        syncResult,
+        "✅ Marked ₹" + amt + " from " + borrowerName + (isAdminProxy ? (" to " + lenderName) : "") + " as received!",
+        "⚠️ Marked received on this device — will sync to Firebase automatically when online."
+      );
       renderPayLaterUI();
     }
 
@@ -14486,15 +14793,20 @@
       );
       if (!confirmed) return;
 
-      grp.claimedRecords.forEach(record => {
-        record.status = (record.originalAmount && record.amount < record.originalAmount) ? "partially_paid" : "unpaid";
-        record.paymentClaimedAt = null;
-        record.paymentClaimedBy = null;
-        record.paymentClaimedAmount = null;
-      });
+      const revertedRecords = grp.claimedRecords.map(record => ({
+        ...record,
+        status: (record.originalAmount && record.amount < record.originalAmount) ? "partially_paid" : "unpaid",
+        paymentClaimedAt: null,
+        paymentClaimedBy: null,
+        paymentClaimedAmount: null
+      }));
 
-      await syncPayLaterRecordsToFirebase(PAY_ME_LATER_LIST);
-      showReviewToast("⚠️ Payment claim declined. Due status reverted to unpaid.");
+      const syncResult = await commitPayLaterMutation({ upserts: revertedRecords });
+      notifyPayLaterSaveResult(
+        syncResult,
+        "⚠️ Payment claim declined. Due status reverted to unpaid.",
+        "⚠️ Claim declined on this device — will sync to Firebase automatically when online."
+      );
       renderPayLaterUI();
     }
 
@@ -14504,15 +14816,20 @@
 
       if (!confirm("Cancel your payment confirmation request?")) return;
 
-      grp.claimedRecords.forEach(record => {
-        record.status = (record.originalAmount && record.amount < record.originalAmount) ? "partially_paid" : "unpaid";
-        record.paymentClaimedAt = null;
-        record.paymentClaimedBy = null;
-        record.paymentClaimedAmount = null;
-      });
+      const cancelledRecords = grp.claimedRecords.map(record => ({
+        ...record,
+        status: (record.originalAmount && record.amount < record.originalAmount) ? "partially_paid" : "unpaid",
+        paymentClaimedAt: null,
+        paymentClaimedBy: null,
+        paymentClaimedAmount: null
+      }));
 
-      await syncPayLaterRecordsToFirebase(PAY_ME_LATER_LIST);
-      showReviewToast("Payment confirmation request cancelled.");
+      const syncResult = await commitPayLaterMutation({ upserts: cancelledRecords });
+      notifyPayLaterSaveResult(
+        syncResult,
+        "Payment confirmation request cancelled.",
+        "⚠️ Cancellation saved on this device — will sync to Firebase automatically when online."
+      );
       renderPayLaterUI();
     }
 
@@ -14671,22 +14988,46 @@
 
       const now = Date.now();
       const settledIds = new Set();
+      const touchedPartialUpserts = [];
       const offsetLabel = "Net Adjustment (" + (myName || myKey) + " ↔ " + friendName + ")";
 
-      applyFifoNetOffsetToRecords(mutual.iOweGrp.unclaimedRecords, offsetAmount, offsetLabel, settledIds, now);
-      applyFifoNetOffsetToRecords(mutual.owedToMeGrp.unclaimedRecords, offsetAmount, offsetLabel, settledIds, now);
+      const trackFifoPartialUpserts = (recs) => {
+        const cloned = (recs || []).map(r => ({
+          ...r,
+          payments: Array.isArray(r.payments) ? [...r.payments] : []
+        }));
+        const out = [];
+        applyFifoNetOffsetToRecords(cloned, offsetAmount, offsetLabel, settledIds, now, out);
+        cloned.forEach(c => {
+          if (!settledIds.has(c.id)) {
+            const origRec = (recs || []).find(r => r && r.id === c.id);
+            if (origRec && c.amount !== origRec.amount) {
+              touchedPartialUpserts.push(c);
+            }
+          }
+        });
+      };
 
-      const updatedList = PAY_ME_LATER_LIST.filter(item => !settledIds.has(item.id));
-      await syncPayLaterRecordsToFirebase(updatedList);
+      trackFifoPartialUpserts(mutual.iOweGrp.unclaimedRecords);
+      trackFifoPartialUpserts(mutual.owedToMeGrp.unclaimedRecords);
 
-      if (remIOwe <= 0 && remTheyOwe <= 0) {
-        showReviewToast("🎉 Mutual dues settled with " + friendName + "! Both balances cancelled out (" + formatPayLaterAmount(offsetAmount) + " offset).");
-      } else if (remIOwe > 0 && remTheyOwe <= 0) {
-        showReviewToast("⚖️ Adjusted " + formatPayLaterAmount(offsetAmount) + " with " + friendName + "! Net amount to pay: " + formatPayLaterAmount(remIOwe) + ".");
-      } else if (remTheyOwe > 0 && remIOwe <= 0) {
-        showReviewToast("⚖️ Adjusted " + formatPayLaterAmount(offsetAmount) + " with " + friendName + "! " + friendName + " now owes you " + formatPayLaterAmount(remTheyOwe) + ".");
+      const syncResult = await commitPayLaterMutation({
+        upserts: touchedPartialUpserts,
+        deleteIds: Array.from(settledIds)
+      });
+
+      if (syncResult && syncResult.synced) {
+        if (remIOwe <= 0 && remTheyOwe <= 0) {
+          showReviewToast("🎉 Mutual dues settled with " + friendName + "! Both balances cancelled out (" + formatPayLaterAmount(offsetAmount) + " offset).");
+        } else if (remIOwe > 0 && remTheyOwe <= 0) {
+          showReviewToast("⚖️ Adjusted " + formatPayLaterAmount(offsetAmount) + " with " + friendName + "! Net amount to pay: " + formatPayLaterAmount(remIOwe) + ".");
+        } else if (remTheyOwe > 0 && remIOwe <= 0) {
+          showReviewToast("⚖️ Adjusted " + formatPayLaterAmount(offsetAmount) + " with " + friendName + "! " + friendName + " now owes you " + formatPayLaterAmount(remTheyOwe) + ".");
+        } else {
+          showReviewToast("⚖️ Unclaimed mutual balance of " + formatPayLaterAmount(offsetAmount) + " adjusted with " + friendName + ".");
+        }
       } else {
-        showReviewToast("⚖️ Unclaimed mutual balance of " + formatPayLaterAmount(offsetAmount) + " adjusted with " + friendName + ".");
+        showReviewToast("⚠️ Mutual adjustment saved on this device — will sync to Firebase automatically when online.");
       }
 
       renderPayLaterUI();
@@ -15207,13 +15548,9 @@
         }
         const isProxyView = isAdmin && payLaterWorkspaceMode === "proxy";
 
-        // Load cached local records if PAY_ME_LATER_LIST is empty
-        if (PAY_ME_LATER_LIST.length === 0) {
-          try {
-            const cached = localStorage.getItem("vitb_pay_me_later");
-            if (cached) PAY_ME_LATER_LIST = JSON.parse(cached);
-          } catch (e) { }
-        }
+        // Load cached local records & un-flushed pending ops if needed
+        ensurePayLaterListHydrated();
+        const pendingOpsCount = getPayLaterPendingOps().length;
 
         // Group records per (lender -> borrower) pair so one student's dues to another merge into a single amount
         const groupedRecords = getGroupedPayLaterRecords(PAY_ME_LATER_LIST);
@@ -15340,11 +15677,15 @@
                     <h2 class="text-sm sm:text-base font-black text-slate-900 dark:text-slate-100 tracking-tight truncate">
                       Pay Me Later
                     </h2>
-                    ${isAppOffline()
-                      ? '<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Offline Cache</span>'
-                      : isPayLaterLoading
-                        ? '<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 animate-pulse"><i class="fa-solid fa-rotate text-[8px] fa-spin"></i> Syncing</span>'
-                        : '<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Live</span>'
+                    ${pendingOpsCount > 0
+                      ? `<button type="button" onclick="retryPayLaterPendingSync()" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60"><span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span> Unsynced (${pendingOpsCount})</button>`
+                      : isAppOffline()
+                        ? '<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Offline Cache</span>'
+                        : isPayLaterLoading
+                          ? '<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 animate-pulse"><i class="fa-solid fa-rotate text-[8px] fa-spin"></i> Syncing</span>'
+                          : payLaterSyncError
+                            ? `<button type="button" onclick="retryPayLaterPendingSync()" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span> Retry Sync</button>`
+                            : '<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Live</span>'
                     }
                   </div>
                   <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">
@@ -15354,6 +15695,20 @@
               </div>
             </div>
           </div>
+
+          ${pendingOpsCount > 0 ? `
+            <div class="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 flex items-center justify-between gap-3 shadow-2xs">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <i class="fa-solid fa-cloud-arrow-up text-amber-600 dark:text-amber-400 text-sm shrink-0"></i>
+                <div class="text-[11px] text-amber-900 dark:text-amber-200">
+                  <span class="font-bold">${pendingOpsCount} change${pendingOpsCount === 1 ? '' : 's'} saved locally:</span> Waiting to sync with Firebase.
+                </div>
+              </div>
+              <button type="button" onclick="retryPayLaterPendingSync()" class="px-2.5 py-1 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-[10px] font-bold shrink-0 transition">
+                Sync Now
+              </button>
+            </div>
+          ` : ''}
 
           <!-- Identity Banner (Shown only when user hasn't picked a profile yet) -->
           ${!myName ? `
@@ -20732,8 +21087,11 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
         await devRef.set(data, { merge: true });
         cachedAuthorizedDevices = data;
         localStorage.setItem("vitb_device_authorized", "true");
+        if (authUid) payLaterVerifiedAuthUid = authUid;
+        return true;
       } catch (e) {
         console.warn("Notice in autoRegisterCurrentDevice:", e);
+        return false;
       }
     }
 
@@ -20810,6 +21168,11 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
       if (!isCurrentDeviceAuthorized()) return;
       if (typeof initFirebasePayLaterRequests === "function") {
         initFirebasePayLaterRequests();
+      }
+      if (typeof flushPayLaterPendingOps === "function" && getPayLaterPendingOps().length > 0) {
+        flushPayLaterPendingOps().then(() => {
+          if (activeTab === "paylater") renderPayLaterUI();
+        });
       }
       if (typeof initFirebaseReviews === "function" && activeTab === "teacher") {
         initFirebaseReviews();
@@ -21925,6 +22288,11 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
         if (typeof ensureNotificationListenersActive === "function") {
           ensureNotificationListenersActive();
         }
+        if (typeof flushPayLaterPendingOps === "function" && getPayLaterPendingOps().length > 0) {
+          flushPayLaterPendingOps().then(() => {
+            if (activeTab === "paylater") renderPayLaterUI();
+          });
+        }
         if (activeTab === "mess") {
           fetchMessMenu(selectedMessId, selectedMessDateStr);
         } else if (activeTab === "paylater") {
@@ -22088,17 +22456,29 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
       checkMessOnboardingPrompt();
       checkNotificationState();
 
-      // Lifecycle listeners to keep notifications alive across tab switches and network reconnects
+      // Lifecycle listeners to keep notifications & Pay Me Later pending syncs alive across tab switches and network reconnects
       if (typeof document !== "undefined") {
         document.addEventListener("visibilitychange", () => {
           if (document.visibilityState === "visible") {
             ensureNotificationListenersActive();
+            if (typeof flushPayLaterPendingOps === "function" && getPayLaterPendingOps().length > 0) {
+              flushPayLaterPendingOps().then(() => {
+                if (activeTab === "paylater") renderPayLaterUI();
+              });
+            }
           }
         });
       }
       if (typeof window !== "undefined") {
         window.addEventListener("focus", ensureNotificationListenersActive);
-        window.addEventListener("online", ensureNotificationListenersActive);
+        window.addEventListener("online", () => {
+          ensureNotificationListenersActive();
+          if (typeof flushPayLaterPendingOps === "function" && getPayLaterPendingOps().length > 0) {
+            flushPayLaterPendingOps().then(() => {
+              if (activeTab === "paylater") renderPayLaterUI();
+            });
+          }
+        });
       }
 
       // Service Worker message listener for notification clicks
