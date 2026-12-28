@@ -20981,8 +20981,8 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
       }
     }
 
-    // 7-Day Inactivity Auto-Prune Engine
-    const SEVEN_DAYS_INACTIVITY_MS = 7 * 24 * 60 * 60 * 1000;
+    // 30-Day Inactivity Auto-Prune Engine
+    const THIRTY_DAYS_INACTIVITY_MS = 30 * 24 * 60 * 60 * 1000;
 
     function pruneExpiredDevices(devicesMap) {
       if (!devicesMap || typeof devicesMap !== "object") return { pruned: false, count: 0, cleaned: devicesMap || {} };
@@ -20995,7 +20995,7 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
         const lowerSname = (dev.studentName || "").toLowerCase();
         const isAdmin = (lowerSid === "dhruba" || lowerSname.includes("dhruba") || lowerSid === "ajay" || lowerSname.includes("ajay") || dev.isAdmin === true);
         const lastActive = Number(dev.lastSeen || dev.registeredAt || 0);
-        const isExpired = !isAdmin && (now - lastActive > SEVEN_DAYS_INACTIVITY_MS);
+        const isExpired = !isAdmin && (now - lastActive > THIRTY_DAYS_INACTIVITY_MS);
         if (isExpired) {
           count++;
         } else {
@@ -21016,10 +21016,10 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
           data.devices = pruneResult.cleaned;
           await firestore.collection(DEVICE_REGISTRY_DOC_PATH.collection).doc(DEVICE_REGISTRY_DOC_PATH.doc).set(data);
           cachedAuthorizedDevices = data;
-          showReviewToast(`🧹 Removed ${pruneResult.count} inactive device(s) (>7 days)!`);
+          showReviewToast(`🧹 Removed ${pruneResult.count} inactive device(s) (>30 days)!`);
           renderUserTrackerUI();
         } else {
-          showReviewToast("✨ All devices are active within the last 7 days!");
+          showReviewToast("✨ All devices are active within the last 30 days!");
         }
       } catch (e) {
         alert("Error pruning inactive devices: " + e.message);
@@ -21070,7 +21070,7 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
         cachedDeviceConfig = config;
         cachedAuthorizedDevices = registry;
 
-        // Auto-prune devices inactive for >7 days
+        // Auto-prune devices inactive for >30 days
         if (registry.devices) {
           const pruneCheck = pruneExpiredDevices(registry.devices);
           if (pruneCheck.pruned) {
@@ -21096,15 +21096,15 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
         const isRegistered = !!devRecord;
 
         if (isRegistered) {
-          // Check 7-day expiration
+          // Check 30-day expiration
           const now = Date.now();
           const lastActive = Number(devRecord.lastSeen || devRecord.registeredAt || 0);
-          const isExpired = (now - lastActive > SEVEN_DAYS_INACTIVITY_MS);
+          const isExpired = (now - lastActive > THIRTY_DAYS_INACTIVITY_MS);
 
           if (isExpired) {
             localStorage.setItem("vitb_device_authorized", "false");
             showDeviceAccessRestrictedModal();
-            await logBlockedDeviceAttempt("Expired after >7 days inactivity").catch(() => {});
+            await logBlockedDeviceAttempt("Expired after >30 days inactivity").catch(() => {});
             return false;
           }
 
@@ -21628,7 +21628,7 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
         cachedAuthorizedDevices = (devSnap && devSnap.exists) ? (devSnap.data() || {}) : { devices: {} };
         cachedDeviceLogs = (logSnap && logSnap.exists) ? (logSnap.data() || {}) : { blockedAttempts: [] };
 
-        // Auto-prune devices inactive for > 7 days
+        // Auto-prune devices inactive for > 30 days
         if (cachedAuthorizedDevices && cachedAuthorizedDevices.devices) {
           const pruneResult = pruneExpiredDevices(cachedAuthorizedDevices.devices);
           if (pruneResult.pruned) {
@@ -21730,7 +21730,6 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
       }
 
       // Group authorized devices student-name-wise
-      const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
       const studentGroupMap = new Map();
       devicesList.forEach(dev => {
         const preset = findVerifiedPresetStudent(dev.studentId) || findVerifiedPresetStudent(dev.studentName);
@@ -21752,7 +21751,7 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
             isAdmin,
             devices: [],
             latestActive: 0,
-            minDaysLeft: 7
+            minDaysLeft: 30
           });
         }
 
@@ -21761,7 +21760,7 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
         const lastActive = Number(dev.lastSeen || dev.registeredAt || 0);
         if (lastActive > grp.latestActive) grp.latestActive = lastActive;
         if (!isAdmin) {
-          const msLeft = Math.max(0, SEVEN_DAYS_MS - (Date.now() - lastActive));
+          const msLeft = Math.max(0, THIRTY_DAYS_INACTIVITY_MS - (Date.now() - lastActive));
           const daysLeft = Math.ceil(msLeft / (24 * 60 * 60 * 1000));
           if (daysLeft < grp.minDaysLeft) grp.minDaysLeft = daysLeft;
         }
@@ -21778,7 +21777,6 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
 
     function buildDeviceSecurityListHTML(allStudentGroups, rawSearchQuery) {
       const cleanQuery = String(rawSearchQuery || "").trim().toLowerCase();
-      const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
       const filteredStudentGroups = cleanQuery
         ? allStudentGroups.filter(grp => grp.studentName.toLowerCase().includes(cleanQuery) || grp.key.includes(cleanQuery))
         : allStudentGroups;
@@ -21852,7 +21850,7 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
                   ${grp.devices.map((dev, idx) => {
                     const platform = getFriendlyDevicePlatform(dev.userAgent);
                     const lastActive = Number(dev.lastSeen || dev.registeredAt || 0);
-                    const msLeft = Math.max(0, SEVEN_DAYS_MS - (Date.now() - lastActive));
+                    const msLeft = Math.max(0, THIRTY_DAYS_INACTIVITY_MS - (Date.now() - lastActive));
                     const daysLeft = Math.ceil(msLeft / (24 * 60 * 60 * 1000));
                     const safeDevId = (dev.deviceId || "").replace(/'/g, "\\'");
                     const safeUid = (dev.uid || "").replace(/'/g, "\\'");
@@ -22249,7 +22247,7 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
                     ${allStudentGroups.length}
                   </span>
                   <span class="inline-flex items-center gap-1 text-[9px] font-bold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.2 rounded-md">
-                    <i class="fa-solid fa-clock-rotate-left text-[8px]"></i> 7d Auto-Prune Active
+                    <i class="fa-solid fa-clock-rotate-left text-[8px]"></i> 30d Auto-Prune Active
                   </span>
                 </div>
                 <div class="text-[10px] text-slate-400">
@@ -22257,7 +22255,7 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
                 </div>
               </div>
 
-              <button onclick="manuallySweepExpiredDevices()" title="Clean devices inactive for > 7 days"
+              <button onclick="manuallySweepExpiredDevices()" title="Clean devices inactive for > 30 days"
                 class="px-2 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[10px] font-bold transition flex items-center gap-1 shrink-0 shadow-2xs">
                 <i class="fa-solid fa-broom text-[9px]"></i>
                 <span class="hidden sm:inline">Clean Inactive</span>
