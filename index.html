@@ -13058,10 +13058,28 @@
     const PAY_ME_LATER_DOC_PATH = { collection: "teacher_reviews", doc: "pay_me_later_records" };
     const PAY_ME_LATER_CACHE_KEY = "vitb_pay_me_later";
     const PAY_ME_LATER_PENDING_OPS_KEY = "vitb_pay_me_later_pending_ops_v1";
+    const PAY_ME_LATER_SYNCED_UID_KEY = "vitb_paylater_synced_uid";
 
     let payLaterFlushPromise = null;
     let payLaterVerifiedAuthUid = null;
+    let activeAutoRegisterPromise = null;
     let hasRunPayLaterUpiFirebaseScrub = false;
+
+    function getSyncedPayLaterAuthUid() {
+      try {
+        return localStorage.getItem(PAY_ME_LATER_SYNCED_UID_KEY) || "";
+      } catch (e) {
+        return "";
+      }
+    }
+
+    function setSyncedPayLaterAuthUid(uid) {
+      payLaterVerifiedAuthUid = uid || null;
+      try {
+        if (uid) localStorage.setItem(PAY_ME_LATER_SYNCED_UID_KEY, uid);
+        else localStorage.removeItem(PAY_ME_LATER_SYNCED_UID_KEY);
+      } catch (e) { }
+    }
     const PAY_ME_LATER_RECORD_UPI_KEYS = ["lenderUpi", "upiId", "upi"];
     const PAY_ME_LATER_TOP_LEVEL_UPI_KEYS = ["userUpis", "upis", "upiMap", "proxyUpis", "upiIds"];
 
@@ -13237,9 +13255,14 @@
     }
 
     async function ensurePayLaterWriteAuthorization(forceRefresh = false) {
-      let authUid = null;
-      if (typeof ensureAnonymousAuth === "function") {
+      let authUid = currentAuthUid || null;
+      if (!authUid && typeof ensureAnonymousAuth === "function") {
         authUid = await ensureAnonymousAuth().catch(() => null);
+      }
+
+      if (!forceRefresh && authUid && (payLaterVerifiedAuthUid === authUid || getSyncedPayLaterAuthUid() === authUid) && isCurrentDeviceAuthorized()) {
+        payLaterVerifiedAuthUid = authUid;
+        return { authorized: true, authUid };
       }
 
       const isAdmin = isPayLaterAdmin();
@@ -13250,10 +13273,6 @@
         cachedAuthorizedDevices.devices[authUid] &&
         cachedAuthorizedDevices.devices[authUid].status === "active"
       );
-
-      if (!forceRefresh && authUid && payLaterVerifiedAuthUid === authUid && (uidAlreadySyncedInCache || isAdmin)) {
-        return { authorized: true, authUid };
-      }
 
       if (isAdmin) {
         if (authUid && !uidAlreadySyncedInCache && typeof autoRegisterCurrentDevice === "function") {
@@ -13269,7 +13288,7 @@
           cachedAuthorizedDevices.devices[authUid] &&
           cachedAuthorizedDevices.devices[authUid].status === "active"
         );
-        if (refreshedSynced && authUid) payLaterVerifiedAuthUid = authUid;
+        if (refreshedSynced && authUid) setSyncedPayLaterAuthUid(authUid);
         return { authorized: true, authUid };
       }
 
@@ -13281,12 +13300,12 @@
         const authOk = await checkDeviceAccessAuthorization(true).catch(() => false);
         const finalUid = currentAuthUid || authUid;
         if (authOk && finalUid) {
-          payLaterVerifiedAuthUid = finalUid;
+          setSyncedPayLaterAuthUid(finalUid);
         }
         return { authorized: Boolean(authOk), authUid: finalUid };
       }
 
-      if (uidAlreadySyncedInCache && authUid) payLaterVerifiedAuthUid = authUid;
+      if (uidAlreadySyncedInCache && authUid) setSyncedPayLaterAuthUid(authUid);
       return { authorized: isCurrentDeviceAuthorized(), authUid };
     }
 
@@ -13484,7 +13503,7 @@
           } catch (err) {
             const codeOrMsg = String((err && (err.code || err.message)) || "").toLowerCase();
             if (!retriedAuth && codeOrMsg.includes("permission")) {
-              payLaterVerifiedAuthUid = null;
+              setSyncedPayLaterAuthUid("");
               retriedAuth = true;
               continue;
             }
@@ -13503,10 +13522,13 @@
         if (payLaterFlushPromise === runFlush) {
           payLaterFlushPromise = null;
         }
+        if (typeof activeTab !== "undefined" && activeTab === "paylater" && typeof renderPayLaterUI === "function") {
+          renderPayLaterUI();
+        }
       }
     }
 
-    async function commitPayLaterMutation({ upserts = [], deleteIds = [] } = {}) {
+    async function commitPayLaterMutation({ upserts = [], deleteIds = [], waitForSync = false } = {}) {
       ensurePayLaterListHydrated();
       const now = Date.now();
       const currentOps = getPayLaterPendingOps();
@@ -13536,20 +13558,35 @@
         });
       }
 
-      if (newOps.length === 0) {
-        const res = await flushPayLaterPendingOps();
-        return { ok: true, ...res };
+      if (newOps.length > 0) {
+        savePayLaterPendingOps([...currentOps, ...newOps]);
+        PAY_ME_LATER_LIST = applyPayLaterOpsToList(PAY_ME_LATER_LIST, newOps);
+        try {
+          localStorage.setItem(PAY_ME_LATER_CACHE_KEY, JSON.stringify(PAY_ME_LATER_LIST));
+          localStorage.removeItem("vitb_pay_me_later_history");
+        } catch (e) { }
       }
 
-      savePayLaterPendingOps([...currentOps, ...newOps]);
-      PAY_ME_LATER_LIST = applyPayLaterOpsToList(PAY_ME_LATER_LIST, newOps);
-      try {
-        localStorage.setItem(PAY_ME_LATER_CACHE_KEY, JSON.stringify(PAY_ME_LATER_LIST));
-        localStorage.removeItem("vitb_pay_me_later_history");
-      } catch (e) { }
+      const flushPromise = flushPayLaterPendingOps();
+      if (waitForSync) {
+        const syncResult = await flushPromise;
+        return { ok: true, ...syncResult, flushPromise };
+      }
 
-      const syncResult = await flushPayLaterPendingOps();
-      return { ok: true, ...syncResult };
+      flushPromise.then(res => {
+        if (res && !res.synced && typeof navigator !== "undefined" && navigator.onLine !== false) {
+          showReviewToast("⚠️ Cloud sync pending — saved safely on this device.");
+        }
+      }).catch(() => {});
+
+      const isOffline = (typeof navigator !== "undefined" && navigator.onLine === false);
+      return {
+        ok: true,
+        optimistic: true,
+        synced: !isOffline,
+        pendingCount: getPayLaterPendingOps().length,
+        flushPromise
+      };
     }
 
     function notifyPayLaterSaveResult(syncResult, syncedMessage, localFallbackMessage) {
@@ -13577,7 +13614,7 @@
       const cleanRecords = (recordsList || []).filter(r => r && r.id).map(buildCleanPayLaterRecord);
       const nextIds = new Set(cleanRecords.map(r => r.id));
       const deleteIds = Array.from(prevIds).filter(id => !nextIds.has(id));
-      const res = await commitPayLaterMutation({ upserts: cleanRecords, deleteIds });
+      const res = await commitPayLaterMutation({ upserts: cleanRecords, deleteIds, waitForSync: true });
       return Boolean(res && res.synced);
     }
 
@@ -15633,6 +15670,7 @@
         // Load cached local records & un-flushed pending ops if needed
         ensurePayLaterListHydrated();
         const pendingOpsCount = getPayLaterPendingOps().length;
+        const isActivelySyncingNow = Boolean(payLaterFlushPromise) && !isAppOffline();
 
         // Group records per (lender -> borrower) pair so one student's dues to another merge into a single amount
         const groupedRecords = getGroupedPayLaterRecords(PAY_ME_LATER_LIST);
@@ -15759,12 +15797,12 @@
                     <h2 class="text-sm sm:text-base font-black text-slate-900 dark:text-slate-100 tracking-tight truncate">
                       Pay Me Later
                     </h2>
-                    ${pendingOpsCount > 0
-                      ? `<button type="button" onclick="retryPayLaterPendingSync()" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60"><span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span> Unsynced (${pendingOpsCount})</button>`
-                      : isAppOffline()
-                        ? '<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Offline Cache</span>'
-                        : isPayLaterLoading
-                          ? '<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 animate-pulse"><i class="fa-solid fa-rotate text-[8px] fa-spin"></i> Syncing</span>'
+                    ${isActivelySyncingNow || isPayLaterLoading
+                      ? '<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 animate-pulse"><i class="fa-solid fa-rotate text-[8px] fa-spin"></i> Syncing</span>'
+                      : pendingOpsCount > 0
+                        ? `<button type="button" onclick="retryPayLaterPendingSync()" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60"><span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span> Unsynced (${pendingOpsCount})</button>`
+                        : isAppOffline()
+                          ? '<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Offline Cache</span>'
                           : payLaterSyncError
                             ? `<button type="button" onclick="retryPayLaterPendingSync()" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span> Retry Sync</button>`
                             : '<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Live</span>'
@@ -15778,7 +15816,7 @@
             </div>
           </div>
 
-          ${pendingOpsCount > 0 ? `
+          ${pendingOpsCount > 0 && !isActivelySyncingNow ? `
             <div class="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 flex items-center justify-between gap-3 shadow-2xs">
               <div class="flex items-center gap-2.5 min-w-0">
                 <i class="fa-solid fa-cloud-arrow-up text-amber-600 dark:text-amber-400 text-sm shrink-0"></i>
@@ -21087,6 +21125,7 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
           }
 
           localStorage.setItem("vitb_device_authorized", "true");
+          if (authUid) setSyncedPayLaterAuthUid(authUid);
           hideDeviceAccessRestrictedModal();
           throttleUpdateDeviceLastSeen(authUid || deviceId, deviceId, registry.devices);
           startAuthorizedFirebaseListeners();
@@ -21128,53 +21167,64 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
     }
 
     async function autoRegisterCurrentDevice(studentName, studentId) {
+      if (activeAutoRegisterPromise) return activeAutoRegisterPromise;
       const preset = findVerifiedPresetStudent(studentId) || findVerifiedPresetStudent(studentName);
-      if (!preset) return;
+      if (!preset) return false;
       const verifiedId = preset.id.toLowerCase().trim();
       const verifiedName = preset.name.trim();
 
-      const deviceId = getOrCreateDeviceId();
-      const authUid = (typeof ensureAnonymousAuth === "function") ? (await ensureAnonymousAuth()) : null;
-      const primaryKey = authUid || deviceId;
-
       const firestore = (typeof getDb === "function") ? getDb() : null;
-      if (!firestore) return;
+      if (!firestore) return false;
 
-      try {
-        const devRef = firestore.collection(DEVICE_REGISTRY_DOC_PATH.collection).doc(DEVICE_REGISTRY_DOC_PATH.doc);
-        const snap = await devRef.get();
-        const data = (snap && snap.exists) ? (snap.data() || {}) : {};
-        data.devices = data.devices || {};
+      activeAutoRegisterPromise = (async () => {
+        try {
+          const deviceId = getOrCreateDeviceId();
+          const authUid = currentAuthUid || ((typeof ensureAnonymousAuth === "function") ? (await ensureAnonymousAuth()) : null);
+          const primaryKey = authUid || deviceId;
+          const existingCached = (cachedAuthorizedDevices && cachedAuthorizedDevices.devices)
+            ? (cachedAuthorizedDevices.devices[primaryKey] || cachedAuthorizedDevices.devices[deviceId] || {})
+            : {};
 
-        const existing = data.devices[primaryKey] || data.devices[deviceId] || {};
-        const isAdmin = verifiedId === "dhruba" || verifiedName.toLowerCase().includes("dhruba") || verifiedId === "ajay" || verifiedName.toLowerCase().includes("ajay");
-        const devRecord = {
-          uid: authUid || primaryKey,
-          deviceId: deviceId,
-          studentId: verifiedId,
-          studentName: verifiedName,
-          isAdmin: isAdmin,
-          registeredAt: existing.registeredAt || Date.now(),
-          lastSeen: Date.now(),
-          userAgent: (typeof navigator !== "undefined" && navigator.userAgent) ? navigator.userAgent.slice(0, 150) : "Web",
-          status: "active"
-        };
+          const isAdmin = verifiedId === "dhruba" || verifiedName.toLowerCase().includes("dhruba") || verifiedId === "ajay" || verifiedName.toLowerCase().includes("ajay");
+          const now = Date.now();
+          const devRecord = {
+            uid: authUid || primaryKey,
+            deviceId: deviceId,
+            studentId: verifiedId,
+            studentName: verifiedName,
+            isAdmin: isAdmin,
+            registeredAt: existingCached.registeredAt || now,
+            lastSeen: now,
+            userAgent: (typeof navigator !== "undefined" && navigator.userAgent) ? navigator.userAgent.slice(0, 150) : "Web",
+            status: "active"
+          };
 
-        // Key by primaryKey (UID) so Firestore rules evaluate request.auth.uid directly
-        data.devices[primaryKey] = devRecord;
-        if (deviceId && deviceId !== primaryKey) {
-          data.devices[deviceId] = devRecord;
+          const devicesPatch = { [primaryKey]: devRecord };
+          if (deviceId && deviceId !== primaryKey) {
+            devicesPatch[deviceId] = devRecord;
+          }
+
+          const devRef = firestore.collection(DEVICE_REGISTRY_DOC_PATH.collection).doc(DEVICE_REGISTRY_DOC_PATH.doc);
+          await devRef.set({ devices: devicesPatch }, { merge: true });
+
+          cachedAuthorizedDevices = cachedAuthorizedDevices || { devices: {} };
+          cachedAuthorizedDevices.devices = cachedAuthorizedDevices.devices || {};
+          cachedAuthorizedDevices.devices[primaryKey] = devRecord;
+          if (deviceId && deviceId !== primaryKey) {
+            cachedAuthorizedDevices.devices[deviceId] = devRecord;
+          }
+          localStorage.setItem("vitb_device_authorized", "true");
+          if (authUid) setSyncedPayLaterAuthUid(authUid);
+          return true;
+        } catch (e) {
+          console.warn("Notice in autoRegisterCurrentDevice:", e);
+          return false;
+        } finally {
+          activeAutoRegisterPromise = null;
         }
+      })();
 
-        await devRef.set(data, { merge: true });
-        cachedAuthorizedDevices = data;
-        localStorage.setItem("vitb_device_authorized", "true");
-        if (authUid) payLaterVerifiedAuthUid = authUid;
-        return true;
-      } catch (e) {
-        console.warn("Notice in autoRegisterCurrentDevice:", e);
-        return false;
-      }
+      return activeAutoRegisterPromise;
     }
 
     function throttleUpdateDeviceLastSeen(devKey, deviceId = "", devicesMap = null) {
@@ -21398,6 +21448,7 @@ function renderMealCardsStack(menu, liveSlot, isViewingToday) {
             await firestore.collection(DEVICE_REGISTRY_DOC_PATH.collection).doc(DEVICE_REGISTRY_DOC_PATH.doc).set(cachedAuthorizedDevices);
             if (isRemovingSelf) {
               try { localStorage.setItem("vitb_device_authorized", "false"); } catch (e) { }
+              setSyncedPayLaterAuthUid("");
             }
             showReviewToast(studentName ? `🚫 Removed device for ${studentName}.` : "🚫 Device access revoked.");
             renderUserTrackerUI();
